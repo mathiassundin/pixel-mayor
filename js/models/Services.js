@@ -24,6 +24,11 @@
       return p > 0 ? 1 - 0.38 * p : 1 + 0.06 * Math.min(1, -p);
     },
 
+    /** Hur mycket ett säsongsberoende fritidsområde (strandbad) används just nu. */
+    seasonFactor(sim) {
+      return { summer: 1, spring: 0.45, autumn: 0.3, winter: 0.1 }[sim.season.id] || 1;
+    },
+
     providerEff(sim, b) {
       const def = BM.BUILDINGS[b.type];
       // Busshållplatser fungerar bara när en buss från en bussdepå trafikerar dem
@@ -31,6 +36,7 @@
       let e = this.knowledgeEff(sim, def);
       if (def.powerUse && !b.powered) e *= 0.25;
       if (def.water && !b.watered) e *= 0.75;
+      if (def.seasonal) e *= BM.Services.seasonFactor(sim);
       return e;
     },
 

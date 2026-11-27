@@ -10,9 +10,9 @@
    * grant: statsbidrag som betalas ut när milstolpen nås.
    */
   BM.MILESTONES = [
-    { id: 'byalag', name: 'Byalag', req: { pop: 150 }, sectors: 2, grant: 10000, unlocks: ['mayor', 'preschool', 'primary', 'fire_s', 'police_s', 'clinic', 'garbage', 'church', 'busdepot', 'busstop', 'park_l'] },
-    { id: 'smastad', name: 'Småstad', req: { pop: 500, cash: 0 }, sectors: 4, grant: 20000, unlocks: ['secondary', 'library', 'elderly', 'cemetery', 'off', 'hydro', 'sewage', 'football', 'tennis'], features: ['districts'] },
-    { id: 'kopstad', name: 'Köpstad', req: { pop: 1200, edu: 25 }, sectors: 6, grant: 30000, unlocks: ['upper', 'fire_l', 'police_l', 'hospital', 'hockey'] },
+    { id: 'byalag', name: 'Byalag', req: { pop: 150 }, sectors: 2, grant: 10000, unlocks: ['mayor', 'preschool', 'primary', 'fire_s', 'police_s', 'clinic', 'garbage', 'church', 'busdepot', 'busstop', 'park_l', 'koloni', 'skatepark', 'strandbad'] },
+    { id: 'smastad', name: 'Småstad', req: { pop: 500, cash: 0 }, sectors: 4, grant: 20000, unlocks: ['secondary', 'library', 'elderly', 'cemetery', 'off', 'hydro', 'sewage', 'football', 'tennis', 'simhall'], features: ['districts'] },
+    { id: 'kopstad', name: 'Köpstad', req: { pop: 1200, edu: 25 }, sectors: 6, grant: 30000, unlocks: ['upper', 'fire_l', 'police_l', 'hospital', 'hockey', 'scen'] },
     { id: 'stad', name: 'Stad', req: { pop: 2500, edu: 40, net: 0 }, sectors: 9, grant: 50000, unlocks: ['university', 'nuclear'] },
     { id: 'regionstad', name: 'Regionstad', req: { pop: 5000, edu: 50, happy: 60 }, sectors: 12, grant: 80000, unlocks: [] },
     { id: 'storstad', name: 'Storstad', req: { pop: 10000, edu: 60, happy: 65 }, sectors: 16, grant: 120000, unlocks: [] }
@@ -31,6 +31,7 @@
       ['health', 'Invånare kan bli sjuka. Vårdcentraler skickar ambulanser.'],
       ['trash', 'Soptunnor kan bli överfulla. Sopstationen skickar sopbilar på hämtningsrundor.'],
       ['cat_transit', 'Bussar kan trafikera busshållplatser och minska biltrafiken.'],
+      ['cat_leisure', 'Mer fritid: koloniområden, skateparker och strandbad – badgästerna kommer på sommaren.'],
       ['school', 'Barnen behöver förskola och skola – stadens utbildningsnivå börjar stiga.'],
       ['star', 'Borgmästarens hus kan byggas helt gratis under Service.']
     ],
@@ -39,14 +40,14 @@
       ['cat_service', 'Kontor kan växa fram när invånarna är tillräckligt utbildade.'],
       ['drop', 'Reningsverk renar avloppet och marken runt omkring.'],
       ['bolt', 'Vattenkraft kan byggas vid strömmande vatten.'],
-      ['cat_leisure', 'Fotbollsmatcher och friidrott på stadens nya arenor.'],
+      ['cat_leisure', 'Fotbollsmatcher, friidrott och en simhall som är öppen året runt.'],
       ['people', 'Staden åldras – äldreboenden och kyrkogårdar behövs när den växer.']
     ],
     kopstad: [
       ['fire', 'Större brand- och polisstationer med fler utryckningsfordon och längre räckvidd.'],
       ['health', 'Sjukhus kan ta hand om hela staden.'],
       ['school', 'Gymnasium höjer kunskapsnivån ytterligare.'],
-      ['cat_leisure', 'Ishockeymatcher året runt i den nya arenan.']
+      ['cat_leisure', 'Ishockeymatcher året runt och konserter på friluftsscenen från vår till höst.']
     ],
     stad: [
       ['school', 'Universitet lockar studenter från hela regionen.'],

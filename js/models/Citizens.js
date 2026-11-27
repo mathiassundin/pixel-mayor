@@ -19,9 +19,9 @@
     { id: 'fire', label: 'Brandskydd', icon: 'fire', unlock: 'fire_s', wish: ['Vem släcker om det börjar brinna?', 'Bygg en brandstation.'], praise: 'Brandkåren är snabbt på plats.' },
     { id: 'garbage', label: 'Sophämtning', icon: 'trash', unlock: 'garbage', wish: ['Soporna luktar i hela kvarteret.', 'Bygg en sopstation & återvinning.'], praise: 'Sopbilen kommer som en klocka.' },
     { id: 'school', label: 'Skolor', icon: 'school', unlock: 'preschool', wish: ['Barnen har ingen skola att gå till.', 'Bygg förskolor och skolor nära bostäderna.'], praise: 'Bra skolor för barnen!' },
-    { id: 'culture', label: 'Kultur', icon: 'star', unlock: 'church', wish: ['Det händer aldrig något här på kvällarna.', 'Bygg en kyrka eller ett bibliotek.'], praise: 'Mycket kultur i stan.' },
-    { id: 'park', label: 'Parker & grönska', icon: 'leaf', wish: ['Vi saknar gröna platser att promenera i.', 'Bygg fler parker nära bostäderna.'], praise: 'Så skönt med parken runt hörnet!' },
-    { id: 'sport', label: 'Sport & evenemang', icon: 'cat_leisure', unlock: 'football', wish: ['Vi vill se på fotboll!', 'Satsa på en fotbollsarena eller en tennis- & friidrottsarena.'], praise: 'Matcherna på arenan är höjdpunkten i veckan!' },
+    { id: 'culture', label: 'Kultur', icon: 'star', unlock: 'church', wish: ['Det händer aldrig något här på kvällarna.', 'Bygg en kyrka, ett bibliotek eller en friluftsscen.'], praise: 'Mycket kultur i stan.' },
+    { id: 'park', label: 'Parker & grönska', icon: 'leaf', wish: ['Vi saknar gröna platser att promenera i.', 'Bygg parker, lekplatser eller ett koloniområde nära bostäderna.'], praise: 'Så skönt med parken runt hörnet!' },
+    { id: 'sport', label: 'Sport & evenemang', icon: 'cat_leisure', unlock: 'football', wish: ['Vi vill se på fotboll!', 'Satsa på en skatepark, en fotbollsarena eller en simhall.'], praise: 'Matcherna på arenan är höjdpunkten i veckan!' },
     { id: 'transit', label: 'Kollektivtrafik', icon: 'cat_transit', unlock: 'busstop', wish: ['En buss skulle spara mig så mycket tid.', 'Bygg en bussdepå och busshållplatser längs vägarna.'], praise: 'Bussarna går precis när man behöver dem.' },
     { id: 'elderly', label: 'Äldreomsorg', icon: 'people', unlock: 'elderly', minPop: 300, wish: ['Mormor behöver någonstans att bo.', 'Bygg ett äldreboende.'], praise: 'Våra äldre har det bra.' },
     { id: 'snow', label: 'Snöröjning', icon: 'snow', winterOnly: true, wish: ['Bilen sitter fast i snön!', 'Bygg en kommunal driftdepå så att plogbilarna kan röja vägarna.'], praise: 'Vägarna är plogade i tid.' }

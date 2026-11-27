@@ -924,7 +924,7 @@
       if (ghost) img = def.growable && b.level > 0 && b.constr === 0 && !b.watered ? spr.ghostRed || spr.ghost : spr.ghost;
       if (!img) return;
       this._blit(ctx, img, spr, tt, b.flip);
-      if (!ghost && b.constr === 0 && (spr.pitch || spr.courts)) this._drawSportFx(ctx, b, spr);
+      if (!ghost && b.constr === 0 && (spr.pitch || spr.courts || spr.fx)) this._drawSportFx(ctx, b, spr);
       if (!ghost && b.type === 'wind' && b.constr === 0 && spr.rotor) {
         const speed = this.reducedMotion ? 1.5 : b.powered ? 9 : 3;
         const f = Math.floor(this.time * speed) % 8;
@@ -1249,6 +1249,86 @@
             const u = 0.5 + 0.41 * Math.cos(a);
             const vv = 0.5 + 0.45 * Math.sin(a);
             dot(x0 + u * (x1 - x0), y0 + vv * (y1 - y0), ['#3c95e0', '#ffd23f', '#3aa860'][i]);
+          }
+        }
+      }
+      if (spr.fx) this._drawLeisureFx(ctx, b, spr, at, dot, t);
+    }
+
+    /** Liv på de nya fritidsbyggnaderna: lekande barn, skejtare, badgäster och konserter. */
+    _drawLeisureFx(ctx, b, spr, at, dot, t) {
+      const fs = this.fstate || 'summer';
+      const cold = fs === 'winter' || fs === 'snow';
+      const kidCols = ['#e04436', '#3c95e0', '#ffd23f', '#3aa860', '#ff7aa8'];
+      if (spr.fx === 'play') {
+        const [x0, y0, x1, y1] = spr.area;
+        const n = cold ? 2 : 4;
+        for (let i = 0; i < n; i++) {
+          const a = t * (0.6 + i * 0.13) + i * 1.9;
+          dot(x0 + 0.5 * (x1 - x0) + 0.3 * (x1 - x0) * Math.cos(a), y0 + 0.5 * (y1 - y0) + 0.3 * (y1 - y0) * Math.sin(a * 1.3), kidCols[i], Math.abs(Math.sin(t * 5 + i)) * 1.5);
+        }
+        // Barn som gungar
+        if (!cold && spr.swings) {
+          const [sx, sy] = spr.swings[0];
+          const sw = Math.sin(t * 2.4);
+          dot(sx + sw * 0.08, sy, '#c06bff', 3 + Math.abs(sw) * 2);
+        }
+      } else if (spr.fx === 'skate') {
+        const [x0, y0, x1, y1] = spr.bowl;
+        // Skejtare i skålen
+        for (let i = 0; i < 2; i++) {
+          const a = t * (1.4 + i * 0.3) + i * Math.PI;
+          const r = 0.38;
+          const u = 0.5 + r * Math.cos(a);
+          const v = 0.5 + r * Math.sin(a);
+          const lift = Math.max(0, Math.cos(a * 2)) * 3;
+          dot(x0 + u * (x1 - x0), y0 + v * (y1 - y0), i ? '#ff8a3d' : '#20232a', lift);
+        }
+        // Skejtare som hoppar över funboxen
+        const [bx0, by0, bx1, by1] = spr.box;
+        const ph = (t * 0.45) % 2;
+        const k = ph < 1 ? ph : 2 - ph;
+        const jump = Math.sin(k * Math.PI) * 6;
+        dot(bx0 - 0.15 + k * (bx1 - bx0 + 0.3), (by0 + by1) / 2, '#3c95e0', jump + 2.5);
+      } else if (spr.fx === 'beach') {
+        if (fs !== 'summer' && fs !== 'spring') return;
+        const [x0, y0, x1, y1] = spr.area;
+        const n = fs === 'summer' ? 8 : 2;
+        for (let i = 0; i < n; i++) {
+          const hx = BM.hash2(b.id, i, 5);
+          const hy = BM.hash2(i, b.id, 7);
+          // Några solar, några promenerar längs stranden
+          const walk = i % 3 === 0;
+          const u = walk ? (hx + t * 0.05 * (i % 2 ? 1 : -1)) % 1 : hx;
+          const uu = u < 0 ? u + 1 : u;
+          dot(x0 + uu * (x1 - x0), y0 + hy * (y1 - y0), kidCols[i % kidCols.length], walk ? Math.abs(Math.sin(t * 6 + i)) : 0);
+        }
+      } else if (spr.fx === 'stage') {
+        if (cold) return;
+        // Artister på scenen
+        const [sx0, sy0, sx1, sy1] = spr.stage;
+        for (let i = 0; i < 3; i++) {
+          const u = 0.25 + i * 0.25 + 0.05 * Math.sin(t * 1.3 + i * 2);
+          dot(sx0 + u * (sx1 - sx0), (sy0 + sy1) / 2, ['#ffffff', '#ff5d8f', '#ffd23f'][i], 3 + Math.abs(Math.sin(t * 4 + i)) * 1.5);
+        }
+        // Publiken gungar i takt
+        const [cx0, cy0, cx1, cy1] = spr.crowd;
+        for (let i = 0; i < 22; i++) {
+          const u = BM.hash2(i, b.id, 11);
+          const v = BM.hash2(b.id, i, 13);
+          dot(cx0 + u * (cx1 - cx0), cy0 + v * (cy1 - cy0), kidCols[i % kidCols.length], Math.max(0, Math.sin(t * 6 + i * 0.7)) * 1.5);
+        }
+        // Strålkastarna växlar färg
+        if (!this.reducedMotion) {
+          const [lx, ly, step, n] = spr.lights;
+          const pal = ['#ff5d8f', '#ffd23f', '#3dc7ff', '#4be08a', '#c06bff'];
+          for (let k = 0; k < n; k++) {
+            const c = at(lx + k * step, ly);
+            ctx.fillStyle = pal[(k + Math.floor(t * 3)) % pal.length];
+            ctx.fillRect(Math.round(c[0]), Math.round(c[1] - 16), 1, 1);
+            ctx.globalAlpha = 0.18;
+            ctx.fillRect(Math.round(c[0]) - 1, Math.round(c[1] - 15), 3, 9);
+            ctx.globalAlpha = 1;
           }
         }
       }

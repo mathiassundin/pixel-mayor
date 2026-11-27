@@ -349,6 +349,205 @@
     return finish(sp, { sport: 'tennis', courts: [[2.12, 0.2, 2.9, 1.4], [2.12, 1.6, 2.9, 2.8]], track: [0.12, 0.12, 2.0, 2.88] });
   }
 
+
+  /* ======================= FLER FRITIDSBYGGNADER ======================= */
+  function lekplats() {
+    const { mk, yard, finish, bush } = h();
+    const M = Px.MODE;
+    const sp = mk(1, 1, 22);
+    yard(sp, 'grass');
+    // Fallskyddssand
+    sp.flat(0.1, 0.1, 0.9, 0.9, 0.2, (s, t, lx, ly, px, py) => {
+      if (M.snow) return Px.snowAt(1, px, py);
+      const e = s < 0.8 || t < 0.8 || s > lx - 0.8 || t > ly - 0.8;
+      return e ? Px.col('#9a7a52') : Px.shadeD(Px.hex('#dcc48c'), H2(px, py, 41) < 0.15 ? 0.9 : 1, px, py);
+    });
+    // Gungställning
+    const red = Px.col('#c8312c');
+    const dark = Px.col('#3b3f46');
+    sp.line3([0.2, 0.18, 0], [0.2, 0.18, 9], red);
+    sp.line3([0.2, 0.62, 0], [0.2, 0.62, 9], red);
+    sp.line3([0.2, 0.18, 9], [0.2, 0.62, 9], red);
+    for (const y of [0.32, 0.48]) {
+      sp.line3([0.2, y, 9], [0.2, y, 3.2], dark);
+      sp.box(0.16, y - 0.05, 0.25, y + 0.05, 2.6, 3.2, { left: Px.solid('#3c95e0'), right: Px.solid('#3c95e0', 0.7), top: Px.solid('#5ab0f0') });
+    }
+    // Sandlåda
+    sp.box(0.35, 0.62, 0.62, 0.86, 0, 1.4, { left: Px.solid('#9a6a3a'), right: Px.solid('#9a6a3a', 0.7), top: M.snow ? Px.solid('#eef3f8') : Px.solid('#e8d49a') });
+    // Klätterställning med rutschkana
+    sp.box(0.6, 0.15, 0.82, 0.37, 0, 6, { left: Px.solid('#3aa860'), right: Px.solid('#3aa860', 0.7), top: M.snow ? Px.solid('#eef3f8') : Px.solid('#ffd23f') });
+    sp.cone(0.71, 0.26, 4, 6, 4, () => Px.col(M.snow ? '#eef3f8' : '#e04436'));
+    for (let x = 0.64; x <= 0.78; x += 0.02) sp.line3([x, 0.38, 5.5], [x, 0.82, 0.4], Px.col(x < 0.66 || x > 0.76 ? '#c98a10' : '#ffd23f'));
+    bush(sp, 0.9, 0.9, 1.6, '#3f8a3a');
+    return finish(sp, { fx: 'play', area: [0.15, 0.15, 0.85, 0.85], swings: [[0.2, 0.32], [0.2, 0.48]] });
+  }
+
+  function koloni() {
+    const { mk, yard, finish, fence, bush } = h();
+    const M = Px.MODE;
+    const sp = mk(2, 2, 26);
+    yard(sp, 'grass');
+    path(sp, 0.92, 0.04, 1.08, 1.96);
+    const plots = [
+      [0.1, 0.1, 0.86, 0.86, '#b03a2e'],
+      [1.14, 0.1, 1.9, 0.86, '#e3b23c'],
+      [0.1, 1.14, 0.86, 1.9, '#5a87b8'],
+      [1.14, 1.14, 1.9, 1.9, '#5c8f4e']
+    ];
+    plots.forEach(([x0, y0, x1, y1, house], i) => {
+      // Odlingsbädd: rader med grönsaker som följer årstiden
+      sp.flat(x0 + 0.04, y0 + 0.04, x1 - 0.04, y0 + 0.42, 0.3, (s, t, lx, ly, px, py) => {
+        if (M.snow) return Px.snowAt(H2(px, py, i) < 0.2 ? 0.92 : 1, px, py);
+        const row = Math.floor(t / 2) % 2;
+        if (M.season === 'winter') return Px.shadeD(Px.hex('#6e5238'), row ? 0.88 : 1, px, py);
+        if (row) return Px.shadeD(Px.hex('#7a5232'), H2(px, py, 77) < 0.2 ? 0.9 : 1, px, py);
+        if (M.season === 'autumn') return H2(px, py, i + 5) < 0.2 ? Px.col(['#e07a24', '#c0502a', '#e0b030'][i % 3]) : Px.shadeD(Px.hex('#8a8a3a'), 1, px, py);
+        return H2(px, py, i + 7) < 0.12 ? Px.col(['#e04436', '#ffd23f', '#ffffff', '#c58bff'][i]) : Px.shadeD(Px.hex('#3f8f35'), H2(px, py, i + 9) < 0.3 ? 0.88 : 1, px, py);
+      });
+      // Kolonistuga med vita knutar
+      const hx = x0 + 0.12;
+      const hy = y0 + 0.5;
+      sp.shadow(hx, hy, hx + 0.42, hy + 0.32, 9, 50);
+      const walls = W({ base: house, planks: true, trim: '#f4f1e8', windows: { rows: [3], w: 2, h: 3, gap: 2, margin: 1, frame: '#f4f1e8' }, door: { at: 1, w: 2, h: 5, color: '#5a3a24', side: 'R' } });
+      sp.box(hx, hy, hx + 0.42, hy + 0.32, 0, 7.5, { left: walls, right: walls });
+      sp.gableX(hx, hy, hx + 0.42, hy + 0.32, 7.5, 3, 0.03, R('#3f3f46'), W({ base: house, planks: true }));
+      // Bärbuske på tomten
+      bush(sp, x1 - 0.15, y1 - 0.15, 1.8, M.season === 'autumn' ? '#7c8a35' : '#3f8a3a');
+    });
+    fence(sp, '#f4f1e8', true);
+    return finish(sp);
+  }
+
+  function skatepark() {
+    const { mk, yard, finish } = h();
+    const M = Px.MODE;
+    const sp = mk(2, 2, 22);
+    yard(sp, 'concrete');
+    // Graffitivägg längs bakkanten
+    const graffiti = (s, t, len, H, px, py, side) => {
+      if (t > H - 0.8) return Px.col('#8d918e', L[side]);
+      const k = Math.floor(s / 5 + Math.sin(t * 0.7 + s * 0.15) * 1.3);
+      const cols = ['#e04436', '#3c95e0', '#ffd23f', '#3aa860', '#c06bff', '#ff8a3d'];
+      if (H2(Math.floor(s / 2), Math.floor(t / 2), 61) < 0.2) return Px.col('#a5a9a6', L[side]);
+      return Px.col(cols[((k % cols.length) + cols.length) % cols.length], L[side] * (Math.floor(t) % 3 === 0 ? 0.9 : 1));
+    };
+    sp.box(0.1, 0.08, 1.9, 0.16, 0, 7, { left: graffiti, right: Px.solid('#8d918e', 0.7), top: M.snow ? Px.solid('#eef3f8') : Px.solid('#a5a9a6') });
+    // Skål (bowl)
+    sp.flat(0.25, 0.35, 1.15, 1.25, 0.2, (s, t, lx, ly, px, py) => {
+      const u = (s / lx) * 2 - 1;
+      const v = (t / ly) * 2 - 1;
+      const d = Math.hypot(u, v);
+      if (d > 1) return null;
+      if (d > 0.88) return Px.col('#d9dcd8');
+      if (M.snow) return Px.snowAt(0.92 + d * 0.08, px, py);
+      return Px.shadeD(Px.hex('#7e8380'), 0.78 + d * 0.3, px, py);
+    });
+    // Quarter pipe
+    const qp = (s, t, len, H, px, py, side) => Px.col(t > H - 0.8 ? '#e6e6e6' : '#a5a9a6', L[side] * (0.8 + (t / H) * 0.35));
+    sp.box(1.35, 0.25, 1.9, 0.6, 0, 6, { left: qp, right: Px.solid('#8d918e', 0.75), top: M.snow ? Px.solid('#eef3f8') : Px.solid('#c3c6c2') });
+    // Funbox med rail
+    sp.box(0.45, 1.45, 1.05, 1.75, 0, 2.5, { left: Px.solid('#a5a9a6'), right: Px.solid('#a5a9a6', 0.75), top: M.snow ? Px.solid('#eef3f8') : Px.solid('#c3c6c2') });
+    const rail = Px.col('#e8e8e8');
+    sp.line3([1.35, 1.2, 0], [1.35, 1.2, 3], Px.col('#5b6168'));
+    sp.line3([1.35, 1.8, 0], [1.35, 1.8, 3], Px.col('#5b6168'));
+    sp.line3([1.35, 1.2, 3], [1.35, 1.8, 3], rail);
+    lamp(sp, 1.9, 1.9, 10);
+    return finish(sp, { fx: 'skate', bowl: [0.25, 0.35, 1.15, 1.25], box: [0.45, 1.45, 1.05, 1.75] });
+  }
+
+  function strandbad() {
+    const { mk, finish } = h();
+    const M = Px.MODE;
+    const sp = mk(2, 2, 28);
+    // Sandstrand
+    sp.flat(0.03, 0.03, 1.97, 1.97, 0, (s, t, lx, ly, px, py) => {
+      if (M.snow) return Px.snowAt(H2(px, py, 53) < 0.1 ? 0.94 : 1, px, py);
+      const base = Px.hex(M.season === 'winter' ? '#cbb985' : '#ead69c');
+      return Px.shadeD(base, H2(px, py, 51) < 0.1 ? 0.92 : H2(px, py, 52) > 0.96 ? 1.08 : 1, px, py);
+    });
+    // Brygga i trä längs framkanten
+    sp.flat(0.6, 1.72, 1.97, 1.95, 0.8, (s, t, lx, ly, px, py) => (M.snow ? Px.snowAt(1, px, py) : Px.col(Math.floor(s) % 3 === 0 ? '#7a5430' : '#a8774a')));
+    // Omklädningshytt (randig)
+    const stripes = (s, t, len, H, px, py, side) => Px.col(Math.floor(s / 2) % 2 ? '#f4f1e8' : '#3c78c8', L[side]);
+    sp.box(0.12, 0.12, 0.7, 0.42, 0, 8, { left: stripes, right: stripes });
+    sp.gableX(0.12, 0.12, 0.7, 0.42, 8, 3, 0.04, R('#c8312c'), W({ base: '#f4f1e8' }));
+    // Kiosk
+    sp.box(1.22, 0.12, 1.72, 0.45, 0, 7, { left: W({ base: '#ffd23f', shop: { z: 2, h: 3, glass: '#6fa8c8', frame: '#7a5430' } }), right: W({ base: '#e3b82c' }), top: M.snow ? Px.solid('#eef3f8') : Px.solid('#e04436') });
+    // Livräddartorn
+    for (const [x, y] of [[1.7, 0.95], [1.88, 0.95], [1.7, 1.13], [1.88, 1.13]]) sp.line3([x, y, 0], [x, y, 10], Px.col('#f4f1e8'));
+    sp.box(1.66, 0.91, 1.92, 1.17, 10, 14, { left: Px.solid('#e04436'), right: Px.solid('#c8312c', 0.8), top: M.snow ? Px.solid('#eef3f8') : Px.solid('#f4f1e8') });
+    // Parasoller och badhanddukar på sommaren
+    if (M.season === 'summer' && !M.snow) {
+      const um = [[0.45, 0.85, '#e04436'], [1.05, 1.15, '#3c95e0'], [1.35, 0.7, '#ffd23f'], [0.55, 1.5, '#3aa860']];
+      um.forEach(([u, v, c], i) => {
+        sp.flat(u + 0.04, v + 0.06, u + 0.3, v + 0.16, 0.3, () => Px.col(['#ff7aa8', '#ffffff', '#5ab0f0', '#ff8a3d'][i]));
+        sp.line3([u, v, 0], [u, v, 8], Px.col('#f4f1e8'));
+        sp.cone(u, v, 6, 7, 2.5, (dx, dy) => Px.col(Math.floor((Math.atan2(dy, dx) + Math.PI) / (Math.PI / 3)) % 2 ? c : '#ffffff'));
+      });
+    }
+    return finish(sp, { fx: 'beach', area: [0.25, 0.6, 1.55, 1.65] });
+  }
+
+  function simhall() {
+    const { mk, yard, finish } = h();
+    const M = Px.MODE;
+    const sp = mk(2, 2, 34);
+    yard(sp, 'paved');
+    sp.shadow(0.1, 0.1, 1.55, 1.75, 22);
+    // Glasfasad där bassängen syns
+    const glassL = (s, t, len, H, px, py, side) => {
+      if (t < 1.2 || t > H - 1.2 || Math.floor(s) % 6 === 0 || Math.floor(t) === 7) return Px.col('#e8ecef', L[side]);
+      if (t < 4.5) return Px.col(H2(px, py, 61) < 0.18 ? '#bfe6ff' : '#2f9be0', L[side]);
+      return Px.col((Math.floor(s + t) % 9 === 0) ? '#e4f4ff' : '#8cc6e6', L[side]);
+    };
+    const wr = W({ base: '#e8ecef', windows: { rows: [4, 9], w: 4, h: 3, gap: 3, margin: 2 }, band: { z: 12, h: 2.5, color: '#1f8fd0', text: true }, door: { at: 'mid', w: 4, h: 5, color: '#2a5a8a', side: 'R' } });
+    sp.box(0.1, 0.1, 1.55, 1.75, 0, 15, { left: glassL, right: wr });
+    sp.gableY(0.1, 0.1, 1.55, 1.75, 15, 5, 0.04, R('#9fb3c2', { flatMetal: true }), W({ base: '#e8ecef' }));
+    // Vattenrutschbana som slingrar sig ned längs gaveln
+    for (let k = 0; k <= 60; k++) {
+      const a = (k / 60) * Math.PI * 3.2;
+      const z = 16 - k * 0.26;
+      const x = 1.76 + 0.13 * Math.cos(a);
+      const y = 0.45 + k * 0.019 + 0.13 * Math.sin(a);
+      const c = sp.p(x, y, z);
+      sp.buf.set(c[0], c[1], Px.col('#ffd23f'));
+      sp.buf.set(c[0] + 1, c[1], Px.col('#f0a020'));
+      sp.buf.set(c[0], c[1] + 1, Px.col('#c97f10'));
+    }
+    sp.line3([1.76, 0.45, 0], [1.76, 0.45, 16], Px.col('#8d918e'));
+    return finish(sp);
+  }
+
+  function scen() {
+    const { mk, yard, finish } = h();
+    const M = Px.MODE;
+    const sp = mk(2, 2, 34);
+    yard(sp, 'grass');
+    path(sp, 0.9, 0.8, 1.1, 1.97);
+    // Scengolv
+    sp.box(0.15, 0.12, 1.85, 0.72, 0, 3, { left: W({ base: '#4a3a2c', planks: true }), right: Px.solid('#3a2c20', 0.8), top: M.snow ? Px.solid('#e9eff6') : Px.solid('#6b5644') });
+    // Svart fond
+    sp.box(0.15, 0.1, 1.85, 0.18, 3, 17, { left: Px.solid('#26262c'), right: Px.solid('#1d1d22') });
+    // Pelare och scentak
+    for (const x of [0.2, 1.8]) sp.line3([x, 0.7, 3], [x, 0.7, 17], Px.col('#3b3f46'));
+    sp.box(0.1, 0.05, 1.9, 0.76, 17, 18.6, { left: W({ base: '#e8e4da', band: { z: 0, h: 1.6, color: '#c8312c' } }), right: Px.solid('#c9c5ba', 0.8), top: M.snow ? Px.solid('#f4f8fc') : Px.solid('#d9d4c6') });
+    // Ljusrigg (färgade strålkastare) under taket
+    const cols = ['#ff5d8f', '#ffd23f', '#3dc7ff', '#4be08a', '#c06bff'];
+    for (let k = 0; k < 9; k++) {
+      const c = sp.p(0.3 + k * 0.175, 0.72, 16);
+      sp.buf.set(c[0], c[1], Px.col(cols[k % cols.length]));
+      sp.buf.set(c[0], c[1] - 1, Px.col('#2a2a2a'));
+    }
+    // Högtalartorn
+    for (const x of [0.22, 1.62]) sp.box(x, 0.58, x + 0.16, 0.7, 3, 10, { left: (s, t, len, H, px, py, side) => Px.col(Math.floor(t) % 3 === 1 && s > 1 && s < len - 1 ? '#555a62' : '#1d1d22', L[side]), right: Px.solid('#1d1d22', 0.8), top: Px.solid('#2a2a30') });
+    // Ljudtält bakom publiken
+    sp.box(1.4, 1.6, 1.75, 1.85, 0, 4, { left: Px.solid('#3a3a42'), right: Px.solid('#2e2e36', 0.85) });
+    sp.gableX(1.4, 1.6, 1.75, 1.85, 4, 2.5, 0.04, R('#f4f1e8'), W({ base: '#f4f1e8' }));
+    lamp(sp, 0.12, 1.88, 10);
+    lamp(sp, 1.88, 1.2, 10);
+    return finish(sp, { fx: 'stage', stage: [0.3, 0.25, 1.7, 0.6], crowd: [0.25, 0.9, 1.75, 1.55], lights: [0.3, 0.72, 0.175, 9] });
+  }
+
   /* ======================= FORDON ======================= */
   const VEH = {
     fire: { len: 0.27, wid: 0.1, h: 5, cab: 6.2, body: '#d8302a', stripe: '#f2efe6', ladder: true, light: 'siren' },
@@ -484,6 +683,12 @@
       add('football_1_0', football());
       add('hockey_1_0', hockey());
       add('tennis_1_0', tennis());
+      add('lekplats_1_0', lekplats());
+      add('koloni_1_0', koloni());
+      add('skatepark_1_0', skatepark());
+      add('strandbad_1_0', strandbad());
+      add('simhall_1_0', simhall());
+      add('scen_1_0', scen());
     },
     vehicles() {
       const out = {};

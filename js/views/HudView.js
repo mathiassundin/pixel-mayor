@@ -646,6 +646,10 @@
         if (b.demand > (b.capacity || 0) * 1.02) row('Behov i radien', '<span class="warn">' + BM.formatNumber(b.demand) + ' (överbelastad)</span>');
       }
       vehicleRows(svc);
+      if (def.seasonal) {
+        const sf = BM.Services.seasonFactor(sim);
+        row('Säsong', sf >= 1 ? '<span class="ok">Högsäsong – fullt med badgäster</span>' : '<span class="muted">' + (sim.season.id === 'winter' ? 'Vinterstängt' : 'Lågsäsong') + ' (' + Math.round(sf * 100) + ' %)</span>');
+      }
       if (b.type === 'park_l') row('Fontän', b.powered && sim.season.id !== 'winter' ? '<span class="ok">Igång</span>' : '<span class="muted">Avstängd' + (sim.season.id === 'winter' ? ' under vintern' : ' (ingen el)') + '</span>');
       if (def.green) row('Grönska', '<span class="ok">Räknas som park i gröna zoner</span>');
       row('Räckvidd', (b.radiusEff || svc.radius).toFixed(1) + ' rutor' + (b.radiusEff && b.radiusEff < svc.radius - 0.05 ? ' <span class="warn">(minskad av hög avgift)</span>' : ''));
