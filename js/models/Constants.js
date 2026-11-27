@@ -23,7 +23,7 @@
     TICKS_PER_SEC: 10,
     TICKS_PER_DAY: 12, // 1,2 s per speldag vid 1x
     DAYS_PER_MONTH: 30,
-    START_CASH: 100000,
+    START_CASH: 50000, // räcker till vägar, el, vatten och de första kvarteren – sedan får skatterna bära staden
     AUTOSAVE_MS: 60000,
 
     TERRAIN: { GRASS: 0, WATER: 1, SAND: 2, FOREST: 3 },
