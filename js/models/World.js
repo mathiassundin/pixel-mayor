@@ -1,0 +1,217 @@
+/* Borgmästaren – världsmodell: rutnät, lager, sektorer och byggnader (Model) */
+(function () {
+  'use strict';
+  const BM = (window.BM = window.BM || {});
+  const C = BM.C;
+  const T = C.TERRAIN;
+
+  class World {
+    constructor(size, mapType, seed) {
+      this.size = size;
+      this.n = size * size;
+      this.mapType = mapType;
+      this.seed = seed >>> 0;
+
+      this.terrain = new Uint8Array(this.n);
+      this.trees = new Uint8Array(this.n); // 0 = inga träd, annars variant 1..8
+      this.road = new Uint8Array(this.n); // 0 = ingen, 1 grus, 2 asfalt, 3 allé
+      this.powerLine = new Uint8Array(this.n);
+      this.pipe = new Uint8Array(this.n);
+      this.zone = new Uint8Array(this.n); // Reserverat för zonverktyget (stadsdelar)
+      this.bldg = new Int32Array(this.n).fill(-1);
+
+      this.sps = Math.max(1, Math.floor(size / C.SECTOR));
+      this.sectors = new Uint8Array(this.sps * this.sps);
+      this.startSector = { sx: 0, sy: 0 };
+
+      this.buildings = new Map();
+      this.nextId = 1;
+
+      // Härledda simuleringslager
+      this.lineLive = new Uint8Array(this.n); // strömförande kraftledning
+      this.pipeWet = new Uint8Array(this.n); // trycksatt rör
+      this.pipeDist = new Int32Array(this.n).fill(-1); // avstånd från vattenkälla (flödesriktning)
+      this.waterCover = new Uint8Array(this.n); // ruta inom räckvidd för trycksatt rör
+      this.pollution = new Float32Array(this.n);
+
+      this._listeners = [];
+    }
+
+    idx(x, y) {
+      return y * this.size + x;
+    }
+    inB(x, y) {
+      return x >= 0 && y >= 0 && x < this.size && y < this.size;
+    }
+
+    onChange(cb) {
+      this._listeners.push(cb);
+    }
+    clearListeners() {
+      this._listeners.length = 0;
+    }
+    _changed(x, y, layer) {
+      for (let i = 0; i < this._listeners.length; i++) this._listeners[i](x, y, layer);
+    }
+
+    /* ---------- Sektorer ---------- */
+    sectorIndex(x, y) {
+      const sx = Math.min(this.sps - 1, Math.floor(x / C.SECTOR));
+      const sy = Math.min(this.sps - 1, Math.floor(y / C.SECTOR));
+      return sy * this.sps + sx;
+    }
+    isOwned(x, y) {
+      if (!this.inB(x, y)) return false;
+      return this.sectors[this.sectorIndex(x, y)] === 1;
+    }
+    ownedCount() {
+      let c = 0;
+      for (let i = 0; i < this.sectors.length; i++) c += this.sectors[i];
+      return c;
+    }
+    isSectorBuyable(sx, sy) {
+      if (sx < 0 || sy < 0 || sx >= this.sps || sy >= this.sps) return false;
+      if (this.sectors[sy * this.sps + sx]) return false;
+      const nb = [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1]
+      ];
+      for (const [dx, dy] of nb) {
+        const nx = sx + dx;
+        const ny = sy + dy;
+        if (nx >= 0 && ny >= 0 && nx < this.sps && ny < this.sps && this.sectors[ny * this.sps + nx]) return true;
+      }
+      return false;
+    }
+    buySector(sx, sy) {
+      this.sectors[sy * this.sps + sx] = 1;
+      this._changed(sx * C.SECTOR, sy * C.SECTOR, 'sector');
+    }
+
+    /* ---------- Terräng och lager ---------- */
+    isWater(x, y) {
+      return this.inB(x, y) && this.terrain[this.idx(x, y)] === T.WATER;
+    }
+    hasRoad(x, y) {
+      return this.inB(x, y) && this.road[this.idx(x, y)] > 0;
+    }
+    hasLine(x, y) {
+      return this.inB(x, y) && this.powerLine[this.idx(x, y)] > 0;
+    }
+    hasPipe(x, y) {
+      return this.inB(x, y) && this.pipe[this.idx(x, y)] > 0;
+    }
+    setRoad(x, y, v) {
+      const i = this.idx(x, y);
+      this.road[i] = v;
+      if (v) this.trees[i] = 0;
+      this._changed(x, y, 'road');
+    }
+    setPowerLine(x, y, v) {
+      const i = this.idx(x, y);
+      this.powerLine[i] = v;
+      if (v) this.trees[i] = 0;
+      this._changed(x, y, 'power');
+    }
+    setPipe(x, y, v) {
+      this.pipe[this.idx(x, y)] = v;
+      this._changed(x, y, 'pipe');
+    }
+    clearTrees(x, y) {
+      const i = this.idx(x, y);
+      if (this.trees[i]) {
+        this.trees[i] = 0;
+        if (this.terrain[i] === T.FOREST) this.terrain[i] = T.GRASS;
+        this._changed(x, y, 'terrain');
+      }
+    }
+
+    /* ---------- Byggnader ---------- */
+    buildingAt(x, y) {
+      if (!this.inB(x, y)) return null;
+      const id = this.bldg[this.idx(x, y)];
+      return id >= 0 ? this.buildings.get(id) || null : null;
+    }
+
+    addBuilding(type, x, y, opts) {
+      const def = BM.BUILDINGS[type];
+      const o = opts || {};
+      const b = {
+        id: o.id || this.nextId++,
+        type: type,
+        x: x,
+        y: y,
+        w: def.w,
+        h: def.h,
+        level: o.level != null ? o.level : def.growable ? 0 : 1,
+        occ: o.occ || 0,
+        happy: o.happy != null ? o.happy : 60,
+        constr: o.constr != null ? o.constr : def.growable ? 0 : 4,
+        variant: o.variant != null ? o.variant : Math.floor(BM.hash2(x, y, 77) * (def.variants || 1)),
+        age: o.age || 0,
+        levelAge: o.levelAge || 0,
+        powered: false,
+        watered: false,
+        unpoweredDays: 0
+      };
+      if (b.id >= this.nextId) this.nextId = b.id + 1;
+      this.buildings.set(b.id, b);
+      for (let j = 0; j < b.h; j++) {
+        for (let i = 0; i < b.w; i++) {
+          const k = this.idx(x + i, y + j);
+          this.bldg[k] = b.id;
+          this.trees[k] = 0;
+          if (this.terrain[k] === T.FOREST) this.terrain[k] = T.GRASS;
+          this._changed(x + i, y + j, 'building');
+        }
+      }
+      return b;
+    }
+
+    removeBuilding(id) {
+      const b = this.buildings.get(id);
+      if (!b) return null;
+      for (let j = 0; j < b.h; j++) {
+        for (let i = 0; i < b.w; i++) {
+          const k = this.idx(b.x + i, b.y + j);
+          if (this.bldg[k] === id) this.bldg[k] = -1;
+          this._changed(b.x + i, b.y + j, 'building');
+        }
+      }
+      this.buildings.delete(id);
+      return b;
+    }
+
+    /** Finns det väg direkt intill (4-grannar) byggnadens fotavtryck? */
+    roadAdjacent(x, y, w, h) {
+      for (let i = 0; i < w; i++) {
+        if (this.hasRoad(x + i, y - 1) || this.hasRoad(x + i, y + h)) return true;
+      }
+      for (let j = 0; j < h; j++) {
+        if (this.hasRoad(x - 1, y + j) || this.hasRoad(x + w, y + j)) return true;
+      }
+      return false;
+    }
+
+    /** Finns det vatten inom 1 ruta (8-grannar) runt fotavtrycket? */
+    waterAdjacent(x, y, w, h) {
+      for (let j = -1; j <= h; j++) {
+        for (let i = -1; i <= w; i++) {
+          if (i >= 0 && j >= 0 && i < w && j < h) continue;
+          if (this.isWater(x + i, y + j)) return true;
+        }
+      }
+      return false;
+    }
+
+    countRoads() {
+      let c = 0;
+      for (let i = 0; i < this.n; i++) if (this.road[i]) c++;
+      return c;
+    }
+  }
+
+  BM.World = World;
+})();

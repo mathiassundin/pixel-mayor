@@ -1,0 +1,553 @@
+/* Borgmästaren – spelkontroller: spelloop, vyer, sparande och HUD-koppling (Controller) */
+(function () {
+  'use strict';
+  const BM = (window.BM = window.BM || {});
+  const C = BM.C;
+
+  class GameController {
+    constructor(app) {
+      this.app = app;
+      this.renderer = app.renderer;
+      this.sound = app.sound;
+      this.dialog = app.dialog;
+      this.hud = app.hud;
+      this.settings = app.settings;
+      this.sim = null;
+      this.slot = -1;
+      this.traffic = new BM.Traffic();
+      this.tools = new BM.ToolController(this);
+      this.input = new BM.InputController(this, this.renderer.canvas);
+      this.viewMode = 'normal';
+      this.autoPipeView = false;
+      this.selectedId = null;
+      this.cursor = null;
+      this.acc = 0;
+      this.hudTimer = 0;
+      this.autosaveTimer = 0;
+      this.active = false;
+    }
+
+    init() {
+      this.input.attach();
+      this.hud.init({
+        onPause: () => this.togglePause(),
+        onSpeed: (s) => this.setSpeed(s),
+        onNotif: (force) => this.toggleNotifications(force),
+        onSave: () => this.save(true),
+        onExport: () => {
+          this.exportCurrent();
+          this.hud.toast('Sparfilen för ' + this.sim.cityName + ' laddas ner som .json');
+        },
+        onMute: () => this.toggleMute(),
+        onSettings: () => this.app.openSettings(),
+        onExit: () => this.exitPrompt(),
+        onPipeView: () => this.toggleView('pipes'),
+        onPowerView: () => this.toggleView('power'),
+        onCash: () => this.openEconomy(),
+        onMarkRead: () => {
+          this.sim.notifications.markAllRead();
+          this.hud.renderNotifications(this.sim.notifications);
+          this.refreshHud();
+        },
+        onClearRead: () => {
+          this.sim.notifications.clearRead();
+          this.hud.renderNotifications(this.sim.notifications);
+          this.refreshHud();
+        },
+        onNotifClick: (id) => this.onNotifClick(id),
+        onInfoClose: () => this.clearSelection(),
+        onInfoAction: (action, id) => {
+          if (action === 'demolish') this.confirmDemolish(+id);
+        },
+        onTool: (id) => {
+          this.tools.select(id);
+          if (this.tools.tool) this.renderer.canvas.focus({ preventScroll: true });
+        },
+        onCategory: (cat) => this.onCategory(cat)
+      });
+      this.hud.setSoundState(this.settings.data.sound.muted);
+    }
+
+    /* ======================= Start / laddning ======================= */
+    startNew(form, slot) {
+      const seed = (Math.random() * 0xffffffff) >>> 0;
+      const world = BM.MapGenerator.generate(form.mapType, form.size, seed);
+      const sim = new BM.Simulation(world, { name: form.name, mapType: form.mapType });
+      sim.notify('info', 'Välkommen till ' + form.name + ', borgmästare! Börja med vägar, el och vatten – sedan bostäder, butiker och industri.');
+      sim.notify('info', 'Tips: Dra vattenrör i den underjordiska vyn (V) och anslut vattenpumpar vid vattnet. Byggnader får vatten inom 2 rutor från ett rör.');
+      this._begin(sim, slot, null);
+      const st = world.startSector;
+      this.renderer.centerOnTile(st.sx * C.SECTOR + 16, st.sy * C.SECTOR + 16, false);
+      this.renderer.setZoom(2, null, null, false);
+      this.save(false, true);
+    }
+
+    loadSave(data, slot) {
+      let sim;
+      try {
+        sim = BM.Simulation.fromSave(data);
+      } catch (e) {
+        this.dialog.alert('Kunde inte ladda staden', 'Sparfilen är skadad: ' + e.message);
+        return false;
+      }
+      this._begin(sim, slot, data.camera);
+      if (!data.camera) {
+        const st = sim.world.startSector;
+        this.renderer.centerOnTile(st.sx * C.SECTOR + 16, st.sy * C.SECTOR + 16, false);
+      }
+      this.hud.toast('Välkommen tillbaka till ' + sim.cityName + '!');
+      return true;
+    }
+
+    _begin(sim, slot, camera) {
+      this.sim = sim;
+      this.slot = slot;
+      this.acc = 0;
+      this.autosaveTimer = 0;
+      this.selectedId = null;
+      this.cursor = null;
+      this.viewMode = 'normal';
+      this.autoPipeView = false;
+      this.traffic.reset();
+      this.tools.tool = null;
+      this.tools.drag = null;
+      this.hud.activeCat = null;
+      const r = this.renderer;
+      r.menuMode = false;
+      r.setWorld(sim.world);
+      r.mode = 'normal';
+      r.buyMode = false;
+      r.showCursor = false;
+      r.cursor = null;
+      if (camera && isFinite(camera.x)) {
+        r.cam.x = camera.x;
+        r.cam.y = camera.y;
+        r.cam.tx = r.cam.ty = null;
+        r.setZoom(camera.zoom || 2, null, null, false);
+        r.cam.x = camera.x;
+        r.cam.y = camera.y;
+      }
+      sim.on('notify', (item) => this.onNotify(item));
+      sim.on('payday', () => this.sound.coin());
+      sim.on('newYear', () => this.save(false));
+      sim.computePower();
+      sim.computeWater();
+      sim.updateDemand();
+      this.active = true;
+      this.input.enabled = true;
+      this.hud.setCityName(sim.cityName);
+      this.hud.show();
+      this.hud.setPaused(sim.paused);
+      this.hud.setSpeed(sim.speed);
+      this.hud.setViewMode('normal');
+      this.hud.setToolInfo(this.tools.toolInfoHTML());
+      this.hud.renderNotifications(sim.notifications);
+      this.hud.lastValues = {};
+      this.refreshToolbar();
+      this.refreshHud();
+      this.hud.hideNet();
+      this.hud.hideInfo();
+      this.sound.stopWater();
+      this.renderer.canvas.focus({ preventScroll: true });
+      this.hud.announce('Staden ' + sim.cityName + ' är laddad. ' + sim.dateLabel() + '.');
+    }
+
+    stop() {
+      this.active = false;
+      this.input.enabled = false;
+      this.hud.hide();
+      this.sound.stopWater();
+      this.tools.tool = null;
+      this.renderer.preview = null;
+      this.renderer.mode = 'normal';
+      document.body.classList.remove('view-pipes');
+    }
+
+    /* ======================= Spelloop ======================= */
+    frame(dt) {
+      const sim = this.sim;
+      if (!sim) return;
+      const step = 1 / C.TICKS_PER_SEC;
+      if (!sim.paused) {
+        this.acc += dt * sim.speed;
+        let n = 0;
+        while (this.acc >= step && n < 40) {
+          sim.step();
+          this.acc -= step;
+          n++;
+        }
+        if (n >= 40) this.acc = 0;
+      }
+      // Bygge i pausat läge: räkna om el- och vattennät direkt så att rör och el syns
+      if (sim.netDirty) {
+        sim.computePower();
+        sim.computeWater();
+        sim.netDirty = false;
+      }
+      this.input.update(dt);
+      const gameDt = sim.paused ? 0 : dt * sim.speed;
+      this.traffic.update(gameDt, dt, sim.world, sim.stats.population);
+      this.renderer.render(dt, { traffic: this.traffic, paused: sim.paused, speed: sim.speed });
+
+      this.hudTimer -= dt;
+      if (this.hudTimer <= 0) {
+        this.hudTimer = 0.25;
+        this.refreshHud();
+      }
+      this.autosaveTimer += dt * 1000;
+      if (this.autosaveTimer >= C.AUTOSAVE_MS) {
+        this.autosaveTimer = 0;
+        this.save(false);
+      }
+    }
+
+    refreshHud() {
+      if (!this.sim) return;
+      this.hud.update(this.sim);
+      if (this.selectedId != null) {
+        const b = this.sim.world.buildings.get(this.selectedId);
+        if (b) {
+          const info = BM.buildingInfoHTML(b, this.sim);
+          document.getElementById('info-title').textContent = info.title;
+          this.hud.updateInfoBody(info.html);
+        } else this.clearSelection();
+      }
+      if (this.viewMode === 'pipes') {
+        const wt = this.sim.stats.water;
+        this.hud.showNet(
+          'Underjordisk vy',
+          '<div class="net-sub">Vattennät</div>' +
+            '<div class="irow"><span class="ik">Vattentryck</span><span class="iv ' + (wt.pressure >= 0.9 ? 'ok' : wt.pressure >= 0.5 ? 'warn' : 'bad') + '">' + Math.round(wt.pressure * 100) + ' %</span></div>' +
+            '<div class="irow"><span class="ik">Täckning</span><span class="iv ' + (wt.coverage >= 0.9 ? 'ok' : wt.coverage >= 0.5 ? 'warn' : 'bad') + '">' + Math.round(wt.coverage * 100) + ' %</span></div>' +
+            '<div class="irow"><span class="ik">Förbrukning</span><span class="iv">' + Math.round(wt.demand) + ' / ' + Math.round(wt.supply) + ' m³</span></div>' +
+            '<div class="irow"><span class="ik">Läckor</span><span class="iv ' + (wt.leaks ? 'bad' : 'ok') + '">' + wt.leaks + ' st</span></div>'
+        );
+      } else if (this.viewMode === 'power') {
+        const p = this.sim.stats.power;
+        this.hud.showNet(
+          'El-vy',
+          '<div class="net-sub">Elnät</div>' +
+            '<div class="irow"><span class="ik">Produktion</span><span class="iv ok">' + p.supply.toFixed(1) + ' MW</span></div>' +
+            '<div class="irow"><span class="ik">Förbrukning</span><span class="iv ' + (p.demand > p.supply ? 'bad' : '') + '">' + p.demand.toFixed(1) + ' MW</span></div>' +
+            '<div class="irow"><span class="ik">Strömlösa</span><span class="iv ' + (p.unpowered ? 'bad' : 'ok') + '">' + p.unpowered + ' byggnader</span></div>'
+        );
+      } else this.hud.hideNet();
+    }
+
+    refreshToolbar() {
+      this.hud.renderCategories(this.viewMode === 'pipes' ? 'pipes' : 'normal', this.tools.tool, this.sim);
+    }
+
+    onCategory(cat) {
+      const c = BM.CATEGORIES.find((x) => x.id === cat);
+      if (!c) return;
+      if (c.direct) {
+        this.hud.activeCat = null;
+        this.tools.select(c.tools[0]);
+        return;
+      }
+      this.hud.activeCat = this.hud.activeCat === cat ? null : cat;
+      this.refreshToolbar();
+      if (this.hud.activeCat) {
+        const first = document.querySelector('#subtools .tool-btn');
+        if (first && document.activeElement && document.activeElement.closest('#categories')) {
+          const btn = document.querySelector('#categories [data-cat="' + cat + '"]');
+          if (btn) btn.focus();
+        }
+      }
+    }
+
+    /* ======================= Tid & ljud ======================= */
+    togglePause() {
+      this.sim.paused = !this.sim.paused;
+      this.hud.setPaused(this.sim.paused);
+      this.sound.toggle(!this.sim.paused);
+      this.hud.announce(this.sim.paused ? 'Spelet är pausat. Du kan fortfarande bygga och inspektera.' : 'Spelet fortsätter i ' + this.sim.speed + 'x hastighet.');
+    }
+
+    setSpeed(s) {
+      this.sim.speed = s;
+      if (this.sim.paused) {
+        this.sim.paused = false;
+        this.hud.setPaused(false);
+      }
+      this.hud.setSpeed(s);
+      this.hud.announce('Hastighet ' + s + 'x' + (s === 1 ? ' (normal)' : s === 2 ? ' (snabb)' : ' (supersnabb)'));
+    }
+
+    toggleMute() {
+      const muted = this.sound.toggleMute();
+      this.hud.setSoundState(muted);
+      this.hud.announce(muted ? 'Ljudet är avstängt.' : 'Ljudet är på.');
+    }
+
+    /* ======================= Vyer ======================= */
+    setView(mode, auto) {
+      this.viewMode = mode;
+      this.autoPipeView = mode === 'pipes' && !!auto;
+      this.renderer.mode = mode;
+      this.hud.setViewMode(mode);
+      if (mode === 'pipes') this.sound.startWater();
+      else this.sound.stopWater();
+      // Bulldozern byter lager – uppdatera förhandsvisningen
+      if (this.tools.tool && this.tools.lastHover) this.tools.hover(this.tools.lastHover, this.tools.pointer);
+      if (this.tools.tool) this.hud.setToolInfo(this.tools.toolInfoHTML());
+      this.refreshToolbar();
+      this.refreshHud();
+    }
+
+    toggleView(mode) {
+      const next = this.viewMode === mode ? 'normal' : mode;
+      if (next !== 'pipes' && this.tools.tool === 'pipe') this.tools.select(null);
+      this.setView(next, false);
+      this.sound.toggle(next !== 'normal');
+      const names = { pipes: 'Underjordisk vy aktiverad. Byggnader visas som silhuetter och rör syns.', power: 'El-vy aktiverad. Strömlösa byggnader markeras med rött.', normal: 'Normal vy.' };
+      this.hud.announce(names[next]);
+    }
+
+    /* ======================= Markering ======================= */
+    inspectAt(tile) {
+      const w = this.sim.world;
+      if (!w.inB(tile.x, tile.y)) {
+        this.clearSelection();
+        return;
+      }
+      const b = w.buildingAt(tile.x, tile.y);
+      if (b) {
+        this.select(b);
+        return;
+      }
+      this.clearSelection();
+      const k = w.idx(tile.x, tile.y);
+      if (this.viewMode === 'pipes' && w.pipe[k]) {
+        this.hud.announce('Vattenrör ' + (w.pipeWet[k] ? 'med vattentryck' : 'utan vatten – anslut till en vattenpump eller ett vattentorn'));
+        this.hud.toast(w.pipeWet[k] ? 'Vattenrör – trycksatt' : 'Vattenrör – torrt (ej anslutet)');
+      } else if (w.road[k]) {
+        const name = w.terrain[k] === C.TERRAIN.WATER ? 'Bro' : BM.ROAD_INFO[w.road[k]].name;
+        this.hud.toast(name + (w.powerLine[k] ? ' med kraftledning' : ''));
+      } else if (w.powerLine[k]) {
+        this.hud.toast('Kraftledning – ' + (w.lineLive[k] ? 'strömförande' : 'ingen ström'));
+      } else if (!w.isOwned(tile.x, tile.y)) {
+        this.hud.toast('Ej köpt mark – använd verktyget Köp mark.');
+      }
+    }
+
+    select(b) {
+      this.selectedId = b.id;
+      this.renderer.selectedId = b.id;
+      const info = BM.buildingInfoHTML(b, this.sim);
+      this.hud.showInfo(info.title, info.html);
+      this.hud.announce(info.title + ' markerad. Informationsrutan visas.');
+    }
+
+    clearSelection() {
+      this.selectedId = null;
+      this.renderer.selectedId = null;
+      this.hud.hideInfo();
+    }
+
+    confirmDemolish(id) {
+      const b = this.sim.world.buildings.get(id);
+      if (!b) return;
+      const def = BM.BUILDINGS[b.type];
+      const refund = Math.round(def.cost * BM.REFUND);
+      this.dialog
+        .confirm('Riv byggnad', 'Vill du riva ' + (def.growable ? def.levels[b.level].name.toLowerCase() : def.name.toLowerCase()) + '? Du får tillbaka ' + BM.formatMoney(refund) + '.', 'Riv', 'danger')
+        .then((ok) => {
+          if (ok) this.tools.demolishBuilding(id);
+        });
+    }
+
+    /** Högerklick / Escape. */
+    deselect() {
+      if (this.tools.drag) {
+        this.tools.cancel();
+        return;
+      }
+      if (this.tools.deselect()) return;
+      if (this.selectedId != null) {
+        this.clearSelection();
+        return;
+      }
+      if (this.hud.activeCat) {
+        this.hud.activeCat = null;
+        this.refreshToolbar();
+      }
+    }
+
+    escape() {
+      if (this.hud.notifOpen) {
+        this.toggleNotifications(false);
+        return;
+      }
+      if (this.tools.tool || this.tools.drag || this.selectedId != null || this.hud.activeCat) {
+        this.deselect();
+        return;
+      }
+      if (this.viewMode !== 'normal') this.toggleView(this.viewMode);
+    }
+
+    keyboardApply() {
+      const r = this.renderer;
+      if (!this.cursor) {
+        const c = r.screenToTile(r.canvas.clientWidth / 2, r.canvas.clientHeight / 2);
+        this.cursor = { x: BM.clamp(c.x, 0, this.sim.world.size - 1), y: BM.clamp(c.y, 0, this.sim.world.size - 1) };
+        r.cursor = this.cursor;
+        r.showCursor = true;
+        this.announceTile(this.cursor);
+        return;
+      }
+      r.showCursor = true;
+      if (!this.tools.applyAt(this.cursor)) {
+        this.inspectAt(this.cursor);
+        if (this.selectedId != null) this.hud.focusInfo();
+      }
+    }
+
+    announceTile(t) {
+      const w = this.sim.world;
+      if (!w.inB(t.x, t.y)) return;
+      const k = w.idx(t.x, t.y);
+      const parts = ['Ruta ' + t.x + ', ' + t.y];
+      const b = w.buildingAt(t.x, t.y);
+      const ter = w.terrain[k];
+      if (b) {
+        const def = BM.BUILDINGS[b.type];
+        parts.push(def.growable ? def.levels[b.level].name : def.name);
+      } else if (w.road[k]) parts.push(ter === C.TERRAIN.WATER ? 'bro' : BM.ROAD_INFO[w.road[k]].name.toLowerCase());
+      else parts.push(['gräs', 'vatten', 'sand', 'skog'][ter]);
+      if (w.powerLine[k]) parts.push('kraftledning');
+      if (this.viewMode === 'pipes' && w.pipe[k]) parts.push('vattenrör');
+      if (!w.isOwned(t.x, t.y)) parts.push('ej köpt mark');
+      this.hud.announce(parts.join(', '));
+    }
+
+    /* ======================= Notiser ======================= */
+    toggleNotifications(force) {
+      const open = force != null ? force : !this.hud.notifOpen;
+      if (open) this.hud.renderNotifications(this.sim.notifications);
+      this.hud.toggleNotifPanel(open);
+      if (open) {
+        const first = document.querySelector('#notif-list .notif-item') || document.getElementById('notif-close');
+        if (first) first.focus();
+      } else this.renderer.canvas.focus({ preventScroll: true });
+    }
+
+    onNotify(item) {
+      const sev = (BM.NOTIF_TYPES[item.type] || BM.NOTIF_TYPES.info).severity;
+      if (sev === 'warn') {
+        this.hud.showTicker(item.text, item.icon);
+        this.sound.warn();
+        this.hud.announce('Varning: ' + item.text, true);
+      } else {
+        this.sound.notify();
+        this.hud.announce(item.text);
+      }
+      if (this.hud.notifOpen) this.hud.renderNotifications(this.sim.notifications);
+      this.refreshHud();
+    }
+
+    onNotifClick(id) {
+      const it = this.sim.notifications.items.find((i) => i.id === id);
+      if (!it) return;
+      it.read = true;
+      if (it.x != null && it.y != null) {
+        this.renderer.centerOnTile(it.x, it.y, true);
+        this.cursor = { x: it.x, y: it.y };
+        this.renderer.cursor = this.cursor;
+        this.renderer.showCursor = true;
+        const b = this.sim.world.buildingAt(it.x, it.y);
+        if (b) this.select(b);
+        this.hud.announce('Kameran visar platsen för händelsen.');
+      }
+      this.hud.renderNotifications(this.sim.notifications);
+      const btn = document.querySelector('#notif-list [data-nid="' + id + '"]');
+      if (btn) btn.focus();
+      this.refreshHud();
+    }
+
+    /* ======================= Ekonomi ======================= */
+    openEconomy() {
+      const sim = this.sim;
+      const est = sim.monthlyBreakdown();
+      const last = sim.stats.lastMonth;
+      const b = est.breakdown;
+      const row = (k, v, cls) => '<div class="irow"><span class="ik">' + k + '</span><span class="iv ' + (cls || '') + '">' + v + '</span></div>';
+      const t = sim.taxes.global;
+      const html =
+        '<div class="eco-grid">' +
+        '<section><h3>Prognos denna månad</h3>' +
+        row('Skatt bostäder (' + t.residential + ' %)', '+' + BM.formatMoney(b.incRes), 'ok') +
+        row('Skatt butiker (' + t.commercial + ' %)', '+' + BM.formatMoney(b.incCom), 'ok') +
+        row('Skatt industri (' + t.industry + ' %)', '+' + BM.formatMoney(b.incInd), 'ok') +
+        row('Drift byggnader', '−' + BM.formatMoney(b.upBuild), 'bad') +
+        row('Drift vägar', '−' + BM.formatMoney(b.upRoads), 'bad') +
+        row('Drift broar', '−' + BM.formatMoney(b.upBridges), 'bad') +
+        row('Drift kraftledningar', '−' + BM.formatMoney(b.upLines), 'bad') +
+        row('Drift vattenrör', '−' + BM.formatMoney(b.upPipes), 'bad') +
+        row('<strong>Netto</strong>', '<strong>' + BM.formatMoney(est.income - est.expense) + '</strong>', est.income - est.expense >= 0 ? 'ok' : 'bad') +
+        '</section><section><h3>Förra månaden</h3>' +
+        row('Intäkter', BM.formatMoney(last.income), 'ok') +
+        row('Kostnader', BM.formatMoney(last.expense), 'bad') +
+        row('Netto', BM.formatMoney(last.income - last.expense), last.income - last.expense >= 0 ? 'ok' : 'bad') +
+        row('Kassa', '<span class="gold">' + BM.formatMoney(sim.cash) + '</span>') +
+        row('Arbetslöshet', Math.round(sim.stats.unemployment * 100) + ' %') +
+        row('Arbetstillfällen', BM.formatNumber(sim.stats.jobs)) +
+        '</section></div>';
+      this.dialog.open({ title: 'Ekonomiöversikt – ' + sim.cityName, html: html, wide: true, actions: [{ label: 'Stäng', kind: 'primary' }] });
+    }
+
+    /* ======================= Sparande ======================= */
+    snapshot() {
+      const cam = this.renderer.cam;
+      return this.sim.serialize({
+        sound: Object.assign({}, this.settings.data.sound),
+        camera: { x: Math.round(cam.x), y: Math.round(cam.y), zoom: cam.tz }
+      });
+    }
+
+    save(manual, silent) {
+      if (!this.sim || this.slot < 0) return false;
+      const data = this.snapshot();
+      const res = BM.SaveManager.saveToSlot(this.slot, data);
+      this.autosaveTimer = 0;
+      if (!res.ok) {
+        if (manual) this.dialog.alert('Kunde inte spara', res.error);
+        else this.hud.toast('Autosparning misslyckades – exportera staden som .json!');
+        return false;
+      }
+      if (manual) {
+        this.sound.save();
+        this.hud.toast('Staden ' + this.sim.cityName + ' har sparats (plats ' + (this.slot + 1) + ').');
+        this.hud.announce('Staden har sparats.');
+      } else if (!silent) this.hud.toast('Autosparat');
+      return true;
+    }
+
+    exportCurrent() {
+      if (!this.sim) return;
+      BM.SaveManager.exportFile(this.snapshot());
+    }
+
+    exitPrompt() {
+      this.dialog
+        .open({
+          title: 'Avsluta till huvudmenyn',
+          text: 'Vill du spara ' + this.sim.cityName + ' innan du går till huvudmenyn?',
+          actions: [
+            { label: 'Avbryt', value: 'cancel' },
+            { label: 'Exportera .json', value: 'export', close: false, onClick: () => this.exportCurrent() },
+            { label: 'Avsluta utan att spara', value: 'nosave', kind: 'danger' },
+            { label: 'Spara och avsluta', value: 'save', kind: 'primary' }
+          ]
+        })
+        .then((r) => {
+          if (r === 'save') {
+            if (this.save(false, true)) this.app.toMenu();
+          } else if (r === 'nosave') this.app.toMenu();
+        });
+    }
+  }
+
+  BM.GameController = GameController;
+})();

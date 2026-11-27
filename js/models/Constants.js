@@ -1,0 +1,116 @@
+/* Borgmästaren – globala konstanter (Model) */
+(function () {
+  'use strict';
+  const BM = (window.BM = window.BM || {});
+
+  BM.C = {
+    GAME_ID: 'borgmastaren',
+    SAVE_VERSION: 1,
+    SAVE_KEY: 'borgmastaren_saves_v1',
+    SETTINGS_KEY: 'borgmastaren_settings_v1',
+    MAX_SLOTS: 3,
+
+    // Isometrisk rutstorlek i "konstpixlar"
+    TW: 32,
+    TH: 16,
+    HW: 16,
+    HH: 8,
+    ORIGIN_Y: 64,
+
+    SECTOR: 32,
+
+    // Simulering
+    TICKS_PER_SEC: 10,
+    TICKS_PER_DAY: 6,
+    DAYS_PER_MONTH: 30,
+    START_CASH: 100000,
+    AUTOSAVE_MS: 60000,
+
+    TERRAIN: { GRASS: 0, WATER: 1, SAND: 2, FOREST: 3 },
+    ROAD: { NONE: 0, GRAVEL: 1, ASPHALT: 2, AVENUE: 3 },
+
+    MONTHS: ['Jan', 'Feb', 'Mar', 'Apr', 'Maj', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dec'],
+    MONTHS_LONG: ['januari', 'februari', 'mars', 'april', 'maj', 'juni', 'juli', 'augusti', 'september', 'oktober', 'november', 'december'],
+
+    MAP_TYPES: [
+      {
+        id: 'river',
+        name: 'Floddalen',
+        desc: 'En bred flod slingrar sig genom kartan – idealisk för broar, vattenpumpar och vattenkraftverk.',
+        windBonus: 1.0
+      },
+      {
+        id: 'plains',
+        name: 'Gröna slätter',
+        desc: 'Öppet, lättbyggt landskap med mindre dammar och skogsdungar. Nybörjarvänlig.',
+        windBonus: 1.0
+      },
+      {
+        id: 'archipelago',
+        name: 'Skärgård & Öar',
+        desc: 'Flera öar åtskilda av vatten som kräver broar och underjordiska vattenrör mellan öarna.',
+        windBonus: 1.1
+      },
+      {
+        id: 'coast',
+        name: 'Kust & Blåst',
+        desc: 'Kuststad med strandlinje och extra hög verkningsgrad (+50 %) för vindkraftverk.',
+        windBonus: 1.5
+      }
+    ],
+
+    MAP_SIZES: [
+      { size: 64, label: 'Liten (64×64)' },
+      { size: 96, label: 'Mellan (96×96)' },
+      { size: 128, label: 'Stor (128×128)' }
+    ],
+
+    NAME_PREFIX: ['Ek', 'Björk', 'Gran', 'Lind', 'Sjö', 'Älv', 'Berg', 'Hag', 'Asp', 'Rönn', 'Tall', 'Ström', 'Sol', 'Vik', 'Dal', 'Kvarn', 'Hassel', 'Al', 'Sten', 'Lönn', 'Ljung', 'Mo', 'Ås', 'Bäck', 'Hjort', 'Örn', 'Svan', 'Fur'],
+    NAME_SUFFIX: ['backen', 'vik', 'åsen', 'holm', 'stad', 'by', 'berga', 'hamn', 'sund', 'torp', 'köping', 'näs', 'dal', 'fors', 'lunda', 'ryd', 'hult', 'vall', 'ängen', 'tuna', 'sjö', 'måla', 'boda', 'mark']
+  };
+
+  BM.mapTypeById = function (id) {
+    return BM.C.MAP_TYPES.find((m) => m.id === id) || BM.C.MAP_TYPES[0];
+  };
+
+  BM.SEASONS = {
+    spring: { id: 'spring', name: 'Vår' },
+    summer: { id: 'summer', name: 'Sommar' },
+    autumn: { id: 'autumn', name: 'Höst' },
+    winter: { id: 'winter', name: 'Vinter' }
+  };
+
+  BM.seasonOf = function (month) {
+    if (month >= 2 && month <= 4) return BM.SEASONS.spring;
+    if (month >= 5 && month <= 7) return BM.SEASONS.summer;
+    if (month >= 8 && month <= 10) return BM.SEASONS.autumn;
+    return BM.SEASONS.winter;
+  };
+
+  BM.randomCityName = function (rnd) {
+    const r = rnd || Math.random;
+    const C = BM.C;
+    let name = C.NAME_PREFIX[Math.floor(r() * C.NAME_PREFIX.length)] + C.NAME_SUFFIX[Math.floor(r() * C.NAME_SUFFIX.length)];
+    // Undvik dubbla bokstäver som "Sjösjö"
+    name = name.replace(/sjösjö/i, 'Sjövik');
+    return name.charAt(0).toUpperCase() + name.slice(1);
+  };
+
+  BM.formatMoney = function (n) {
+    const neg = n < 0;
+    const s = Math.round(Math.abs(n))
+      .toString()
+      .replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    return (neg ? '−' : '') + s + ' kr';
+  };
+
+  BM.formatNumber = function (n) {
+    return Math.round(n)
+      .toString()
+      .replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  };
+
+  BM.clamp = function (v, a, b) {
+    return v < a ? a : v > b ? b : v;
+  };
+})();

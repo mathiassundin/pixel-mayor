@@ -1,0 +1,272 @@
+/* Borgmästaren – procedurell kartgenerering för de fyra karttyperna (Model) */
+(function () {
+  'use strict';
+  const BM = (window.BM = window.BM || {});
+  const C = BM.C;
+  const T = C.TERRAIN;
+
+  function setForest(world, x, y, rnd) {
+    const i = world.idx(x, y);
+    if (world.terrain[i] !== T.GRASS) return;
+    world.terrain[i] = T.FOREST;
+    world.trees[i] = 1 + Math.floor(rnd() * 8);
+  }
+
+  function chooseStartSector(world, type) {
+    const s = world.sps;
+    const mid = Math.floor((s - 1) / 2);
+    if (type === 'coast') return { sx: s - 1, sy: mid };
+    return { sx: mid, sy: mid };
+  }
+
+  function genRiver(world, rnd, noise, st) {
+    const N = world.size;
+    const cx0 = st.sx * C.SECTOR + 16;
+    const phase = rnd() * Math.PI * 2;
+    const amp = 5 + N * 0.04;
+    for (let y = 0; y < N; y++) {
+      const cx = cx0 + Math.sin(y * 0.05 + phase) * amp + (noise.value(y * 0.08, 3.3) - 0.5) * 7;
+      const w = 2.1 + noise.value(y * 0.11, 9.7) * 1.9;
+      for (let x = 0; x < N; x++) {
+        const d = Math.abs(x - cx);
+        const i = world.idx(x, y);
+        if (d < w) world.terrain[i] = T.WATER;
+        else if (d < w + 1.2 && noise.value(x * 0.3, y * 0.3) > 0.62) world.terrain[i] = T.SAND;
+      }
+    }
+    // En mindre sjö någonstans utanför startsektorn på större kartor
+    if (N > 64) {
+      const lx = Math.floor(rnd() * N);
+      const ly = Math.floor(rnd() * N);
+      pond(world, lx, ly, 3 + rnd() * 3, noise);
+    }
+    forests(world, rnd, noise, 0.6, (x, y) => true);
+  }
+
+  function pond(world, cx, cy, r, noise) {
+    const N = world.size;
+    const R = Math.ceil(r + 2);
+    for (let y = cy - R; y <= cy + R; y++) {
+      for (let x = cx - R; x <= cx + R; x++) {
+        if (x < 1 || y < 1 || x >= N - 1 || y >= N - 1) continue;
+        const d = Math.hypot(x - cx, (y - cy) * 1.1);
+        const nn = noise.value(x * 0.4 + 50, y * 0.4 + 50) * 1.6;
+        if (d + nn < r) world.terrain[world.idx(x, y)] = T.WATER;
+        else if (d + nn < r + 0.9 && noise.value(x * 0.7, y * 0.7) > 0.55) {
+          const i = world.idx(x, y);
+          if (world.terrain[i] === T.GRASS) world.terrain[i] = T.SAND;
+        }
+      }
+    }
+  }
+
+  function genPlains(world, rnd, noise, st) {
+    const N = world.size;
+    const count = Math.max(3, Math.round((N * N) / 1100));
+    // En garanterad damm i startsektorn
+    const sx0 = st.sx * C.SECTOR;
+    const sy0 = st.sy * C.SECTOR;
+    pond(world, sx0 + 8 + Math.floor(rnd() * 16), sy0 + 6 + Math.floor(rnd() * 6), 2.6 + rnd() * 1.2, noise);
+    for (let k = 0; k < count; k++) {
+      pond(world, 3 + Math.floor(rnd() * (N - 6)), 3 + Math.floor(rnd() * (N - 6)), 1.8 + rnd() * 2.8, noise);
+    }
+    forests(world, rnd, noise, 0.63, () => true);
+  }
+
+  function genArchipelago(world, rnd, noise, st) {
+    const N = world.size;
+    const scx = st.sx * C.SECTOR + 16;
+    const scy = st.sy * C.SECTOR + 16;
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        let f = noise.fbm(x * 0.055, y * 0.055, 5);
+        const edge = Math.min(x, y, N - 1 - x, N - 1 - y) / (N * 0.12);
+        f -= (1 - Math.min(1, edge)) * 0.28;
+        const ds = Math.hypot(x - scx, y - scy);
+        f += Math.max(0, 1 - ds / 15) * 0.34;
+        // Kanaler som skär genom öarna
+        const ch = Math.abs(noise.value(x * 0.045 + 31, y * 0.045 + 17) - 0.5);
+        if (ch < 0.035 && ds > 9) f -= 0.25;
+        world.terrain[world.idx(x, y)] = f > 0.47 ? T.GRASS : T.WATER;
+      }
+    }
+    beaches(world, rnd, 0.55);
+    forests(world, rnd, noise, 0.58, () => true);
+  }
+
+  function genCoast(world, rnd, noise, st) {
+    const N = world.size;
+    const base = st.sx * C.SECTOR + 21;
+    for (let y = 0; y < N; y++) {
+      const coastX = base + (noise.value(y * 0.06, 7.7) - 0.5) * 9 + Math.sin(y * 0.11) * 2;
+      for (let x = 0; x < N; x++) {
+        const i = world.idx(x, y);
+        if (x > coastX) world.terrain[i] = T.WATER;
+        else if (x > coastX - 2.2) world.terrain[i] = T.SAND;
+      }
+    }
+    // Små skär utanför kusten
+    for (let k = 0; k < Math.round(N / 20); k++) {
+      const y = Math.floor(rnd() * N);
+      const x = base + 5 + Math.floor(rnd() * Math.max(1, N - base - 7));
+      if (x < N - 2) {
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++) {
+            if (rnd() < 0.7 && world.inB(x + dx, y + dy)) world.terrain[world.idx(x + dx, y + dy)] = T.SAND;
+          }
+      }
+    }
+    // Inlandssjö på större kartor
+    if (N > 64) pond(world, Math.floor(N * 0.25), Math.floor(N * 0.6), 3 + rnd() * 2, noise);
+    forests(world, rnd, noise, 0.62, (x) => x < base - 5);
+  }
+
+  function beaches(world, rnd, p) {
+    const N = world.size;
+    const mark = [];
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        const i = world.idx(x, y);
+        if (world.terrain[i] !== T.GRASS) continue;
+        if (world.isWater(x + 1, y) || world.isWater(x - 1, y) || world.isWater(x, y + 1) || world.isWater(x, y - 1)) {
+          if (rnd() < p) mark.push(i);
+        }
+      }
+    }
+    for (const i of mark) world.terrain[i] = T.SAND;
+  }
+
+  function forests(world, rnd, noise, threshold, allow) {
+    const N = world.size;
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        if (!allow(x, y)) continue;
+        const f = noise.fbm(x * 0.07 + 100, y * 0.07 + 100, 4);
+        if (f > threshold || (f > threshold - 0.06 && rnd() < 0.18) || rnd() < 0.006) setForest(world, x, y, rnd);
+      }
+    }
+  }
+
+  /** Rensa kantrutor runt startsektorns mitt så spelaren får en bra början. */
+  function clearStartArea(world, st) {
+    const cx = st.sx * C.SECTOR + 16;
+    const cy = st.sy * C.SECTOR + 16;
+    for (let y = cy - 5; y <= cy + 5; y++) {
+      for (let x = cx - 5; x <= cx + 5; x++) {
+        if (!world.inB(x, y)) continue;
+        const i = world.idx(x, y);
+        if (world.terrain[i] === T.FOREST) {
+          world.terrain[i] = T.GRASS;
+          world.trees[i] = 0;
+        }
+      }
+    }
+  }
+
+  BM.MapGenerator = {
+    generate(type, size, seed) {
+      const world = new BM.World(size, type, seed);
+      const rnd = BM.RNG(seed);
+      const noise = new BM.Noise(seed ^ 0x5bd1e995);
+      const st = chooseStartSector(world, type);
+      world.startSector = st;
+      switch (type) {
+        case 'plains':
+          genPlains(world, rnd, noise, st);
+          break;
+        case 'archipelago':
+          genArchipelago(world, rnd, noise, st);
+          break;
+        case 'coast':
+          genCoast(world, rnd, noise, st);
+          break;
+        default:
+          genRiver(world, rnd, noise, st);
+      }
+      clearStartArea(world, st);
+      world.sectors[st.sy * world.sps + st.sx] = 1;
+      return world;
+    },
+
+    /** Bygger en levande demostad för huvudmenyns bakgrund. */
+    buildDemoTown(world) {
+      const rnd = BM.RNG(4242);
+      world.sectors.fill(1);
+      const N = world.size;
+      const st = world.startSector;
+      const ox = st.sx * C.SECTOR;
+      const oy = st.sy * C.SECTOR;
+      const rows = [8, 15, 22, 29, 36].map((v) => oy + v);
+      const cols = [3, 10, 25, 32, 39, 46].map((v) => ox + v);
+      const roadType = (k) => (k === 2 ? 3 : 2);
+      rows.forEach((y, k) => {
+        if (y >= N) return;
+        for (let x = ox + 2; x < Math.min(N - 2, ox + 50); x++) world.setRoad(x, y, roadType(k));
+      });
+      cols.forEach((x) => {
+        if (x >= N) return;
+        for (let y = oy + 4; y < Math.min(N - 2, oy + 42); y++) {
+          if (!world.road[world.idx(x, y)]) world.setRoad(x, y, x > ox + 40 ? 1 : 2);
+        }
+      });
+      const free = (x, y, w, h) => {
+        for (let j = 0; j < h; j++)
+          for (let i = 0; i < w; i++) {
+            const xx = x + i;
+            const yy = y + j;
+            if (!world.inB(xx, yy)) return false;
+            const k = world.idx(xx, yy);
+            if (world.terrain[k] === T.WATER || world.road[k] || world.bldg[k] >= 0) return false;
+          }
+        return true;
+      };
+      const place = (type, x, y, level) => {
+        const def = BM.BUILDINGS[type];
+        if (!free(x, y, def.w, def.h)) return null;
+        const b = world.addBuilding(type, x, y, { level: level, constr: 0 });
+        b.powered = true;
+        b.watered = true;
+        b.occ = def.growable ? def.levels[level].cap : 0;
+        return b;
+      };
+      // Specialbyggnader
+      place('coal', ox + 41, oy + 23, 1);
+      place('tower', ox + 4, oy + 21, 1);
+      place('tower', ox + 26, oy + 30, 1);
+      for (let k = 0; k < 4; k++) place('wind', ox + 47, oy + 9 + k * 3, 1);
+      place('solar', ox + 33, oy + 30, 1);
+      // Vattenpump vid floden
+      for (let y = oy + 9; y < oy + 30; y++) {
+        let done = false;
+        for (let x = ox + 4; x < ox + 30; x++) {
+          if (free(x, y, 1, 1) && world.waterAdjacent(x, y, 1, 1)) {
+            place('pump', x, y, 1);
+            done = true;
+            break;
+          }
+        }
+        if (done) break;
+      }
+      // Tomter längs vägarna
+      for (let y = oy + 4; y < Math.min(N - 1, oy + 42); y++) {
+        for (let x = ox + 1; x < Math.min(N - 1, ox + 50); x++) {
+          if (!free(x, y, 1, 1) || !world.roadAdjacent(x, y, 1, 1)) continue;
+          if (rnd() < 0.12) continue;
+          let kind = 'res';
+          if (x > ox + 38) kind = 'ind';
+          else if (Math.abs(y - (oy + 22)) <= 1 && rnd() < 0.7) kind = 'com';
+          else if (rnd() < 0.08) kind = 'com';
+          const r = rnd();
+          let level = r < 0.45 ? 1 : r < 0.8 ? 2 : 3;
+          if (rnd() < 0.05) level = 0;
+          place(kind, x, y, level);
+        }
+      }
+      // Kraftledning längs södra kanten
+      for (let x = ox + 2; x < Math.min(N - 2, ox + 50); x++) {
+        const y = oy + 43;
+        if (world.inB(x, y) && free(x, y, 1, 1)) world.setPowerLine(x, y, 1);
+      }
+    }
+  };
+})();

@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="sv">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#2a1a0e" />
+    <meta name="description" content="Borgmästaren – ett isometriskt stadsbyggarspel i pixel art med helt svenskt gränssnitt." />
+    <title>Borgmästaren – stadsbyggare i pixel art</title>
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#game-canvas">Hoppa till spelkartan</a>
+
+    <div id="app">
+      <canvas
+        id="game-canvas"
+        tabindex="0"
+        role="application"
+        aria-roledescription="spelkarta"
+        aria-label="Spelkarta för Borgmästaren"
+        aria-describedby="map-help"
+      ></canvas>
+      <p id="map-help" class="sr-only">
+        Panorera kartan med W, A, S, D eller piltangenterna. Flytta markören en ruta i taget med Skift plus piltangenterna. Enter bygger med valt verktyg eller visar
+        information om rutan. Escape eller högerklick avmarkerar. Mellanslag pausar, 1 till 3 väljer hastighet, V växlar underjordisk vy, E växlar el-vy, N öppnar notiser, M
+        slår av eller på ljudet och X väljer bulldozern.
+      </p>
+
+      <!-- ===================== HUVUDMENY ===================== -->
+      <section id="menu-screen" class="screen" aria-labelledby="menu-title">
+        <div class="menu-corner menu-corner-left">
+          <button id="menu-settings-btn" class="icon-btn" type="button" aria-label="Inställningar"></button>
+        </div>
+        <h1 id="menu-title" class="title-wrap">
+          <canvas id="title-canvas" aria-hidden="true"></canvas>
+          <span class="sr-only">Borgmästaren</span>
+        </h1>
+        <p class="menu-tagline">Bygg, styr och få din svenska småstad att blomstra</p>
+
+        <div class="menu-board wood-panel">
+          <span class="corner tl" aria-hidden="true"></span><span class="corner tr" aria-hidden="true"></span><span class="corner bl" aria-hidden="true"></span><span class="corner br" aria-hidden="true"></span>
+          <section class="menu-section saved-section" aria-labelledby="saved-heading">
+            <h2 id="saved-heading">Dina sparade städer <span id="slot-count" class="muted"></span></h2>
+            <ul id="saved-list" class="saved-list"></ul>
+          </section>
+
+          <section class="menu-section new-section" aria-labelledby="new-heading">
+            <h2 id="new-heading">Starta ny stad</h2>
+            <div class="field-row">
+              <label for="city-name">Stadens namn:</label>
+              <div class="name-input">
+                <input id="city-name" type="text" maxlength="24" autocomplete="off" spellcheck="false" />
+                <button id="random-name" class="icon-btn small" type="button" aria-label="Föreslå ett nytt slumpmässigt stadsnamn" title="Slumpa namn">🎲</button>
+              </div>
+            </div>
+
+            <h3 id="maptype-heading">Välj karta</h3>
+            <div id="map-types" class="map-types" role="radiogroup" aria-labelledby="maptype-heading"></div>
+            <p id="map-desc" class="map-desc" aria-live="polite"></p>
+
+            <h3 id="size-heading">Kartstorlek</h3>
+            <div id="map-sizes" class="map-sizes" role="radiogroup" aria-labelledby="size-heading"></div>
+
+            <div class="menu-actions">
+              <button id="start-btn" class="btn btn-primary big" type="button">Starta ny stad</button>
+              <button id="import-btn" class="btn" type="button">Importera sparfil <span class="gold">(.json)</span></button>
+              <input type="file" id="import-file" accept=".json,application/json" hidden />
+            </div>
+          </section>
+        </div>
+        <p class="menu-footer">Tips: Spelet sparas automatiskt varje minut och varje nytt spelår. Max 3 städer sparas i webbläsaren.</p>
+      </section>
+
+      <!-- ===================== SPEL-HUD ===================== -->
+      <div id="hud" hidden>
+        <header id="topbar" class="topbar">
+          <div class="brand">
+            <canvas id="hud-title" aria-hidden="true"></canvas>
+            <span class="sr-only" id="hud-city-name">Borgmästaren</span>
+          </div>
+          <button id="stat-cash" class="stat stat-btn" type="button" aria-label="Kassa – öppna ekonomiöversikt">
+            <span class="stat-label">Kassa:</span> <span id="cash-val" class="gold">0 kr</span>
+          </button>
+          <div id="stat-pop" class="stat" role="group" aria-label="Invånare och trivsel">
+            <span class="stat-label">Invånare:</span> <span id="pop-val">0</span>
+            <span class="happy">(<img id="happy-icon" class="px-icon" alt="" aria-hidden="true" /> <span id="happy-val">–</span>)</span>
+          </div>
+          <div id="stat-date" class="stat"><span id="date-val">Mar, År 1 (Vår)</span></div>
+
+          <div class="time-controls" role="group" aria-label="Tidskontroller">
+            <button id="btn-pause" class="tbtn" type="button" aria-pressed="false" aria-label="Pausa (Mellanslag)" title="Pausa / Starta (Mellanslag)"></button>
+            <button class="tbtn speed" type="button" data-speed="1" aria-pressed="true" aria-label="Hastighet 1x, normal (1)" title="1x Normal (1)">1x</button>
+            <button class="tbtn speed" type="button" data-speed="2" aria-pressed="false" aria-label="Hastighet 2x, snabb (2)" title="2x Snabb (2)">2x</button>
+            <button class="tbtn speed" type="button" data-speed="3" aria-pressed="false" aria-label="Hastighet 3x, supersnabb (3)" title="3x Supersnabb (3)">3x</button>
+          </div>
+
+          <div class="top-actions" role="group" aria-label="Spelmeny">
+            <button id="btn-notif" class="tbtn" type="button" aria-expanded="false" aria-controls="notif-panel" aria-label="Notiser (N)" title="Notiser (N)">
+              <span id="notif-badge" class="badge" hidden>0</span>
+            </button>
+            <button id="btn-save" class="tbtn" type="button" aria-label="Spara stad (Ctrl+S)" title="Spara (Ctrl+S)"></button>
+            <button id="btn-export" class="tbtn" type="button" aria-label="Exportera sparfil (.json)" title="Exportera sparfil (.json)"></button>
+            <button id="btn-sound" class="tbtn" type="button" aria-pressed="true" aria-label="Ljud på – slå av (M)" title="Ljud av/på (M)"></button>
+            <button id="btn-settings" class="tbtn" type="button" aria-label="Inställningar" title="Inställningar"></button>
+            <button id="btn-exit" class="tbtn danger" type="button" aria-label="Avsluta till huvudmenyn" title="Avsluta till huvudmenyn"></button>
+          </div>
+        </header>
+
+        <div id="view-toggles" class="view-toggles" role="group" aria-label="Vyer">
+          <button id="btn-pipeview" class="vbtn" type="button" aria-pressed="false" title="Underjordisk vy (V)">Underjordisk vy <span class="vicon" id="pipeview-icon"></span></button>
+          <button id="btn-powerview" class="vbtn" type="button" aria-pressed="false" title="El-vy (E)">El-vy <span class="vicon" id="powerview-icon"></span></button>
+        </div>
+
+        <div id="warning-ticker" class="ticker" hidden></div>
+
+        <section id="notif-panel" class="notif-panel wood-panel" hidden aria-labelledby="notif-title">
+          <div class="panel-head">
+            <h2 id="notif-title">Notiser</h2>
+            <button class="close-x" id="notif-close" type="button" aria-label="Stäng notiser">✕</button>
+          </div>
+          <div class="notif-actions">
+            <button id="notif-markread" class="btn small" type="button">Markera alla som lästa</button>
+            <button id="notif-clear" class="btn small" type="button">Rensa lästa</button>
+          </div>
+          <ul id="notif-list" class="notif-list"></ul>
+        </section>
+
+        <aside id="info-panel" class="info-panel" hidden aria-labelledby="info-title">
+          <div class="panel-head">
+            <h2 id="info-title">Information</h2>
+            <button class="close-x" id="info-close" type="button" aria-label="Stäng informationsrutan">✕</button>
+          </div>
+          <div id="info-body" class="info-body"></div>
+        </aside>
+
+        <aside id="net-panel" class="info-panel net-panel" hidden aria-labelledby="net-title">
+          <div class="panel-head">
+            <h2 id="net-title">Underjordisk vy</h2>
+          </div>
+          <div id="net-body" class="info-body"></div>
+        </aside>
+
+        <nav id="toolbar" class="toolbar" aria-label="Byggmeny">
+          <div class="toolbar-head">
+            <button id="toolbar-toggle" class="tbtn collapse" type="button" aria-expanded="true" aria-controls="toolbar-body" aria-label="Fäll ihop byggmenyn"></button>
+            <div id="tool-info" class="tool-info">Välj ett verktyg i byggmenyn</div>
+          </div>
+          <div id="toolbar-body">
+            <div id="subtools" class="subtools" role="toolbar" aria-label="Verktyg" hidden></div>
+            <div id="categories" class="categories" role="toolbar" aria-label="Byggkategorier"></div>
+          </div>
+        </nav>
+
+        <div id="cursor-tip" class="cursor-tip" hidden aria-hidden="true"></div>
+      </div>
+
+      <!-- ===================== DIALOGER ===================== -->
+      <div id="dialog-layer" class="dialog-layer" hidden>
+        <div id="dialog" class="dialog wood-panel" role="dialog" aria-modal="true" aria-labelledby="dialog-title" aria-describedby="dialog-body">
+          <div class="panel-head">
+            <h2 id="dialog-title"></h2>
+            <button class="close-x" id="dialog-close" type="button" aria-label="Stäng dialogen">✕</button>
+          </div>
+          <div id="dialog-body" class="dialog-body"></div>
+          <div id="dialog-actions" class="dialog-actions"></div>
+        </div>
+      </div>
+
+      <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+      <div id="live-polite" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+      <div id="live-assertive" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
+      <div id="loading" class="loading" role="status">
+        <div class="loading-box">Genererar pixel art…</div>
+      </div>
+      <noscript><p class="noscript">Borgmästaren kräver JavaScript för att kunna spelas.</p></noscript>
+    </div>
+
+    <!-- Model -->
+    <script src="js/models/Constants.js"></script>
+    <script src="js/models/Random.js"></script>
+    <script src="js/models/BuildingTypes.js"></script>
+    <script src="js/models/World.js"></script>
+    <script src="js/models/MapGenerator.js"></script>
+    <script src="js/models/Notifications.js"></script>
+    <script src="js/models/Simulation.js"></script>
+    <script src="js/models/Traffic.js"></script>
+    <script src="js/models/Settings.js"></script>
+    <script src="js/models/SaveManager.js"></script>
+    <!-- View -->
+    <script src="js/views/PixelArt.js"></script>
+    <script src="js/views/PixelFont.js"></script>
+    <script src="js/views/BuildingSprites.js"></script>
+    <script src="js/views/SpriteCache.js"></script>
+    <script src="js/views/SoundView.js"></script>
+    <script src="js/views/MapRenderer.js"></script>
+    <script src="js/views/DialogView.js"></script>
+    <script src="js/views/HudView.js"></script>
+    <script src="js/views/MenuView.js"></script>
+    <!-- Controller -->
+    <script src="js/controllers/InputController.js"></script>
+    <script src="js/controllers/ToolController.js"></script>
+    <script src="js/controllers/GameController.js"></script>
+    <script src="js/controllers/MenuController.js"></script>
+    <script src="js/main.js"></script>
+  </body>
+</html>

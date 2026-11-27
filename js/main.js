@@ -1,0 +1,158 @@
+/* Borgmästaren – uppstart, huvudloop och inställningar */
+(function () {
+  'use strict';
+  const BM = window.BM;
+
+  const app = {
+    state: 'boot',
+    settings: BM.Settings,
+
+    boot() {
+      this.settings.load();
+      this.applyVisualSettings();
+
+      // Generera all pixel art en gång
+      BM.SpriteCache.build();
+      this.sprites = BM.SpriteCache;
+
+      this.sound = new BM.SoundView(this.settings);
+      this.dialog = new BM.DialogView();
+      this.renderer = new BM.MapRenderer(document.getElementById('game-canvas'), this.sprites);
+      this.hud = new BM.HudView(this.sprites);
+      this.menuView = new BM.MenuView(this.sprites);
+      this.game = new BM.GameController(this);
+      this.menu = new BM.MenuController(this);
+      this.game.init();
+      this.menu.init();
+      this.applyVisualSettings();
+
+      // Ljudmotorn låses upp vid första interaktion
+      const unlock = () => this.sound.unlock();
+      window.addEventListener('pointerdown', unlock, true);
+      window.addEventListener('keydown', unlock, true);
+      // Klickljud för alla knappar
+      document.addEventListener('click', (e) => {
+        if (e.target.closest && e.target.closest('button')) this.sound.click();
+      });
+      window.addEventListener('resize', () => this.renderer.resize());
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', () => this.renderer.resize());
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && this.state === 'game') this.game.save(false, true);
+      });
+      window.addEventListener('beforeunload', () => {
+        if (this.state === 'game') this.game.save(false, true);
+      });
+
+      document.getElementById('loading').hidden = true;
+      this.toMenu();
+      let last = performance.now();
+      const loop = (now) => {
+        const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
+        last = now;
+        this.renderer.resize();
+        if (this.state === 'game') this.game.frame(dt);
+        else if (this.state === 'menu') this.menu.frame(dt);
+        requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
+    },
+
+    applyVisualSettings() {
+      const d = this.settings.data;
+      document.body.classList.toggle('hc', !!d.highContrast);
+      document.body.classList.toggle('rm', !!d.reducedMotion);
+      if (this.renderer) {
+        this.renderer.highContrast = !!d.highContrast;
+        this.renderer.reducedMotion = !!d.reducedMotion;
+        this.renderer.showGrid = !!d.showGrid;
+      }
+      if (this.sound) this.sound.applySettings();
+      if (this.hud && this.hud.setSoundState) this.hud.setSoundState(d.sound.muted);
+    },
+
+    toMenu() {
+      this.game.stop();
+      this.state = 'menu';
+      this.menu.show();
+    },
+
+    startGame(fn) {
+      this.state = 'game';
+      fn();
+    },
+
+    openSettings() {
+      const d = this.settings.data;
+      const node = document.createElement('div');
+      node.className = 'settings';
+      node.innerHTML =
+        '<fieldset><legend>Ljud</legend>' +
+        '<label class="check"><input type="checkbox" id="set-muted"' + (d.sound.muted ? ' checked' : '') + '> Stäng av allt ljud (M)</label>' +
+        '<label for="set-sfx">Ljudeffekter <output id="out-sfx">' + Math.round(d.sound.sfxVolume * 100) + ' %</output></label>' +
+        '<input type="range" id="set-sfx" min="0" max="100" step="5" value="' + Math.round(d.sound.sfxVolume * 100) + '">' +
+        '<label for="set-music">Bakgrundsljud <output id="out-music">' + Math.round(d.sound.musicVolume * 100) + ' %</output></label>' +
+        '<input type="range" id="set-music" min="0" max="100" step="5" value="' + Math.round(d.sound.musicVolume * 100) + '">' +
+        '</fieldset>' +
+        '<fieldset><legend>Tillgänglighet & visning</legend>' +
+        '<label class="check"><input type="checkbox" id="set-hc"' + (d.highContrast ? ' checked' : '') + '> Högkontrastläge</label>' +
+        '<label class="check"><input type="checkbox" id="set-rm"' + (d.reducedMotion ? ' checked' : '') + '> Reducerade animationer</label>' +
+        '<label class="check"><input type="checkbox" id="set-grid"' + (d.showGrid ? ' checked' : '') + '> Visa rutnät på kartan</label>' +
+        '</fieldset>' +
+        '<details class="shortcuts"><summary>Kortkommandon</summary><dl>' +
+        '<dt>W A S D / piltangenter</dt><dd>Panorera kartan</dd>' +
+        '<dt>Skift + W A S D / pilar</dt><dd>Flytta markören en ruta</dd>' +
+        '<dt>Enter</dt><dd>Bygg med valt verktyg / inspektera rutan</dd>' +
+        '<dt>Mellanslag</dt><dd>Pausa / starta</dd>' +
+        '<dt>1, 2, 3</dt><dd>Hastighet 1x, 2x, 3x</dd>' +
+        '<dt>V</dt><dd>Underjordisk vy (rör)</dd>' +
+        '<dt>E</dt><dd>El-vy</dd>' +
+        '<dt>X / Delete</dt><dd>Bulldozer</dd>' +
+        '<dt>N</dt><dd>Notiser</dd>' +
+        '<dt>M</dt><dd>Ljud av/på</dd>' +
+        '<dt>+ / −, scrollhjul, nyp</dt><dd>Zooma</dd>' +
+        '<dt>Högerklick / Esc</dt><dd>Avmarkera</dd>' +
+        '<dt>Ctrl + S</dt><dd>Spara</dd>' +
+        '</dl></details>';
+      const s = this.settings;
+      node.addEventListener('input', (e) => {
+        const id = e.target.id;
+        if (id === 'set-sfx') {
+          s.setSound('sfxVolume', e.target.value / 100);
+          node.querySelector('#out-sfx').textContent = e.target.value + ' %';
+        } else if (id === 'set-music') {
+          s.setSound('musicVolume', e.target.value / 100);
+          node.querySelector('#out-music').textContent = e.target.value + ' %';
+        }
+        this.applyVisualSettings();
+      });
+      node.addEventListener('change', (e) => {
+        const id = e.target.id;
+        if (id === 'set-muted') s.setSound('muted', e.target.checked);
+        else if (id === 'set-hc') s.set('highContrast', e.target.checked);
+        else if (id === 'set-rm') s.set('reducedMotion', e.target.checked);
+        else if (id === 'set-grid') s.set('showGrid', e.target.checked);
+        else return;
+        this.applyVisualSettings();
+        this.sound.click();
+      });
+      this.dialog.open({ title: 'Inställningar', node: node, actions: [{ label: 'Klar', kind: 'primary' }], initialFocus: '#set-muted' });
+    }
+  };
+
+  BM.app = app;
+
+  function start() {
+    try {
+      app.boot();
+    } catch (e) {
+      const l = document.getElementById('loading');
+      if (l) {
+        l.hidden = false;
+        l.querySelector('.loading-box').textContent = 'Ett fel uppstod vid uppstart: ' + e.message;
+      }
+      throw e;
+    }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => requestAnimationFrame(start));
+  else requestAnimationFrame(start);
+})();
