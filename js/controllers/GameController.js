@@ -27,6 +27,7 @@
       this.active = false;
       this.districtView = false;
       this.budget = new BM.BudgetView(this);
+      this.citizens = new BM.CitizensView(this);
     }
 
     init() {
@@ -46,6 +47,7 @@
         onPipeView: () => this.toggleView('pipes'),
         onPowerView: () => this.toggleView('power'),
         onCash: () => this.openEconomy(),
+        onCitizens: () => this.citizens.open(),
         onMarkRead: () => {
           this.sim.notifications.markAllRead();
           this.hud.renderNotifications(this.sim.notifications);
@@ -72,7 +74,9 @@
         onDistrictView: () => this.toggleDistrictView(),
         onDistrictSelect: (id) => this.paintDistrict(id),
         onDistrictNew: () => this.createDistrict(true),
-        onDistrictManage: () => this.budget.open('districts')
+        onDistrictManage: () => {
+          if (this.districtsUnlocked()) this.budget.open('districts');
+        }
       });
       this.hud.setSoundState(this.settings.data.sound.muted);
     }
@@ -148,9 +152,9 @@
       sim.on('newYear', () => this.save(false));
       sim.on('milestone', (m) => {
         this.sound.buyLand();
-        this.hud.toast('Milstolpe uppnådd: ' + m.name + '!');
         this.hud.setMilestoneBadge(true);
         this.refreshToolbar();
+        this.showMilestoneReached(m);
       });
       // Utryckningar: sirener och skärmläsarutrop
       sim.on('event', (e) => {
@@ -167,6 +171,7 @@
       sim.on('weather', () => this.refreshHud());
       // Verktygsraden visar elnätets och vattennätets läge just nu
       sim.on('day', () => {
+        this.citizens.refresh();
         const t = this.tools.tool && BM.TOOLS[this.tools.tool];
         const def = t && t.building ? BM.BUILDINGS[t.building] : null;
         if (def && (def.kind === 'power' || def.kind === 'water' || def.kind === 'treatment')) this.hud.setToolInfo(this.tools.toolInfoHTML());
@@ -563,6 +568,69 @@
     }
 
     /* ======================= Milstolpar ======================= */
+    /** Popup när en milstolpe nås: spelet pausas och nyheterna presenteras. */
+    showMilestoneReached(m) {
+      const sim = this.sim;
+      const wasPaused = sim.paused;
+      if (!wasPaused) {
+        sim.paused = true;
+        this.hud.setPaused(true);
+        this.sound.toggle(false);
+      }
+      const esc = BM.esc;
+      let html = '<div class="ms-reached">';
+      html += '<p class="ms-reached-lead">' + BM.iconImg('star', '', 3) + '<span>' + esc(sim.cityName) + ' har nått milstolpen <strong>' + esc(m.name) + '</strong>!</span></p>';
+      html += '<ul class="ms-perks">';
+      html += '<li>' + BM.iconImg('money') + '<span>Statsbidrag <strong class="gold">' + BM.formatMoney(m.grant) + '</strong> har betalats ut.</span></li>';
+      html += '<li>' + BM.iconImg('land') + '<span>Du får nu äga upp till <strong>' + m.sectors + '</strong> marksektorer.</span></li>';
+      html += '</ul>';
+      const sc = BM.MILESTONE_SCENARIOS[m.id] || [];
+      if (sc.length) {
+        html += '<h3 class="ms-sub">Det här händer nu i staden</h3><ul class="ms-perks">';
+        html += sc.map((s) => '<li>' + BM.iconImg(s[0]) + '<span>' + esc(s[1]) + '</span></li>').join('');
+        html += '</ul>';
+      }
+      if (m.unlocks.length) {
+        html += '<h3 class="ms-sub">Nya byggnader</h3>';
+        html += '<ul class="ms-buildings next">' + m.unlocks.map((t) => '<li><img src="' + this.app.sprites.toolIcon(t) + '" alt="" aria-hidden="true"><span>' + esc(BM.BUILDINGS[t].name) + '</span></li>').join('') + '</ul>';
+      }
+      if (m.features && m.features.length) {
+        html += '<h3 class="ms-sub">Nya funktioner</h3>';
+        html += this._featureTiles(m.features, true);
+      }
+      html += '<p class="muted">Spelet är pausat medan du läser.</p></div>';
+      this.hud.announce('Ny milstolpe: ' + m.name + '. Spelet är pausat.');
+      this.dialog
+        .open({
+          title: 'Ny milstolpe: ' + m.name + '!',
+          html: html,
+          wide: true,
+          actions: [
+            { label: 'Visa alla milstolpar', value: 'all' },
+            { label: 'Fortsätt spela', kind: 'primary', value: 'play' }
+          ]
+        })
+        .then((res) => {
+          if (res === 'play' && !wasPaused && sim === this.sim && sim.paused) this.togglePause();
+          else if (res === 'all') this.openMilestones();
+          else if (sim === this.sim) this.hud.announce('Spelet är fortfarande pausat. Tryck mellanslag för att fortsätta.');
+        });
+    }
+
+    /** Rutor för upplåsta funktioner, i samma stil som byggnaderna. */
+    _featureTiles(features, next) {
+      return (
+        '<ul class="ms-buildings' + (next ? ' next' : '') + '">' +
+        features
+          .map((f) => {
+            const F = BM.FEATURES[f];
+            return '<li class="feature" title="' + BM.esc(F.desc) + '"><img src="' + this.app.sprites.toolIcon(F.icon) + '" alt="" aria-hidden="true"><span>' + BM.esc(F.name) + '</span><small>Funktion</small></li>';
+          })
+          .join('') +
+        '</ul>'
+      );
+    }
+
     openMilestones() {
       const sim = this.sim;
       this.hud.setMilestoneBadge(false);
@@ -577,10 +645,11 @@
         if (!done) {
           html += '<div class="ms-reqs">' + prog.map((p) => '<div class="irow"><span class="ik">' + BM.esc(p.label) + '</span><span class="iv"><span class="meter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(p.frac * 100) + '"><span style="width:' + Math.round(p.frac * 100) + '%" class="' + (p.ok ? 'good' : 'mid') + '"></span></span> ' + (p.ok ? '<span class="ok">✓</span>' : Math.round(p.frac * 100) + ' %') + '</span></div>').join('') + '</div>';
         }
-        html += '<p class="ms-unlocks">Statsbidrag ' + BM.formatMoney(m.grant) + ' · upp till ' + m.sectors + ' marksektorer' + (m.unlocks.length ? ' · ' + (done ? 'låste upp' : 'låser upp') + ':' : '') + '</p>';
-        if (m.unlocks.length) {
+        const items = BM.Milestones.unlockItems(m);
+        html += '<p class="ms-unlocks">Statsbidrag ' + BM.formatMoney(m.grant) + ' · upp till ' + m.sectors + ' marksektorer' + (items.length ? ' · ' + (done ? 'låste upp' : 'låser upp') + ':' : '') + '</p>';
+        if (items.length) {
           // Byggnaderna som låses upp, med bild
-          html += '<ul class="ms-buildings' + (current ? ' next' : '') + '">' + m.unlocks.map((t) => '<li><img src="' + this.app.sprites.toolIcon(t) + '" alt="" aria-hidden="true"><span>' + BM.esc(BM.BUILDINGS[t].name) + '</span></li>').join('') + '</ul>';
+          html += '<ul class="ms-buildings' + (current ? ' next' : '') + '">' + items.map((it) => '<li' + (it.feature ? ' class="feature"' : '') + '><img src="' + this.app.sprites.toolIcon(it.icon) + '" alt="" aria-hidden="true"><span>' + BM.esc(it.name) + '</span>' + (it.feature ? '<small>Funktion</small>' : '') + '</li>').join('') + '</ul>';
         }
         html += '</li>';
       });
@@ -590,7 +659,20 @@
     }
 
     /* ======================= Stadsdelar ======================= */
+    /** Stadsdelar låses upp vid Småstad. Visar ett meddelande och returnerar false om de är låsta. */
+    districtsUnlocked(silent) {
+      if (BM.Milestones.featureUnlocked(this.sim, 'districts')) return true;
+      if (!silent) {
+        const t = BM.Milestones.featureLockText('districts');
+        this.sound.error();
+        this.hud.toast(t);
+        this.hud.announce(t, true);
+      }
+      return false;
+    }
+
     createDistrict(selectTool) {
+      if (!this.districtsUnlocked()) return null;
       const d = this.sim.createDistrict();
       if (!d) {
         this.hud.toast('Max ' + C.MAX_DISTRICTS + ' stadsdelar.');
@@ -615,6 +697,7 @@
     }
 
     toggleDistrictView() {
+      if (!this.districtView && !this.districtsUnlocked()) return;
       this.districtView = !this.districtView;
       this.renderer.showDistricts = this.districtView || !!(this.tools.tool && BM.TOOLS[this.tools.tool].district);
       this.hud.setDistrictView(this.districtView);

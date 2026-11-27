@@ -30,6 +30,7 @@
     /** Varför ett verktyg inte kan väljas (låst bakom milstolpe eller unikt redan byggt). */
     lockReason(id) {
       const t = BM.TOOLS[id];
+      if (t && t.district && !BM.Milestones.featureUnlocked(this.sim, 'districts')) return BM.Milestones.featureLockText('districts');
       if (!t || !t.building) return null;
       const sim = this.sim;
       if (!BM.Milestones.isUnlocked(sim, t.building)) {
@@ -88,6 +89,7 @@
           return this.tool === 'bulldozer' ? (this.g.viewMode === 'pipes' ? 'Underjordisk rivning – river endast vattenrör.' : 'Dra över ett område för att riva (även zonindelning).') : (this.tool !== 'res' && this.sim.stats.population <= 0 ? 'Dra över ett område för att måla tomter intill väg. Byggs först när de första invånarna har flyttat in.' : 'Dra över ett område för att måla tomter intill väg.');
         case 'building':
           if (BM.BUILDINGS[t.building].noRoad) return 'Klicka för att placera. Behöver ingen väg intill.';
+          if (BM.BUILDINGS[t.building].cluster) return 'Klicka för att placera. Bygg flera intill varandra så växer de ihop – det räcker att en når en väg.';
           return BM.BUILDINGS[t.building].service ? 'Klicka för att placera. Cirkeln visar räckvidden. Kräver väg intill – byggnaden vänds mot vägen.' : 'Klicka för att placera. Kräver väg intill.';
         case 'sector':
           return 'Klicka på en angränsande marksektor för att köpa den.';
@@ -128,6 +130,8 @@
       const w = this.world;
       const o = opts || {};
       let replace = null;
+      // Obebyggda zontomter som en servicebyggnad (eller annan byggnad) får ersätta
+      const lots = [];
       if (!BM.Milestones.isUnlocked(this.sim, type)) return { ok: false, reason: 'Låst – nås vid en senare milstolpe' };
       if (def.unique && this.sim.mayorHouse.built) return { ok: false, reason: 'Får bara byggas en gång' };
       for (let j = 0; j < def.h; j++)
@@ -144,12 +148,16 @@
             const b = w.buildings.get(w.bldg[k]);
             // Omzonering: en obebyggd tomt kan bytas mot en annan typ
             if (o.allowRezone && b && BM.BUILDINGS[b.type].growable && b.level === 0 && b.type !== type && def.w === 1) replace = b;
-            else return { ok: false, reason: b && b.type === type ? 'Redan byggt här' : 'Upptaget av en byggnad' };
+            else if (!def.growable && b && BM.BUILDINGS[b.type].growable && b.level === 0 && b.constr === 0) {
+              if (lots.indexOf(b) < 0) lots.push(b);
+            } else return { ok: false, reason: b && b.type === type ? 'Redan byggt här' : 'Upptaget av en byggnad' };
           }
         }
-      if (!def.noRoad && !w.roadAdjacent(x, y, def.w, def.h)) return { ok: false, reason: 'Kräver väg intill' };
+      if (def.cluster) {
+        if (!w.clusterRoad(type, x, y, def.w, def.h)) return { ok: false, reason: 'Kräver väg intill eller en ' + def.name.toLowerCase() + ' som når en väg' };
+      } else if (!def.noRoad && !w.roadAdjacent(x, y, def.w, def.h)) return { ok: false, reason: 'Kräver väg intill' };
       if (def.needsShore && !w.waterAdjacent(x, y, def.w, def.h)) return { ok: false, reason: 'Måste placeras intill vatten' };
-      return { ok: true, cost: def.cost, replace: replace };
+      return { ok: true, cost: def.cost, replace: replace, lots: lots };
     }
 
     checkInfra(toolId, x, y) {
@@ -341,7 +349,7 @@
           const affordable = this.sim.canAfford(def.cost);
           if (!c.ok) this.g.hud.showCursorTip(pointer.x, pointer.y, BM.esc(c.reason), true);
           else if (!affordable) this.g.hud.showCursorTip(pointer.x, pointer.y, 'Inte tillräckligt med pengar', true);
-          else this.g.hud.showCursorTip(pointer.x, pointer.y, BM.esc(def.name) + ' · <span class="gold">' + BM.formatMoney(def.cost) + '</span>' + cover);
+          else this.g.hud.showCursorTip(pointer.x, pointer.y, BM.esc(def.name) + ' · <span class="gold">' + BM.formatMoney(def.cost) + '</span>' + cover + (c.lots.length ? ' · ersätter ' + (c.lots.length === 1 ? 'en obebyggd tomt' : c.lots.length + ' obebyggda tomter') : ''));
         }
       } else if (t.mode === 'sector') {
         this.r.preview = null;
@@ -547,6 +555,8 @@
         return false;
       }
       this.sim.spend(def.cost);
+      // Obebyggda tomter under byggnaden tas bort (zonen ersätts)
+      for (const lot of c.lots) this.world.removeBuilding(lot.id);
       this.world.addBuilding(type, a.x, a.y);
       this.sim.markNetworksDirty();
       this.g.sound.build();

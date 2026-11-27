@@ -41,6 +41,7 @@
       $('pipeview-icon').innerHTML = BM.iconImg('layers');
       $('powerview-icon').innerHTML = BM.iconImg('bolt');
       $('happy-icon').src = BM.iconURL('smile', 2);
+      $('edu-icon').src = BM.iconURL('school', 2);
       // Toppanelens höjd styr placeringen av paneler under den (radbryts på mobil)
       const tb = $('topbar');
       this._syncTopbar = () => {
@@ -66,6 +67,7 @@
       $('btn-pipeview').addEventListener('click', () => this.h.onPipeView());
       $('btn-powerview').addEventListener('click', () => this.h.onPowerView());
       $('stat-cash').addEventListener('click', () => this.h.onCash());
+      $('stat-pop').addEventListener('click', () => this.h.onCitizens());
       $('notif-markread').addEventListener('click', () => this.h.onMarkRead());
       $('notif-clear').addEventListener('click', () => this.h.onClearRead());
       $('info-close').addEventListener('click', () => this.h.onInfoClose());
@@ -142,7 +144,7 @@
           $('msp-pct').textContent = pct + ' %';
           $('msp-fill').style.width = pct + '%';
           const req = prog.map((p) => p.label + (p.ok ? ' ✓' : ' (' + (p.key === 'pop' || p.key === 'edu' || p.key === 'happy' ? BM.formatNumber(p.have) + '/' + BM.formatNumber(p.need) : 'ej uppfyllt') + ')')).join(', ');
-          const unl = next.unlocks.map((t) => BM.BUILDINGS[t].name).join(', ');
+          const unl = BM.Milestones.unlockItems(next).map((it) => it.name).join(', ');
           $('btn-msprogress').title = next.name + ': ' + req + (unl ? '\nLåser upp: ' + unl : '') + '\nKlicka för alla milstolpar (K)';
           $('btn-msprogress').setAttribute('aria-label', 'Nästa milstolpe ' + next.name + ', ' + pct + ' procent klart. Krav: ' + req + '.' + (unl ? ' Låser upp ' + unl + '.' : '') + ' Öppna milstolpar.');
         }
@@ -154,6 +156,7 @@
         $('btn-msprogress').setAttribute('aria-label', 'Alla milstolpar är uppnådda. Öppna milstolpar.');
       }
       lv.ms = msKey;
+      this.setDistrictsLocked(!BM.Milestones.featureUnlocked(sim, 'districts'));
       const pop = BM.formatNumber(sim.stats.population);
       if (lv.pop !== pop) {
         $('pop-val').textContent = pop;
@@ -165,6 +168,14 @@
         el.textContent = happy;
         el.className = sim.stats.population > 0 ? (sim.stats.happiness >= 60 ? 'good' : sim.stats.happiness >= 40 ? 'mid' : 'bad') : '';
         lv.happy = happy;
+      }
+      const edu = Math.round((sim.stats.education || 0) * 100) + '%';
+      if (lv.edu !== edu || lv.pop2 !== pop) {
+        $('edu-val').textContent = edu;
+        $('stat-pop').setAttribute('aria-label', 'Invånare ' + pop + ', trivsel ' + (sim.stats.population > 0 ? happy.replace('%', ' procent') : 'okänd') + ', utbildningsnivå ' + edu.replace('%', ' procent') + ' – öppna invånaröversikt');
+        $('stat-pop').title = 'Invånare, trivsel och utbildningsnivå – klicka för vad invånarna tycker och önskar';
+        lv.edu = edu;
+        lv.pop2 = pop;
       }
       const date = sim.dateLabel();
       if (lv.date !== date) {
@@ -225,6 +236,26 @@
       const b = $('btn-districtview');
       b.setAttribute('aria-pressed', String(on));
       b.classList.toggle('active', on);
+    }
+
+    /** Stadsdelsknappen visas som låst tills milstolpen Småstad. */
+    setDistrictsLocked(locked) {
+      const b = $('btn-districtview');
+      if (this._dLocked === locked) return;
+      this._dLocked = locked;
+      b.classList.toggle('locked', locked);
+      if (locked) {
+        const t = BM.Milestones.featureLockText('districts');
+        b.setAttribute('aria-disabled', 'true');
+        b.setAttribute('aria-label', 'Stadsdelar – låst. ' + t);
+        b.title = t;
+      } else {
+        b.removeAttribute('aria-disabled');
+        b.setAttribute('aria-label', 'Visa stadsdelar (Z)');
+        b.title = 'Visa stadsdelar (Z)';
+      }
+      const icon = $('districtview-icon');
+      if (icon) icon.innerHTML = locked ? BM.iconImg('lock') : BM.iconImg('district');
     }
 
     setMilestoneBadge(on) {
@@ -346,6 +377,11 @@
     _districtPicker(sim) {
       const box = document.createElement('div');
       box.className = 'district-picker';
+      if (!BM.Milestones.featureUnlocked(sim, 'districts')) {
+        box.classList.add('locked');
+        box.innerHTML = '<img class="dp-lock-img" src="' + this.sp.toolIcon('feature_districts') + '" alt="" aria-hidden="true"><div><strong>Stadsdelar</strong><span class="muted">' + esc(BM.Milestones.featureLockText('districts')) + '</span></div>';
+        return box;
+      }
       const id = 'district-select';
       let html = '<label for="' + id + '">Stadsdel att måla</label><div class="dp-row">';
       if (sim.districts.length) {
@@ -527,7 +563,7 @@
       const maxLv = sim.maxLevel(b);
       row('Typ', esc(def.name) + (b.level > 0 ? ' – nivå ' + b.level + '/' + maxLv : ''));
       const dist = sim.districtAt(b.x, b.y);
-      row('Stadsdel', dist ? '<span class="dp-swatch" style="background:' + dist.color + '"></span> ' + esc(dist.name) + ' <span class="muted">(' + esc(BM.profileById(dist.profile).name) + ')</span>' : '<span class="muted">Ingen (fri utveckling)</span>');
+      if (BM.Milestones.featureUnlocked(sim, 'districts')) row('Stadsdel', dist ? '<span class="dp-swatch" style="background:' + dist.color + '"></span> ' + esc(dist.name) + ' <span class="muted">(' + esc(BM.profileById(dist.profile).name) + ')</span>' : '<span class="muted">Ingen (fri utveckling)</span>');
       constr();
       if (b.level === 0) {
         row('Status', !b.powered ? '<span class="bad">Väntar på el</span>' : def.kind !== 'res' && sim.stats.population <= 0 ? '<span class="warn">Väntar på att de första invånarna flyttar in</span>' : 'Väntar på efterfrågan');

@@ -287,6 +287,19 @@
               const id = w.bldg[ny * S + nx];
               if (id >= 0) out.push(n + id);
             }
+          // Ledningen längs en väg försörjer även byggnaderna på andra sidan vägen
+          for (const [dx, dy] of N4) {
+            const rx = x + dx;
+            const ry = y + dy;
+            if (rx < 0 || ry < 0 || rx >= S || ry >= S || !w.road[ry * S + rx]) continue;
+            for (let s = -1; s <= 1; s++) {
+              const bx = rx + dx + (dy ? s : 0);
+              const by = ry + dy + (dx ? s : 0);
+              if (bx < 0 || by < 0 || bx >= S || by >= S) continue;
+              const id = w.bldg[by * S + bx];
+              if (id >= 0) out.push(n + id);
+            }
+          }
         } else {
           const b = w.buildings.get(node - n);
           if (!b) return out;
@@ -299,6 +312,16 @@
               if (id >= 0 && id !== b.id) out.push(n + id);
               const near = xx >= b.x - 1 && xx <= b.x + b.w && yy >= b.y - 1 && yy <= b.y + b.h;
               if (near && w.powerLine[k] && !w.fault[k]) out.push(k);
+              // Kraftledning på andra sidan en väg som byggnaden ligger vid
+              else if (!near && w.powerLine[k] && !w.fault[k]) {
+                const inX = xx >= b.x && xx < b.x + b.w;
+                const inY = yy >= b.y && yy < b.y + b.h;
+                if (inX !== inY) {
+                  const mx = inX ? xx : xx < b.x ? xx + 1 : xx - 1;
+                  const my = inY ? yy : yy < b.y ? yy + 1 : yy - 1;
+                  if (w.road[my * S + mx]) out.push(k);
+                }
+              }
             }
           }
         }
@@ -882,6 +905,7 @@
         const names = m.unlocks.map((t) => BM.BUILDINGS[t].name);
         let text = 'Milstolpe uppnådd: ' + m.name + '! Statsbidrag ' + BM.formatMoney(m.grant) + '.';
         if (names.length) text += ' Nytt att bygga: ' + names.join(', ') + '.';
+        for (const f of m.features || []) text += ' Nu kan du skapa ' + BM.FEATURES[f].name.toLowerCase() + ' under Zoner.';
         text += ' Du får nu äga ' + m.sectors + ' marksektorer.';
         this.notify('milestone', text);
         if (m.unlocks.indexOf('mayor') >= 0 && !this.mayorHouse.unlocked) {

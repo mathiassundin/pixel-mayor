@@ -408,6 +408,10 @@
     /* ---------------- Stadsdelar ---------------- */
     render_districts(p) {
       const sim = this.sim;
+      if (!BM.Milestones.featureUnlocked(sim, 'districts')) {
+        p.innerHTML = '<div class="district-locked"><img src="' + this.g.app.sprites.toolIcon('feature_districts') + '" alt="" aria-hidden="true"><div><h3>Stadsdelar är låsta</h3><p>' + esc(BM.Milestones.featureLockText('districts')) + '</p><p class="muted">' + esc(BM.FEATURES.districts.desc) + '</p></div></div>';
+        return;
+      }
       let html = '<p class="muted">Måla stadsdelar med verktyget <strong>Stadsdel</strong> under Zoner. Varje stadsdel har en egen planeringsinriktning och kan ha egna skattesatser.</p>';
       if (!sim.districts.length) html += '<p>Staden har inga stadsdelar ännu.</p>';
       html += '<div class="district-list">';

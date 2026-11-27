@@ -82,10 +82,11 @@
             <span class="stat-label">Kassa:</span> <span id="cash-val" class="gold">0 kr</span>
             <span id="cash-trend" class="cash-trend" aria-hidden="true"></span>
           </button>
-          <div id="stat-pop" class="stat" role="group" aria-label="Invånare och trivsel">
+          <button id="stat-pop" class="stat stat-btn" type="button" aria-label="Invånare – öppna invånaröversikt">
             <span class="stat-label">Invånare:</span> <span id="pop-val">0</span>
             <span class="happy">(<img id="happy-icon" class="px-icon" alt="" aria-hidden="true" /> <span id="happy-val">–</span>)</span>
-          </div>
+            <span class="edu-stat" title="Utbildningsnivå"><img id="edu-icon" class="px-icon" alt="" aria-hidden="true" /> <span id="edu-val">0%</span></span>
+          </button>
           <div id="stat-date" class="stat" role="group" aria-label="Datum och väder">
             <span id="date-val">Mar, År 1 (Vår)</span>
             <span id="weather-val" class="weather"><img id="weather-icon" class="px-icon" alt="" aria-hidden="true" /> <span id="weather-text">Klart</span></span>
@@ -201,6 +202,7 @@
     <script src="js/models/Vehicles.js"></script>
     <script src="js/models/Events.js"></script>
     <script src="js/models/Simulation.js"></script>
+    <script src="js/models/Citizens.js"></script>
     <script src="js/models/Traffic.js"></script>
     <script src="js/models/Settings.js"></script>
     <script src="js/models/SaveManager.js"></script>
@@ -216,6 +218,7 @@
     <script src="js/views/DialogView.js"></script>
     <script src="js/views/HudView.js"></script>
     <script src="js/views/BudgetView.js"></script>
+    <script src="js/views/CitizensView.js"></script>
     <script src="js/views/MenuView.js"></script>
     <!-- Controller -->
     <script src="js/controllers/InputController.js"></script>

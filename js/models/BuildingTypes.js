@@ -55,7 +55,7 @@
 
     /* ---------------- El ---------------- */
     wind: { id: 'wind', name: 'Vindkraftverk', cat: 'power', kind: 'power', w: 1, h: 1, cost: 2000, upkeep: 40, produce: 6, unlock: 0, noRoad: true, noFlip: true, desc: 'Ren el. Producerar mer på blåsiga kustkartor. Kräver ingen väg intill.' },
-    solar: { id: 'solar', name: 'Solcellspark', cat: 'power', kind: 'power', w: 2, h: 2, cost: 4500, upkeep: 60, produce: 14, unlock: 0, desc: 'Ren och tyst el från solpaneler.' },
+    solar: { id: 'solar', name: 'Solcellspark', cat: 'power', kind: 'power', w: 2, h: 2, cost: 4500, upkeep: 60, produce: 14, unlock: 0, cluster: true, noFlip: true, desc: 'Ren och tyst el från solpaneler. Placera flera intill varandra så växer de ihop till en stor park – det räcker att en av dem ligger vid en väg.' },
     coal: { id: 'coal', name: 'Kolkraftverk', cat: 'power', kind: 'power', w: 3, h: 3, cost: 9000, upkeep: 220, produce: 60, pollution: 2.2, pollutionRadius: 9, unlock: 0, desc: 'Mycket el till lågt pris – men förorenar luften kraftigt.' },
     hydro: { id: 'hydro', name: 'Vattenkraftverk', cat: 'power', kind: 'power', w: 2, h: 2, cost: 8000, upkeep: 150, produce: 32, needsShore: true, unlock: 2, desc: 'Ren el från strömmande vatten. Måste byggas intill vatten.' },
     nuclear: { id: 'nuclear', name: 'Kärnkraftverk', cat: 'power', kind: 'power', w: 3, h: 3, cost: 35000, upkeep: 700, produce: 170, eduReq: 0.6, unlock: 4, desc: 'Enorm elproduktion. Kräver hög utbildningsnivå för full effekt.' },

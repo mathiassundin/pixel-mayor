@@ -676,7 +676,8 @@
         add('ind_3_' + v, S.indL3(v));
       }
       add('wind_1_0', S.wind());
-      add('solar_1_0', S.solar());
+      add('solar_1_0', S.solar(0));
+      for (let m = 1; m < 4; m++) add('solar_c' + m, S.solar(m));
       add('coal_1_0', S.coal());
       add('pump_1_0', S.pump());
       add('tower_1_0', S.tower());
@@ -729,6 +730,7 @@
         const nv = def.variants || 1;
         return this.b[b.type + '_' + b.level + '_' + (b.variant % nv)] || this.b[b.type + '_' + b.level + '_' + (b.variant % 2)] || this.b[b.type + '_' + b.level + '_0'];
       }
+      if (def.cluster && b.cmask) return this.b[b.type + '_c' + b.cmask] || this.b[b.type + '_1_0'];
       return this.b[b.type + '_' + (def.maxLevel ? b.level : 1) + '_0'];
     },
 
@@ -749,6 +751,75 @@
       const h = canvas.height * s;
       ctx.drawImage(canvas, Math.round((size - w) / 2), Math.round((size - h) / 2), w, h);
       return out;
+    },
+
+    /** Liten isometrisk karta (2×2 rutor) indelad i två färgade stadsdelar med hus. */
+    _districtIcon() {
+      const N = 2;
+      const top = 30;
+      const c = document.createElement('canvas');
+      c.width = N * 32;
+      c.height = N * 16 + top;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      const cols = BM.C.DISTRICT_COLORS;
+      const region = (x) => (x < 1 ? 0 : 1);
+      const tt = (x, y) => [c.width / 2 + (x - y) * 16, top + (x + y) * 8];
+      const poly = (pts) => {
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        ctx.closePath();
+      };
+      for (let y = 0; y < N; y++)
+        for (let x = 0; x < N; x++) {
+          const t = tt(x, y);
+          ctx.drawImage(this.s['grass_1_' + ((x + y) % 2)] || this.s.grass_1_0, t[0] - 16, t[1]);
+          poly([[t[0], t[1]], [t[0] + 16, t[1] + 8], [t[0], t[1] + 16], [t[0] - 16, t[1] + 8]]);
+          ctx.fillStyle = cols[region(x, y)];
+          ctx.globalAlpha = 0.6;
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+      // Gränslinjer runt varje stadsdel
+      ctx.lineWidth = 2;
+      for (let y = 0; y < N; y++)
+        for (let x = 0; x < N; x++) {
+          const t = tt(x, y);
+          const r = region(x, y);
+          const T = [t[0], t[1] + 1];
+          const R = [t[0] + 15, t[1] + 8];
+          const B = [t[0], t[1] + 15];
+          const L = [t[0] - 15, t[1] + 8];
+          const edges = [
+            [x, y - 1, T, R],
+            [x + 1, y, R, B],
+            [x, y + 1, B, L],
+            [x - 1, y, L, T]
+          ];
+          ctx.strokeStyle = cols[r];
+          for (const [nx, ny, a, b] of edges) {
+            const out = nx < 0 || ny < 0 || nx >= N || ny >= N;
+            if (!out && region(nx, ny) === r) continue;
+            ctx.beginPath();
+            ctx.moveTo(a[0], a[1]);
+            ctx.lineTo(b[0], b[1]);
+            ctx.stroke();
+          }
+        }
+      // Hus i båda stadsdelarna, ritade bakifrån och fram
+      const houses = [
+        [0, 0, 'res_1_0'],
+        [1, 0, 'com_1_0']
+      ];
+      houses.sort((a, b) => a[0] + a[1] - (b[0] + b[1]));
+      for (const [x, y, key] of houses) {
+        const spr = this.b[key];
+        if (!spr) continue;
+        const t = tt(x, y);
+        ctx.drawImage(spr.canvas, t[0] - spr.ax, t[1] - spr.ay);
+      }
+      return c;
     },
 
     _tileWith(keys, extraTop) {
@@ -817,6 +888,9 @@
           break;
         case 'district_erase':
           cv = BM.renderIcon('eraser', 3);
+          break;
+        case 'feature_districts':
+          cv = this._fitIcon(this._districtIcon(), 40);
           break;
         case 'buyland':
           cv = BM.renderIcon('land', 3);

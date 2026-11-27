@@ -11,12 +11,50 @@
    */
   BM.MILESTONES = [
     { id: 'byalag', name: 'Byalag', req: { pop: 150 }, sectors: 2, grant: 10000, unlocks: ['mayor', 'preschool', 'primary', 'fire_s', 'police_s', 'clinic', 'garbage', 'church', 'busdepot', 'busstop', 'park_l'] },
-    { id: 'smastad', name: 'Småstad', req: { pop: 500, cash: 0 }, sectors: 4, grant: 20000, unlocks: ['secondary', 'library', 'elderly', 'cemetery', 'off', 'hydro', 'sewage', 'football', 'tennis'] },
+    { id: 'smastad', name: 'Småstad', req: { pop: 500, cash: 0 }, sectors: 4, grant: 20000, unlocks: ['secondary', 'library', 'elderly', 'cemetery', 'off', 'hydro', 'sewage', 'football', 'tennis'], features: ['districts'] },
     { id: 'kopstad', name: 'Köpstad', req: { pop: 1200, edu: 25 }, sectors: 6, grant: 30000, unlocks: ['upper', 'fire_l', 'police_l', 'hospital', 'hockey'] },
     { id: 'stad', name: 'Stad', req: { pop: 2500, edu: 40, net: 0 }, sectors: 9, grant: 50000, unlocks: ['university', 'nuclear'] },
     { id: 'regionstad', name: 'Regionstad', req: { pop: 5000, edu: 50, happy: 60 }, sectors: 12, grant: 80000, unlocks: [] },
     { id: 'storstad', name: 'Storstad', req: { pop: 10000, edu: 60, happy: 65 }, sectors: 16, grant: 120000, unlocks: [] }
   ];
+
+  /** Funktioner (inte byggnader) som låses upp av milstolpar. icon = nyckel i SpriteCache.toolIcon. */
+  BM.FEATURES = {
+    districts: { id: 'districts', name: 'Stadsdelar', icon: 'feature_districts', desc: 'Dela in staden i stadsdelar med egen planeringsinriktning och egna skatter.' }
+  };
+
+  /** Vad som börjar hända i staden vid varje milstolpe (visas i popupen). [ikon, text] */
+  BM.MILESTONE_SCENARIOS = {
+    byalag: [
+      ['fire', 'Bränder kan bryta ut i byggnader. Brandstationer skickar brandbilar – hinner ingen fram kan huset brinna ned.'],
+      ['crime', 'Inbrott och rån kan inträffa. Polisstationer skickar polisbilar och håller nere brottsligheten.'],
+      ['health', 'Invånare kan bli sjuka. Vårdcentraler skickar ambulanser.'],
+      ['trash', 'Soptunnor kan bli överfulla. Sopstationen skickar sopbilar på hämtningsrundor.'],
+      ['cat_transit', 'Bussar kan trafikera busshållplatser och minska biltrafiken.'],
+      ['school', 'Barnen behöver förskola och skola – stadens utbildningsnivå börjar stiga.'],
+      ['star', 'Borgmästarens hus kan byggas helt gratis under Service.']
+    ],
+    smastad: [
+      ['district', 'Stadsdelar: dela in staden i områden med egen planeringsinriktning och egna skattesatser.'],
+      ['cat_service', 'Kontor kan växa fram när invånarna är tillräckligt utbildade.'],
+      ['drop', 'Reningsverk renar avloppet och marken runt omkring.'],
+      ['bolt', 'Vattenkraft kan byggas vid strömmande vatten.'],
+      ['cat_leisure', 'Fotbollsmatcher och friidrott på stadens nya arenor.'],
+      ['people', 'Staden åldras – äldreboenden och kyrkogårdar behövs när den växer.']
+    ],
+    kopstad: [
+      ['fire', 'Större brand- och polisstationer med fler utryckningsfordon och längre räckvidd.'],
+      ['health', 'Sjukhus kan ta hand om hela staden.'],
+      ['school', 'Gymnasium höjer kunskapsnivån ytterligare.'],
+      ['cat_leisure', 'Ishockeymatcher året runt i den nya arenan.']
+    ],
+    stad: [
+      ['school', 'Universitet lockar studenter från hela regionen.'],
+      ['bolt', 'Kärnkraft ger enorma mängder el – men kräver hög utbildningsnivå.']
+    ],
+    regionstad: [['people', 'Staden är nu en regionstad – fler vill flytta hit och marken räcker längre.']],
+    storstad: [['star', 'Grattis! Staden är en storstad – den högsta milstolpen.']]
+  };
 
   const REQ_LABEL = {
     pop: (v) => BM.formatNumber(v) + ' invånare',
@@ -98,6 +136,25 @@
     },
     next(sim) {
       return BM.MILESTONES[sim.milestones.length] || null;
+    },
+    /** Milstolpen som låser upp en funktion (t.ex. stadsdelar). */
+    featureMilestone(f) {
+      return BM.MILESTONES.find((m) => m.features && m.features.indexOf(f) >= 0) || null;
+    },
+    featureUnlocked(sim, f) {
+      const m = this.featureMilestone(f);
+      return !m || sim.milestones.indexOf(m.id) >= 0;
+    },
+    /** Text när en funktion är låst. */
+    featureLockText(f) {
+      const m = this.featureMilestone(f);
+      return BM.FEATURES[f].name + ' låses upp vid milstolpen ' + m.name + ' (' + this.reqText(m) + ').';
+    },
+    /** Allt en milstolpe låser upp: byggnader och funktioner, med namn och ikonnyckel. */
+    unlockItems(m) {
+      const out = m.unlocks.map((t) => ({ name: BM.BUILDINGS[t].name, icon: t }));
+      for (const f of m.features || []) out.push({ name: BM.FEATURES[f].name, icon: BM.FEATURES[f].icon, feature: true });
+      return out;
     },
     /** Kontrollerar och delar ut milstolpar i tur och ordning. Returnerar nyligen uppnådda. */
     check(sim) {

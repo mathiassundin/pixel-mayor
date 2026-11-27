@@ -205,7 +205,8 @@
         cov: {},
         pressureDays: o.pressureDays || 0,
         fault: false,
-        flip: false
+        flip: false,
+        cmask: 0
       };
       b.flip = o.flip != null ? !!o.flip : this.facingFlip(def, x, y);
       if (b.id >= this.nextId) this.nextId = b.id + 1;
@@ -219,6 +220,7 @@
           this._changed(x + i, y + j, 'building');
         }
       }
+      if (def.cluster) this._refreshClusters(x, y, b.w, b.h);
       return b;
     }
 
@@ -233,7 +235,79 @@
         }
       }
       this.buildings.delete(id);
+      if (BM.BUILDINGS[b.type].cluster) this._refreshClusters(b.x, b.y, b.w, b.h);
       return b;
+    }
+
+    /**
+     * Sammanväxande byggnader (solcellsparker): bit 1 = samma typ längs +y-sidan,
+     * bit 2 = samma typ längs +x-sidan. Staketet mot grannen ritas då inte.
+     */
+    clusterMask(b) {
+      let m = 0;
+      for (let i = 0; i < b.w; i++) {
+        const o = this.buildingAt(b.x + i, b.y + b.h);
+        if (o && o.type === b.type) {
+          m |= 1;
+          break;
+        }
+      }
+      for (let j = 0; j < b.h; j++) {
+        const o = this.buildingAt(b.x + b.w, b.y + j);
+        if (o && o.type === b.type) {
+          m |= 2;
+          break;
+        }
+      }
+      return m;
+    }
+
+    _refreshClusters(x, y, w, h) {
+      const seen = new Set();
+      for (let yy = y - 1; yy <= y + h; yy++)
+        for (let xx = x - 1; xx <= x + w; xx++) {
+          const o = this.buildingAt(xx, yy);
+          if (!o || seen.has(o.id) || !BM.BUILDINGS[o.type].cluster) continue;
+          seen.add(o.id);
+          const m = this.clusterMask(o);
+          if (m !== o.cmask) {
+            o.cmask = m;
+            this._changed(o.x, o.y, 'building');
+          }
+        }
+    }
+
+    /** Byggnader av samma sammanväxande typ som delar kant med fotavtrycket. */
+    _clusterNeighbors(type, x, y, w, h) {
+      const out = [];
+      const add = (xx, yy) => {
+        const o = this.buildingAt(xx, yy);
+        if (o && o.type === type && out.indexOf(o) < 0) out.push(o);
+      };
+      for (let i = 0; i < w; i++) {
+        add(x + i, y - 1);
+        add(x + i, y + h);
+      }
+      for (let j = 0; j < h; j++) {
+        add(x - 1, y + j);
+        add(x + w, y + j);
+      }
+      return out;
+    }
+
+    /** Når fotavtrycket en väg direkt eller via sammanhängande byggnader av samma typ? */
+    clusterRoad(type, x, y, w, h) {
+      if (this.roadAdjacent(x, y, w, h)) return true;
+      const seen = new Set();
+      const queue = this._clusterNeighbors(type, x, y, w, h);
+      while (queue.length) {
+        const o = queue.pop();
+        if (seen.has(o.id)) continue;
+        seen.add(o.id);
+        if (this.roadAdjacent(o.x, o.y, o.w, o.h)) return true;
+        for (const nb of this._clusterNeighbors(type, o.x, o.y, o.w, o.h)) if (!seen.has(nb.id)) queue.push(nb);
+      }
+      return false;
     }
 
     /**

@@ -388,7 +388,9 @@
     return finish(sp, { rotor: [hub[0], hub[1]] });
   }
 
-  function solar() {
+  /** mask: bit 1 = granne längs +y (inget staket där), bit 2 = granne längs +x. */
+  function solar(mask) {
+    const m = mask || 0;
     const sp = mk(2, 2, 14);
     yard(sp, 'gravel');
     const panel = Px.hex('#26467e');
@@ -409,10 +411,11 @@
         return Px.shadeD(panel, (1.05 - v * 0.2) * glint, px, py);
       });
     }
-    sp.box(1.72, 1.72, 1.9, 1.9, 0, 5, { left: W({ base: '#d7d9dc' }), right: W({ base: '#d7d9dc' }), top: Px.solid('#eef0f2') });
+    // Växelriktaren står bara i den fristående parkens hörn
+    if (!m) sp.box(1.72, 1.72, 1.9, 1.9, 0, 5, { left: W({ base: '#d7d9dc' }), right: W({ base: '#d7d9dc' }), top: Px.solid('#eef0f2') });
     const mesh = (s, t, len, H, px, py, side) => (Math.floor(s) % 3 === 0 || t > H - 1 || (Math.floor(s) + Math.floor(t)) % 3 === 0 ? Px.col('#9aa0a8', L[side]) : null);
-    sp.wallL(0.02, 1.98, 1.98, 0, 4, mesh);
-    sp.wallR(0.02, 1.98, 1.98, 0, 4, mesh);
+    if (!(m & 1)) sp.wallL(0.02, 1.98, 1.98, 0, 4, mesh);
+    if (!(m & 2)) sp.wallR(0.02, 1.98, 1.98, 0, 4, mesh);
     return finish(sp);
   }
 
