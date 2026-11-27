@@ -17,7 +17,13 @@
     const c = x1 == null ? sp.fw - 0.03 : x1;
     const d = y1 == null ? sp.fh - 0.03 : y1;
     const cols = { grass: '#73b34d', paved: '#bdb7aa', concrete: '#9a9b98', gravel: '#c7bfa9', dirt: '#9b7650' };
-    const base = Px.hex(cols[kind] || cols.grass);
+    const M = Px.MODE;
+    let base = Px.hex(cols[kind] || cols.grass);
+    // Gräsmattan följer årstiden: gulnande höstgräs och blekt vintergräs
+    if (kind === 'grass' || !cols[kind]) {
+      if (M.season === 'autumn') base = Px.hex('#95a94b');
+      else if (M.season === 'winter') base = Px.hex('#879660');
+    }
     sp.flat(a, b, c, d, 0, (s, t, lx, ly, px, py) => {
       let f = 1;
       if (kind === 'paved') {
@@ -32,6 +38,13 @@
         else if (h > 0.93) f = 1.1;
       }
       if (s < 1 || t < 1 || s > lx - 1 || t > ly - 1) f *= 0.92;
+      if (M.snow) {
+        // Snö på tomten – på stenlagda ytor syns skottade fläckar
+        const hard = kind === 'paved' || kind === 'concrete';
+        if (!hard || H2(Math.floor(px / 2), py, 17) > 0.3) return Px.snowAt(f, px, py);
+      } else if (M.season === 'autumn' && (kind === 'grass' || !cols[kind]) && H2(px, py, 19) < 0.035) {
+        return Px.col(H2(px, py, 20) < 0.5 ? '#d9822b' : '#c9a032');
+      }
       return Px.shadeD(base, f, px, py);
     });
   }
@@ -51,8 +64,18 @@
 
   function bush(sp, x, y, r, hex) {
     const c = sp.p(x, y, 0);
-    const base = Px.hex(hex || '#3f8a3a');
+    const M = Px.MODE;
+    let base = Px.hex(hex || '#3f8a3a');
+    const seed = H2(Math.round(x * 100), Math.round(y * 100), 41);
+    if (M.season === 'autumn') base = Px.hex(seed < 0.33 ? '#c8682c' : seed < 0.66 ? '#d9a032' : '#a3923c');
+    const bare = M.season === 'winter';
     sp.buf.ellipse(c[0], c[1] - r * 0.7, r, r * 0.8, (dx, dy, px, py) => {
+      if (bare) {
+        // Kala vinterbuskar: glesa kvistar, snö på ovansidan
+        if (H2(px, py, 13) < 0.5 && dx * dx + dy * dy > 0.2) return null;
+        if (M.snow && dy < -0.1) return Px.snowAt(1.05 - dy * 0.1, px, py);
+        return Px.shadeD(Px.hex('#6d5639'), 1 - dy * 0.2 - dx * 0.1, px, py);
+      }
       let f = 1 - dy * 0.22 - dx * 0.18;
       if (dx * dx + dy * dy > 0.6 && H2(px, py, 11) < 0.3) f *= 0.82;
       if (dx < -0.2 && dy < -0.2 && H2(px, py, 12) < 0.4) f *= 1.25;
@@ -61,6 +84,7 @@
   }
 
   function flowers(sp, n, seed) {
+    if (Px.MODE.season !== 'summer' || Px.MODE.snow) return;
     const cols = ['#ffffff', '#ffd84a', '#ff7aa8', '#c58bff'];
     for (let i = 0; i < n; i++) {
       const u = 0.1 + H2(i, seed, 1) * 0.8;
@@ -132,8 +156,10 @@
           break;
         }
     res.topY = minY - res.ay;
-    res.ghost = buf.ghost([150, 215, 255], 60, 160).toCanvas();
-    res.ghostRed = buf.ghost([255, 105, 105], 110, 220).toCanvas();
+    if (!Px.MODE.noGhost) {
+      res.ghost = buf.ghost([150, 215, 255], 60, 160).toCanvas();
+      res.ghostRed = buf.ghost([255, 105, 105], 110, 220).toCanvas();
+    }
     delete res.buf;
     return Object.assign(res, extra || {});
   }
@@ -512,8 +538,10 @@
     });
     const res = sp.finish(false);
     res.topY = -14;
-    res.ghost = sp.buf.ghost([150, 215, 255], 40, 120).toCanvas();
-    res.ghostRed = res.ghost;
+    if (!Px.MODE.noGhost) {
+      res.ghost = sp.buf.ghost([150, 215, 255], 40, 120).toCanvas();
+      res.ghostRed = res.ghost;
+    }
     delete res.buf;
     return res;
   }

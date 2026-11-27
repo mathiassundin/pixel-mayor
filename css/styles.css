@@ -1730,3 +1730,251 @@ body.hc .milestones .ms {
     top: calc(var(--tb, 58px) + 56px);
   }
 }
+
+/* =====================================================================
+   Etapp 3 – väder, kollektivtrafik, fritid, händelser och WCAG-finish
+   ===================================================================== */
+.weather {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 8px;
+  margin-left: 2px;
+  border-left: 2px solid #59504a;
+  font-weight: 600;
+  color: var(--ink-dim, #e6dcc4);
+}
+.weather .px-icon {
+  width: 20px;
+  height: 20px;
+}
+@media (max-width: 1250px) {
+  #weather-text {
+    display: none;
+  }
+}
+.tool-btn.cat-transit {
+  background: linear-gradient(180deg, #b0503e, #7a3226);
+}
+.tool-btn.cat-leisure {
+  background: linear-gradient(180deg, #3f9a6a, #24603f);
+}
+.tool-btn.cat-service {
+  background: linear-gradient(180deg, #5a7fae, #36557d);
+}
+.tool-btn.cat-edu {
+  background: linear-gradient(180deg, #a0603e, #6d3e24);
+}
+.irow.event-row {
+  background: rgba(224, 68, 54, 0.16);
+  border-left: 3px solid var(--bad);
+  padding-left: 4px;
+}
+.irow.event-row .px-icon {
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+}
+.st-value.small {
+  font-size: 14px;
+  line-height: 1.25;
+}
+.muted.small {
+  font-size: 12px;
+  margin: 2px 0 6px;
+}
+
+/* Större text (WCAG 1.4.4) – skalar paneler, menyer och dialoger */
+body.lt {
+  font-size: 18px;
+}
+body.lt .tool-info,
+body.lt .info-body,
+body.lt .notif-list,
+body.lt .dialog-body,
+body.lt .btn,
+body.lt .btn.small {
+  font-size: 1.12em;
+}
+body.lt .tool-cost,
+body.lt .n-date,
+body.lt .rci-bar b {
+  font-size: 13px;
+}
+body.lt .tool-btn {
+  width: 104px;
+  min-height: 92px;
+}
+body.lt .tool-label {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+body.lt .stat {
+  font-size: 18px;
+}
+body.lt .irow {
+  font-size: 15px;
+}
+
+/* Minsta klickyta 24×24 px (WCAG 2.5.8) */
+.close-x,
+.tbtn,
+.vbtn,
+.notif-item,
+.btn.small {
+  min-width: 24px;
+  min-height: 24px;
+}
+
+/* Högkontrast för nya delar */
+body.hc .weather {
+  border-color: #fff;
+  color: #fff;
+}
+body.hc .irow.event-row {
+  background: #000;
+  border-left-color: #ff8a80;
+}
+body.hc .tool-btn.cat-transit,
+body.hc .tool-btn.cat-leisure,
+body.hc .tool-btn.cat-service,
+body.hc .tool-btn.cat-edu {
+  background: #000 !important;
+}
+body.hc .muted {
+  color: #f0f0f0 !important;
+}
+
+/* Prognos bredvid kassan */
+.cash-trend {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 3px;
+  margin-left: 2px;
+}
+.cash-trend.up {
+  color: #8cff8c;
+  background: rgba(60, 160, 60, 0.22);
+}
+.cash-trend.down {
+  color: #ffb0a8;
+  background: rgba(200, 60, 50, 0.25);
+}
+body.hc .cash-trend.up,
+body.hc .cash-trend.down {
+  background: #000;
+  border: 1px solid currentColor;
+}
+@media (max-width: 900px) {
+  .cash-trend {
+    font-size: 11px;
+  }
+}
+
+/* Förlopp mot nästa milstolpe */
+.vbtn.ms-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.msp-text {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 110px;
+}
+.msp-name {
+  font-size: 12px;
+  line-height: 1.1;
+  text-align: left;
+}
+.msp-bar {
+  display: block;
+  height: 6px;
+  background: #15110e;
+  border: 1px solid #59504a;
+  border-radius: 2px;
+  overflow: hidden;
+}
+#msp-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, #e0b030, #ffd23f);
+}
+.msp-pct {
+  font-size: 12px;
+  color: var(--gold);
+  min-width: 34px;
+  text-align: right;
+}
+body.hc #msp-fill {
+  background: #ffe600;
+}
+@media (max-width: 600px) {
+  .msp-text {
+    min-width: 70px;
+  }
+}
+
+/* Byggnader som låses upp per milstolpe */
+.ms-buildings {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 2px;
+  padding: 0;
+}
+.ms-buildings li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 78px;
+  padding: 4px 2px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid #59504a;
+  border-radius: 4px;
+  font-size: 11px;
+  text-align: center;
+  line-height: 1.15;
+}
+.ms-buildings li img {
+  width: 40px;
+  height: 40px;
+  image-rendering: pixelated;
+}
+.ms-buildings.next li {
+  border-color: var(--gold);
+}
+.ms.future .ms-buildings li img {
+  filter: grayscale(0.6) brightness(0.85);
+}
+
+/* Produktion och kapacitet innan en byggnad placeras */
+.tool-facts {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 4px 0 0;
+  border-top: 1px solid #3d3530;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  font-size: 13px;
+  color: #e8dccb;
+}
+.tool-facts li::before {
+  content: '▸ ';
+  color: var(--gold);
+}
+body.hc .tool-facts {
+  color: #fff;
+  border-top-color: #fff;
+}
+@media (max-width: 900px) {
+  .tool-facts {
+    font-size: 11px;
+  }
+}

@@ -10,9 +10,9 @@
    * grant: statsbidrag som betalas ut när milstolpen nås.
    */
   BM.MILESTONES = [
-    { id: 'byalag', name: 'Byalag', req: { pop: 150 }, sectors: 2, grant: 10000, unlocks: ['mayor', 'preschool', 'primary', 'fire_s', 'police_s', 'clinic', 'garbage', 'church'] },
-    { id: 'smastad', name: 'Småstad', req: { pop: 500, cash: 0 }, sectors: 4, grant: 20000, unlocks: ['secondary', 'library', 'depot', 'elderly', 'cemetery', 'off', 'hydro', 'sewage'] },
-    { id: 'kopstad', name: 'Köpstad', req: { pop: 1200, edu: 25 }, sectors: 6, grant: 30000, unlocks: ['upper', 'fire_l', 'police_l', 'hospital'] },
+    { id: 'byalag', name: 'Byalag', req: { pop: 150 }, sectors: 2, grant: 10000, unlocks: ['mayor', 'preschool', 'primary', 'fire_s', 'police_s', 'clinic', 'garbage', 'church', 'busdepot', 'busstop', 'park_l'] },
+    { id: 'smastad', name: 'Småstad', req: { pop: 500, cash: 0 }, sectors: 4, grant: 20000, unlocks: ['secondary', 'library', 'elderly', 'cemetery', 'off', 'hydro', 'sewage', 'football', 'tennis'] },
+    { id: 'kopstad', name: 'Köpstad', req: { pop: 1200, edu: 25 }, sectors: 6, grant: 30000, unlocks: ['upper', 'fire_l', 'police_l', 'hospital', 'hockey'] },
     { id: 'stad', name: 'Stad', req: { pop: 2500, edu: 40, net: 0 }, sectors: 9, grant: 50000, unlocks: ['university', 'nuclear'] },
     { id: 'regionstad', name: 'Regionstad', req: { pop: 5000, edu: 50, happy: 60 }, sectors: 12, grant: 80000, unlocks: [] },
     { id: 'storstad', name: 'Storstad', req: { pop: 10000, edu: 60, happy: 65 }, sectors: 16, grant: 120000, unlocks: [] }
@@ -65,6 +65,18 @@
         else frac = Math.max(0, Math.min(1, have / need));
         return { key: k, label: REQ_LABEL[k](need), have: have, need: need, frac: frac, ok: have >= need };
       });
+    },
+    /**
+     * Sammanlagt förlopp 0–1: medel av de mätbara kraven (invånare, utbildning, trivsel).
+     * Ja/nej-krav (kassa, netto) håller tillbaka till 95 % tills de är uppfyllda.
+     */
+    overall(sim, m) {
+      const prog = this.progress(sim, m);
+      const num = prog.filter((p) => p.key === 'pop' || p.key === 'edu' || p.key === 'happy');
+      const flags = prog.filter((p) => !(p.key === 'pop' || p.key === 'edu' || p.key === 'happy'));
+      let f = num.length ? num.reduce((a, p) => a + p.frac, 0) / num.length : flags.filter((p) => p.ok).length / Math.max(1, flags.length);
+      if (num.length && flags.some((p) => !p.ok)) f = Math.min(f, 0.95);
+      return f;
     },
     reqText(m) {
       return Object.keys(m.req)

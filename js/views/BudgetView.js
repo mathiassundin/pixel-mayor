@@ -345,11 +345,11 @@
       p.innerHTML =
         '<div class="eco-grid"><section><h3>Intäkter (prognos)</h3><table class="eco">' +
         row('Skatt bostäder', b.incRes, 'ok') + row('Skatt butiker', b.incCom, 'ok') + row('Skatt kontor', b.incOff, 'ok') + row('Skatt industri', b.incInd, 'ok') +
-        row('Avgift skola & förskola', b.feeSchool, 'ok') + row('Avgift vård & omsorg', b.feeHealth, 'ok') + row('Avgift räddning & polis', b.feeRescue, 'ok') + row('Avgift driftdepå', b.feeDepot, 'ok') + row('Avgift kultur', b.feeCulture, 'ok') +
+        row('Avgift skola & förskola', b.feeSchool, 'ok') + row('Avgift vård & omsorg', b.feeHealth, 'ok') + row('Avgift räddning & polis', b.feeRescue, 'ok') + row('Avgift driftdepå', b.feeDepot, 'ok') + row('Avgift kultur', b.feeCulture, 'ok') + row('Entré sportarenor', b.feeSport, 'ok') + row('Biljettintäkter buss', b.incTransit, 'ok') +
         row('Eltaxa', b.utilPower, 'ok') + row('Vattentaxa', b.utilWater, 'ok') + row('Avloppstaxa', b.utilSewage, 'ok') + row('Sophämtning', b.utilGarbage, 'ok') +
         '<tr class="sum"><th scope="row">Summa</th><td class="ok">' + BM.formatMoney(est.income) + '</td></tr></table></section>' +
         '<section><h3>Kostnader (prognos)</h3><table class="eco">' +
-        row('Kraftverk & vattenverk', b.upBuild, 'bad') + row('Service & skolor', b.upService, 'bad') + row('Vägar', b.upRoads, 'bad') + row('Broar', b.upBridges, 'bad') + row('Kraftledningar', b.upLines, 'bad') + row('Vattenrör', b.upPipes, 'bad') +
+        row('Kraftverk & vattenverk', b.upBuild, 'bad') + row('Service & skolor', b.upService, 'bad') + row('Kollektivtrafik', b.upTransit, 'bad') + row('Parker & sportarenor', b.upLeisure, 'bad') + row('Vägar', b.upRoads, 'bad') + row('Broar', b.upBridges, 'bad') + row('Kraftledningar', b.upLines, 'bad') + row('Vattenrör', b.upPipes, 'bad') +
         '<tr class="sum"><th scope="row">Summa</th><td class="bad">' + BM.formatMoney(est.expense) + '</td></tr>' +
         '<tr class="sum"><th scope="row">Netto</th><td class="' + (est.income - est.expense >= 0 ? 'ok' : 'bad') + '">' + BM.formatMoney(est.income - est.expense) + '</td></tr></table></section></div>';
     }
@@ -486,7 +486,8 @@
       const load = s.serviceLoad || {};
       const items = [
         ['fire', 'Brandskydd'], ['police', 'Polis'], ['health', 'Sjukvård'], ['elderly', 'Äldreomsorg'], ['garbage', 'Sophämtning'], ['culture', 'Kultur (kyrka)'], ['cemetery', 'Kyrkogård'],
-        ['preschool', 'Förskola'], ['primary', 'Låg- & mellanstadium'], ['secondary', 'Högstadium'], ['upper', 'Gymnasium'], ['university', 'Universitet'], ['library', 'Bibliotek']
+        ['preschool', 'Förskola'], ['primary', 'Låg- & mellanstadium'], ['secondary', 'Högstadium'], ['upper', 'Gymnasium'], ['university', 'Universitet'], ['library', 'Bibliotek'],
+        ['park', 'Parker'], ['sport', 'Sport & fritid'], ['transit', 'Kollektivtrafik']
       ];
       const meter = (v) => {
         const pct = Math.round((v || 0) * 100);
@@ -503,6 +504,18 @@
         '<div class="stat-tile"><span class="st-label">Utbildningsnivå</span><span class="st-value">' + Math.round((s.education || 0) * 100) + ' %</span></div>' +
         '<div class="stat-tile"><span class="st-label">Brottslighet</span><span class="st-value ' + (s.crime > 0.1 ? 'bad' : s.crime > 0.05 ? 'warn' : 'ok') + '">' + (s.crime > 0.1 ? 'Hög' : s.crime > 0.05 ? 'Måttlig' : 'Låg') + '</span></div>' +
         '<div class="stat-tile"><span class="st-label">Underhållna vägar</span><span class="st-value">' + Math.round((s.roadMaint || 0) * 100) + ' %</span></div>' +
+        '</div>';
+      const tr = s.transit || {};
+      const sn = s.snow || {};
+      const wx = this.sim.weather;
+      html +=
+        '<h3>Kollektivtrafik, väder och snöröjning</h3><div class="tiles">' +
+        '<div class="stat-tile"><span class="st-label">Busslinjer</span><span class="st-value">' + (tr.lines || 0) + '</span></div>' +
+        '<div class="stat-tile"><span class="st-label">Bussar i trafik</span><span class="st-value">' + (tr.buses || 0) + '</span></div>' +
+        '<div class="stat-tile"><span class="st-label">Resor per månad</span><span class="st-value">' + BM.formatNumber(tr.riders || 0) + '</span></div>' +
+        '<div class="stat-tile"><span class="st-label">Väder</span><span class="st-value small">' + esc(BM.Weather.label(wx)) + '</span></div>' +
+        '<div class="stat-tile"><span class="st-label">Plogade vägar</span><span class="st-value ' + (sn.share > 0.45 ? 'bad' : sn.share > 0.15 ? 'warn' : 'ok') + '">' + (sn.roads ? Math.round((1 - sn.share) * 100) : 100) + ' %</span></div>' +
+        '<div class="stat-tile"><span class="st-label">Pågående händelser</span><span class="st-value ' + (this.sim.events.length ? 'warn' : 'ok') + '">' + this.sim.events.length + '</span></div>' +
         '</div>';
       p.innerHTML = html;
     }

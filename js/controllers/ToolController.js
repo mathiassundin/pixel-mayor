@@ -85,9 +85,10 @@
         case 'area':
           if (this.tool === 'district') return 'Dra över ett område för att måla stadsdelen.';
           if (this.tool === 'district_erase') return 'Dra över ett område för att ta bort stadsdelsindelning.';
-          return this.tool === 'bulldozer' ? (this.g.viewMode === 'pipes' ? 'Underjordisk rivning – river endast vattenrör.' : 'Dra över ett område för att riva (även zonindelning).') : 'Dra över ett område för att måla tomter intill väg.';
+          return this.tool === 'bulldozer' ? (this.g.viewMode === 'pipes' ? 'Underjordisk rivning – river endast vattenrör.' : 'Dra över ett område för att riva (även zonindelning).') : (this.tool !== 'res' && this.sim.stats.population <= 0 ? 'Dra över ett område för att måla tomter intill väg. Byggs först när de första invånarna har flyttat in.' : 'Dra över ett område för att måla tomter intill väg.');
         case 'building':
-          return BM.BUILDINGS[t.building].service ? 'Klicka för att placera. Cirkeln visar räckvidden. Kräver väg intill.' : 'Klicka för att placera. Kräver väg intill.';
+          if (BM.BUILDINGS[t.building].noRoad) return 'Klicka för att placera. Behöver ingen väg intill.';
+          return BM.BUILDINGS[t.building].service ? 'Klicka för att placera. Cirkeln visar räckvidden. Kräver väg intill – byggnaden vänds mot vägen.' : 'Klicka för att placera. Kräver väg intill.';
         case 'sector':
           return 'Klicka på en angränsande marksektor för att köpa den.';
         default:
@@ -107,7 +108,18 @@
         const d = this.sim.districtById(this.sim.activeDistrict);
         costTxt = this.tool === 'district' && d ? d.name + ' · ' + BM.profileById(d.profile).name : 'gratis';
       } else costTxt = BM.formatMoney(cost);
-      return '<strong>' + BM.esc(t.label) + '</strong> <span class="gold">(' + BM.esc(costTxt) + ')</span> <span class="muted">· ' + this.toolHint() + '</span>';
+      let html = '<strong>' + BM.esc(t.label) + '</strong> <span class="gold">(' + BM.esc(costTxt) + ')</span> <span class="muted">· ' + this.toolHint() + '</span>';
+      if (t.building) {
+        // Produktion, kapacitet och förbrukning visas innan byggnaden placeras
+        const facts = BM.buildingFacts(t.building, this.sim);
+        const def = BM.BUILDINGS[t.building];
+        const s = this.sim.stats;
+        if (def.kind === 'power') facts.push('Elnätet nu: ' + BM.formatDec(s.power.demand) + ' av ' + BM.formatDec(s.power.supply) + ' MW används');
+        else if (def.kind === 'water') facts.push('Vattennätet nu: ' + BM.formatNumber(s.water.demand) + ' av ' + BM.formatNumber(s.water.supply) + ' m³ används');
+        else if (def.kind === 'treatment') facts.push('Renas nu: ' + BM.formatNumber(s.water.treated || 0) + ' av ' + BM.formatNumber(s.water.served || 0) + ' m³');
+        if (facts.length) html += '<ul class="tool-facts">' + facts.map((f) => '<li>' + BM.esc(f) + '</li>').join('') + '</ul>';
+      }
+      return html;
     }
 
     /* ======================= Validering ======================= */
@@ -135,7 +147,7 @@
             else return { ok: false, reason: b && b.type === type ? 'Redan byggt här' : 'Upptaget av en byggnad' };
           }
         }
-      if (!w.roadAdjacent(x, y, def.w, def.h)) return { ok: false, reason: 'Kräver väg intill' };
+      if (!def.noRoad && !w.roadAdjacent(x, y, def.w, def.h)) return { ok: false, reason: 'Kräver väg intill' };
       if (def.needsShore && !w.waterAdjacent(x, y, def.w, def.h)) return { ok: false, reason: 'Måste placeras intill vatten' };
       return { ok: true, cost: def.cost, replace: replace };
     }

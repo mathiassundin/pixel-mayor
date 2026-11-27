@@ -201,6 +201,9 @@
         return;
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      // WCAG 2.1.4: kortkommandon med en tangent kan begränsas till när kartan har fokus
+      const single = /^Key[A-Z]$/.test(code) || /^Digit[0-9]$/.test(code) || code === 'Space';
+      if (single && !onMap && g.settings.data.singleKeys === false) return;
 
       if (PAN_KEYS[code]) {
         // Piltangenter på knappar används för navigering i menyerna
@@ -248,6 +251,9 @@
           break;
         case 'KeyZ':
           g.toggleDistrictView();
+          break;
+        case 'KeyI':
+          g.announceStatus();
           break;
         case 'KeyX':
         case 'Delete':

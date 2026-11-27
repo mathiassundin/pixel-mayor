@@ -34,7 +34,30 @@
       this.sectorPrice = 0;
       this.menuMode = false;
       this._emitTimer = 0;
+      // Årstid och väder (styrs av spelkontrollern)
+      this.gstate = 'summer';
+      this.fstate = 'summer';
+      this.bmode = null;
+      this.snowStage = 0;
+      this.weather = null;
+      this.showWeather = true;
+      this.wp = [];
+      this._wpKey = '';
+      this.fleet = null;
+      this.events = null;
+      this.alpha = 1;
       this.resize();
+    }
+
+    /** Byter visuellt årstidsläge (mark, träd, byggnader). Ritar om markcachen vid ändring. */
+    setSeasonState(vis) {
+      const v = vis || { ground: 'summer', foliage: 'summer', bmode: null, snowStage: 0 };
+      if (v.ground === this.gstate && v.foliage === this.fstate && v.bmode === this.bmode) return;
+      this.gstate = v.ground;
+      this.fstate = v.foliage;
+      this.bmode = v.bmode;
+      this.snowStage = v.snowStage || 0;
+      this.invalidateAll();
     }
 
     /* ======================= Värld & chunks ======================= */
@@ -50,6 +73,10 @@
       this.preview = null;
       world.onChange((x, y, layer) => {
         if (layer === 'pipe' || layer === 'power' || layer === 'sector') return;
+        if (layer === 'snowall') {
+          this.invalidateAll();
+          return;
+        }
         for (let dy = -1; dy <= 1; dy++)
           for (let dx = -1; dx <= 1; dx++) {
             const nx = x + dx;
@@ -120,6 +147,7 @@
     _renderChunk(c) {
       const w = this.world;
       const s = this.sp.s;
+      const hc = this.highContrast;
       const ctx = c.canvas.getContext('2d');
       ctx.clearRect(0, 0, c.canvas.width, c.canvas.height);
       const x0 = c.cx * CH;
@@ -144,12 +172,20 @@
         const ly = tt[1] - c.top;
         const ter = w.terrain[i];
         const hv = Math.floor(BM.hash2(x, y, 1) * 4);
-        if (ter === T.WATER) ctx.drawImage(s['water_' + this._shallow(x, y) + '_' + this._waterMask(x, y)], lx, ly);
-        else if (ter === T.SAND) ctx.drawImage(s['sand_' + (hv % 3)], lx, ly);
-        else if (ter === T.FOREST) ctx.drawImage(s['forestfloor_' + (hv % 2)], lx, ly);
-        else ctx.drawImage(s['grass_' + this._grassTone(x, y) + '_' + hv], lx, ly);
+        const g = this.gstate;
+        if (ter === T.WATER) ctx.drawImage(hc ? s.water_hc : s['water_' + this._shallow(x, y) + '_' + this._waterMask(x, y)], lx, ly);
+        else if (ter === T.SAND) ctx.drawImage(s['sand_' + g + '_' + (hv % 3)], lx, ly);
+        else if (ter === T.FOREST) ctx.drawImage(s['forestfloor_' + g + '_' + (hv % 2)], lx, ly);
+        else ctx.drawImage(s['grass_' + g + '_' + this._grassTone(x, y) + '_' + hv], lx, ly);
         const r = w.road[i];
-        if (r && ter !== T.WATER) ctx.drawImage(s['road_' + r + '_' + this._roadMask(x, y)], lx, ly);
+        if (r && ter !== T.WATER) {
+          const m = this._roadMask(x, y);
+          ctx.drawImage(s[(hc ? 'roadhc_' : 'road_') + r + '_' + m], lx, ly);
+          // Snö på vägen: oplogad (nivå 1–3) eller plogad med snövallar
+          const sn = w.roadSnow[i];
+          if (sn) ctx.drawImage(s['rsnow_' + sn + '_' + m], lx, ly);
+          else if (this.snowStage >= 2) ctx.drawImage(s['rbank_' + m], lx, ly);
+        }
       }
       // Pass 2: höga dekorationer (träd, allé, broar)
       for (let k = 0; k < order.length; k += 2) {
@@ -170,9 +206,9 @@
       if (r && ter === T.WATER) {
         ctx.drawImage(s['bridge_' + this._roadMask(x, y)], tt[0] + offX - 16, tt[1] + offY - this.sp.BRIDGE_TOP);
       } else if (r === C.ROAD.AVENUE) {
-        ctx.drawImage(s['avenue_' + this._roadMask(x, y)], tt[0] + offX - 18, tt[1] + offY - this.sp.AVENUE_TOP);
+        ctx.drawImage(s['avenue_' + this.fstate + '_' + this._roadMask(x, y)], tt[0] + offX - 18, tt[1] + offY - this.sp.AVENUE_TOP);
       } else if (ter === T.FOREST && w.trees[i]) {
-        ctx.drawImage(s['forest_' + ((w.trees[i] - 1) % 8)], tt[0] + offX - 18, tt[1] + offY - this.sp.FOREST_TOP);
+        ctx.drawImage(s['forest_' + this.fstate + '_' + ((w.trees[i] - 1) % 8)], tt[0] + offX - 18, tt[1] + offY - this.sp.FOREST_TOP);
       }
     }
 
@@ -344,6 +380,25 @@
     }
 
     _emit(x, y, kind) {
+      if (kind === 'fountain') {
+        for (let k = 0; k < 3; k++)
+          this.particles.push({ x: x + (Math.random() - 0.5) * 2, y: y, vx: (Math.random() - 0.5) * 14, vy: -(18 + Math.random() * 10), g: 60, life: 0, max: 0.75, size: 1, grow: 0, rgb: Math.random() < 0.5 ? [190, 230, 255] : [120, 190, 245], a: 0.95 });
+        return;
+      }
+      if (kind === 'spray') {
+        for (let k = 0; k < 3; k++)
+          this.particles.push({ x: x + (Math.random() - 0.5) * 3, y: y, vx: (Math.random() - 0.5) * 22, vy: -(16 + Math.random() * 16), g: 70, life: 0, max: 0.7, size: 1.2, grow: 0, rgb: [150, 210, 255], a: 0.95 });
+        return;
+      }
+      if (kind === 'spark') {
+        for (let k = 0; k < 3; k++)
+          this.particles.push({ x: x, y: y, vx: (Math.random() - 0.5) * 30, vy: -(8 + Math.random() * 14), g: 50, life: 0, max: 0.4, size: 1, grow: 0, rgb: [255, 235, 120], a: 1 });
+        return;
+      }
+      if (kind === 'firesmoke') {
+        this.particles.push({ x: x + (Math.random() - 0.5) * 8, y: y, vx: 4 + Math.random() * 4, vy: -(10 + Math.random() * 6), g: 0, life: 0, max: 2.4, size: 2.5, grow: 3.5, rgb: [58, 52, 52], a: 0.8 });
+        return;
+      }
       const steam = kind === 'steam';
       this.particles.push({
         x: x + (Math.random() - 0.5) * (steam ? 10 : 2),
@@ -381,6 +436,9 @@
     /* ======================= Rendering ======================= */
     render(dt, opts) {
       const o = opts || {};
+      this.fleet = o.fleet || null;
+      this.events = o.events || null;
+      this.alpha = o.alpha == null ? 1 : o.alpha;
       this.time += dt;
       this.updateCamera(dt);
       this._updateParticles(dt);
@@ -444,13 +502,15 @@
         this._drawObjects(ctx, range, inView, o);
         this._drawParticles(ctx);
         this._drawStatusIcons(ctx, inView);
+        this._drawEventIcons(ctx, inView);
         this._drawPreviewGhost(ctx);
       }
       this._drawCursor(ctx);
       if (o.emit !== false) this._tickEmitters(dt, inView, o);
 
-      // Skärmrymd: etiketter
+      // Skärmrymd: väder och etiketter
       ctx.setTransform(1, 0, 0, 1, 0, 0);
+      if (this.mode !== 'pipes' && !this.menuMode) this._drawWeather(ctx, o.paused ? 0 : dt);
       if (this.buyMode) this._drawSectorLabels(ctx);
       if (this.showDistricts && this.mode !== 'pipes') this._drawDistrictLabels(ctx, range);
     }
@@ -716,8 +776,22 @@
       if (!spr) return;
       const tt = this.tileTop(b.x, b.y);
       ctx.globalAlpha = b.ok ? 0.78 : 0.45;
-      ctx.drawImage(spr.canvas, tt[0] - spr.ax, tt[1] - spr.ay);
+      // Förhandsvisningen visar åt vilket håll byggnaden kommer att vändas
+      this._blit(ctx, spr.canvas, spr, tt, this.world.facingFlip(def, b.x, b.y));
       ctx.globalAlpha = 1;
+    }
+
+    /** Ritar en byggnadsbild, eventuellt speglad så att entrén vetter mot vägen. */
+    _blit(ctx, img, spr, tt, flip) {
+      if (!flip) {
+        ctx.drawImage(img, tt[0] - spr.ax, tt[1] - spr.ay);
+        return;
+      }
+      ctx.save();
+      ctx.translate(tt[0] + spr.ax, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(img, 0, tt[1] - spr.ay);
+      ctx.restore();
     }
 
     _drawSelection(ctx) {
@@ -788,6 +862,15 @@
           list.push({ k: p.fx + p.fy, t: 2, car: car, fx: p.fx, fy: p.fy });
         }
       }
+      if (this.fleet) {
+        for (const v of this.fleet.list) {
+          if (v.dead) continue;
+          const p = this.fleet.position(v, this.alpha);
+          const c = this.tileCenter(p.fx, p.fy);
+          if (!inView(c[0], c[1], 24, 24, 24)) continue;
+          list.push({ k: p.fx + p.fy, t: 3, v: v, fx: p.fx, fy: p.fy });
+        }
+      }
       list.sort((a, b) => a.k - b.k);
       return list;
     }
@@ -806,6 +889,7 @@
           this._drawBuilding(ctx, it.b, false);
           ctx.globalAlpha = 1;
         } else if (it.t === 1) this._drawPole(ctx, it.x, it.y);
+        else if (it.t === 3) this._drawVehicle(ctx, it);
         else {
           const car = it.car;
           const spr = s.cars[car.dir][car.color];
@@ -821,9 +905,12 @@
       if (!spr) return;
       const tt = this.tileTop(b.x, b.y);
       const def = BM.BUILDINGS[b.type];
-      let img = spr.canvas;
-      if (ghost) img = def.growable && b.level > 0 && b.constr === 0 && !b.watered ? spr.ghostRed : spr.ghost;
-      ctx.drawImage(img, tt[0] - spr.ax, tt[1] - spr.ay);
+      // Årstidsvariant (höstgräs, kala buskar, snö på taken)
+      let img = (this.bmode && spr.v && spr.v[this.bmode]) || spr.canvas;
+      if (ghost) img = def.growable && b.level > 0 && b.constr === 0 && !b.watered ? spr.ghostRed || spr.ghost : spr.ghost;
+      if (!img) return;
+      this._blit(ctx, img, spr, tt, b.flip);
+      if (!ghost && b.constr === 0 && (spr.pitch || spr.courts)) this._drawSportFx(ctx, b, spr);
       if (!ghost && b.type === 'wind' && b.constr === 0 && spr.rotor) {
         const speed = this.reducedMotion ? 1.5 : b.powered ? 9 : 3;
         const f = Math.floor(this.time * speed) % 8;
@@ -875,7 +962,7 @@
         }
       };
       if (powerMode) {
-        ctx.strokeStyle = isLive ? 'rgba(255,220,60,0.95)' : 'rgba(160,160,170,0.8)';
+        ctx.strokeStyle = w.fault[w.idx(x, y)] ? 'rgba(255,70,70,0.95)' : isLive ? 'rgba(255,220,60,0.95)' : 'rgba(160,160,170,0.8)';
         ctx.lineWidth = isLive ? 1.4 : 0.9;
       } else {
         ctx.strokeStyle = 'rgba(30,28,36,0.75)';
@@ -985,6 +1072,16 @@
           const wet = w.pipeWet[i] ? 1 : 0;
           ctx.drawImage(s['pipe_' + wet + '_' + m], tt[0] - 18, tt[1] - 3);
           if (wet) this._drawFlow(ctx, x, y, m, t);
+          if (w.leak[i]) {
+            // Vattenläcka: pulserande röd ring runt röret
+            const c = this.tileCenter(x + 0.5, y + 0.5);
+            const pr = this.reducedMotion ? 1 : 0.6 + Math.sin(this.time * 6) * 0.4;
+            ctx.strokeStyle = 'rgba(255,80,80,' + pr.toFixed(2) + ')';
+            ctx.lineWidth = 1.5 / this.cam.zoom;
+            ctx.beginPath();
+            ctx.ellipse(c[0], c[1], 13, 6.5, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
         }
       // Förhandsvisning av rör som ska dras
       if (this.preview && this.preview.pipes) {
@@ -1054,12 +1151,234 @@
       }
     }
 
+    /* ---------------- Kommunala fordon ---------------- */
+    _drawVehicle(ctx, it) {
+      const v = it.v;
+      const set = this.sp.veh && this.sp.veh[v.kind];
+      if (!set) return;
+      const spr = set[v.dir];
+      const w = this.world;
+      const c = this.tileCenter(it.fx, it.fy);
+      const onBridge = w.isWater(Math.floor(it.fx), Math.floor(it.fy));
+      const X = Math.round(c[0] - spr.cx);
+      const Y = Math.round(c[1] - spr.cy - (onBridge ? 6 : 0));
+      ctx.drawImage(spr.canvas, X, Y);
+      const L = spr.light;
+      if (!L) return;
+      // Blåljus vid utryckning, gult varningsljus för servicebilar och plogbilar
+      const siren = L[2] === 'siren';
+      if (siren && v.state === 'back') return;
+      const ph = this.reducedMotion ? 0 : Math.floor(this.time * 7 + v.id) % 2;
+      const col = siren ? (ph ? '#ff3b3b' : '#3a7bff') : ph ? '#ffb300' : '#ffe08a';
+      ctx.fillStyle = col;
+      ctx.fillRect(X + L[0] - 1, Y + L[1], 3, 1);
+      ctx.globalAlpha = 0.35;
+      ctx.fillRect(X + L[0] - 2, Y + L[1] - 1, 5, 3);
+      ctx.globalAlpha = 1;
+    }
+
+    /* ---------------- Matchspel på arenorna ---------------- */
+    _drawSportFx(ctx, b, spr) {
+      if (this.snowStage >= 2 || this.menuMode) return;
+      const t = this.reducedMotion ? 0 : this.time;
+      // Speglad byggnad: rutaxlarna x och y byter plats inom fotavtrycket
+      const at = (fx, fy) => (b.flip ? this.tileCenter(b.x + fy, b.y + fx) : this.tileCenter(b.x + fx, b.y + fy));
+      const dot = (fx, fy, col, z) => {
+        const c = at(fx, fy);
+        const X = Math.round(c[0]);
+        const Y = Math.round(c[1] - (z || 0));
+        ctx.fillStyle = '#f1c9a0';
+        ctx.fillRect(X, Y - 3, 1, 1);
+        ctx.fillStyle = col;
+        ctx.fillRect(X, Y - 2, 1, 2);
+        ctx.fillStyle = '#20232a';
+        ctx.fillRect(X, Y, 1, 1);
+      };
+      if (spr.pitch) {
+        // Fotbollsmatch: två lag jagar bollen över planen
+        const P = spr.pitch;
+        const bu = 0.5 + 0.34 * Math.sin(t * 0.45) + 0.08 * Math.sin(t * 1.7);
+        const bv = 0.5 + 0.3 * Math.cos(t * 0.37 + 1) + 0.06 * Math.sin(t * 2.3);
+        for (let i = 0; i < 12; i++) {
+          const team = i % 2;
+          const home = [(i % 6) / 6 + 0.08, 0.2 + 0.6 * ((i * 37) % 11) / 10];
+          const pull = 0.35 + 0.25 * Math.sin(t * 0.8 + i);
+          let u = home[0] + (bu - home[0]) * pull + 0.03 * Math.sin(t * 2 + i * 1.3);
+          let v = home[1] + (bv - home[1]) * pull + 0.03 * Math.cos(t * 1.7 + i);
+          if (team) u = 1 - u + (bu - 0.5) * 0.6;
+          u = BM.clamp(u, 0.04, 0.96);
+          v = BM.clamp(v, 0.04, 0.96);
+          dot(P.x0 + u * (P.x1 - P.x0), P.y0 + v * (P.y1 - P.y0), team ? '#e04436' : '#3c95e0');
+        }
+        const c = at(P.x0 + bu * (P.x1 - P.x0), P.y0 + bv * (P.y1 - P.y0));
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(Math.round(c[0]), Math.round(c[1] - 1 - Math.abs(Math.sin(t * 3)) * 2), 1, 1);
+      }
+      if (spr.courts) {
+        // Tennis: bollen studsar mellan spelarna
+        spr.courts.forEach((cr, i) => {
+          const [x0, y0, x1, y1] = cr;
+          const ph = (t * 0.9 + i * 0.5) % 2;
+          const k = ph < 1 ? ph : 2 - ph;
+          const mx = (x0 + x1) / 2;
+          dot(mx + 0.12 * Math.sin(t + i), y0 + 0.08, i ? '#ffffff' : '#ffd23f');
+          dot(mx - 0.12 * Math.sin(t * 1.1 + i), y1 - 0.08, '#e04436');
+          const c = at(mx + 0.15 * Math.sin(t * 2 + i), y0 + 0.08 + k * (y1 - y0 - 0.16));
+          ctx.fillStyle = '#d8f040';
+          ctx.fillRect(Math.round(c[0]), Math.round(c[1] - 2 - Math.sin(k * Math.PI) * 4), 1, 1);
+        });
+        if (spr.track) {
+          // Löpare på friidrottsbanan
+          const [x0, y0, x1, y1] = spr.track;
+          for (let i = 0; i < 3; i++) {
+            const a = t * (0.35 + i * 0.04) + i * 2.1;
+            const u = 0.5 + 0.41 * Math.cos(a);
+            const vv = 0.5 + 0.45 * Math.sin(a);
+            dot(x0 + u * (x1 - x0), y0 + vv * (y1 - y0), ['#3c95e0', '#ffd23f', '#3aa860'][i]);
+          }
+        }
+      }
+    }
+
+    /* ---------------- Händelser: eld, larm och läckor ---------------- */
+    _drawEventIcons(ctx, inView) {
+      const evs = this.events;
+      if (!evs || !evs.length || this.menuMode) return;
+      const s = this.sp;
+      const w = this.world;
+      const bob = this.reducedMotion ? 0 : Math.round(Math.sin(this.time * 4) * 1.5);
+      for (const ev of evs) {
+        const tt = this.tileTop(ev.x, ev.y);
+        if (!inView(tt[0], tt[1], 60, 90, 60)) continue;
+        const b = ev.bid ? w.buildings.get(ev.bid) : ev.prod ? w.buildings.get(ev.prod) : null;
+        const spr = b ? s.buildingSprite(b) : null;
+        const c = b ? this.tileCenter(b.x + b.w / 2, b.y + b.h / 2) : this.tileCenter(ev.x + 0.5, ev.y + 0.5);
+        const top = b ? tt[1] + (spr ? spr.topY : -16) : c[1] - 8;
+        if (ev.type === 'fire' && b) {
+          // Lågor över hela byggnaden
+          const n = Math.max(1, b.w * b.h);
+          for (let k = 0; k < Math.min(4, n); k++) {
+            const fx = b.x + (k % b.w) + 0.5;
+            const fy = b.y + Math.floor(k / b.w) % b.h + 0.5;
+            const fc = this.tileCenter(fx, fy);
+            const f = this.reducedMotion ? 0 : Math.floor(this.time * 9 + k * 1.7) % s.flames.length;
+            const img = s.flames[f];
+            // Lågorna slår upp ur taket
+            const yy = Math.round(top - 5 + (k % 2) * 4);
+            ctx.drawImage(img, Math.round(fc[0] - 6 + (k % 2 ? 3 : -2)), yy);
+          }
+          continue;
+        }
+        let icon = null;
+        if (ev.type === 'crime') icon = s.s.icon_crime;
+        else if (ev.type === 'medical') icon = s.s.icon_health;
+        else if (ev.type === 'garbage') {
+          icon = s.s.icon_trash;
+          ctx.drawImage(s.s.trash, Math.round(c[0] + 2), Math.round(c[1] - 4));
+        } else if (ev.type === 'leak') icon = s.s.icon_leak;
+        else if (ev.type === 'powerfault') icon = s.s.icon_nopower;
+        if (!icon) continue;
+        const blink = this.reducedMotion || Math.floor(this.time * 2.5) % 2 === 0 || ev.type === 'garbage';
+        if (!blink) continue;
+        const X = Math.round(c[0] - icon.width / 2);
+        const Y = Math.round(top - icon.height - 4 + bob);
+        ctx.fillStyle = 'rgba(20,16,13,0.75)';
+        ctx.fillRect(X - 1, Y - 1, icon.width + 2, icon.height + 2);
+        ctx.drawImage(icon, X, Y);
+      }
+    }
+
+    /* ---------------- Väder (skärmrymd) ---------------- */
+    _drawWeather(ctx, dt) {
+      const wx = this.weather;
+      if (!wx || !this.showWeather) return;
+      const W = this.canvas.width;
+      const H = this.canvas.height;
+      const T = BM.Weather.TYPES[wx.current] || BM.Weather.TYPES.klart;
+      // Mulet eller snöigt ljus över kartan
+      if (T.cloud > 0.45) {
+        ctx.fillStyle = 'rgba(24,32,52,' + ((T.cloud - 0.45) * 0.22).toFixed(3) + ')';
+        ctx.fillRect(0, 0, W, H);
+      }
+      if (T.precip === 'snow') {
+        ctx.fillStyle = 'rgba(235,240,250,0.07)';
+        ctx.fillRect(0, 0, W, H);
+      }
+      if (!T.precip) {
+        this.wp.length = 0;
+        return;
+      }
+      const snow = T.precip === 'snow';
+      const key = wx.current + '|' + W + 'x' + H + '|' + (this.reducedMotion ? 1 : 0);
+      const dpr = this.dpr;
+      if (key !== this._wpKey) {
+        this._wpKey = key;
+        this.wp.length = 0;
+        const n = Math.min(this.reducedMotion ? 90 : 420, Math.round(((W * H) / (snow ? 5200 : 4200)) * T.intensity * (this.reducedMotion ? 0.3 : 1)));
+        for (let i = 0; i < n; i++) this.wp.push({ x: Math.random() * W, y: Math.random() * H, s: 0.6 + Math.random() * 0.8, ph: Math.random() * 6.28, z: Math.random() });
+      }
+      const wind = T.wind;
+      if (snow) {
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        for (const p of this.wp) {
+          if (dt > 0 && !this.reducedMotion) {
+            p.y += dt * (28 + 22 * p.s) * dpr;
+            p.x += dt * (Math.sin(this.time * 1.3 + p.ph) * 14 - wind * 26) * dpr;
+            if (p.y > H) {
+              p.y -= H + 4;
+              p.x = Math.random() * W;
+            }
+            if (p.x < 0) p.x += W;
+            else if (p.x > W) p.x -= W;
+          }
+          const sz = Math.max(1, Math.round((p.z > 0.6 ? 2 : 1) * dpr));
+          ctx.fillRect(Math.round(p.x), Math.round(p.y), sz, sz);
+        }
+      } else {
+        ctx.strokeStyle = 'rgba(150,178,222,0.75)';
+        ctx.lineWidth = Math.max(1, Math.round(1.4 * dpr));
+        ctx.beginPath();
+        const vx = -(0.25 + wind * 0.5);
+        for (const p of this.wp) {
+          if (dt > 0 && !this.reducedMotion) {
+            p.y += dt * (520 + 260 * p.s) * dpr;
+            p.x += dt * vx * 520 * dpr;
+            if (p.y > H) {
+              p.y -= H + 20;
+              p.x = Math.random() * W;
+            }
+            if (p.x < 0) p.x += W;
+          }
+          const len = (7 + 6 * p.s) * dpr;
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x + vx * len, p.y + len);
+        }
+        ctx.stroke();
+      }
+    }
+
     /* ---------------- Emittrar (rök) ---------------- */
     _tickEmitters(dt, inView, o) {
-      if (o.paused || this.mode === 'pipes') return;
+      if (o.paused) return;
       this._emitTimer -= dt * (o.speed || 1);
       if (this._emitTimer > 0) return;
       this._emitTimer = this.reducedMotion ? 0.9 : 0.22;
+      // Händelser: rök från bränder, vattensprut från läckor, gnistor vid el-fel
+      if (this.events && !this.menuMode) {
+        for (const ev of this.events) {
+          const tt = this.tileTop(ev.x, ev.y);
+          if (!inView(tt[0], tt[1], 60, 120, 60)) continue;
+          const c = this.tileCenter(ev.x + 0.5, ev.y + 0.5);
+          if (ev.type === 'leak') this._emit(c[0], c[1] - (this.mode === 'pipes' ? 2 : 1), 'spray');
+          else if (this.mode === 'pipes') continue;
+          else if (ev.type === 'fire') {
+            const b = this.world.buildings.get(ev.bid);
+            const spr = b && this.sp.buildingSprite(b);
+            this._emit(c[0], tt[1] + (spr ? spr.topY : -16) - 2, 'firesmoke');
+          } else if (ev.type === 'powerfault' && !this.reducedMotion) this._emit(c[0], c[1] - (ev.prod ? 14 : 22), 'spark');
+        }
+      }
+      if (this.mode === 'pipes') return;
       for (const b of this.world.buildings.values()) {
         if (b.constr > 0) {
           if (!this.reducedMotion && Math.random() < 0.12) {
@@ -1072,9 +1391,11 @@
         if (!spr || !spr.emit) continue;
         if (BM.BUILDINGS[b.type].growable && b.occ <= 0) continue;
         if (b.type === 'coal' && !b.powered) continue;
+        // Fontänen är avstängd under vintern och utan el
+        if (b.type === 'park_l' && (this.bmode === 'winter' || this.bmode === 'snow' || !b.powered)) continue;
         const tt = this.tileTop(b.x, b.y);
         if (!inView(tt[0], tt[1], 60, 120, 60)) continue;
-        for (const e of spr.emit) this._emit(tt[0] - spr.ax + e[0], tt[1] - spr.ay + e[1], e[2]);
+        for (const e of spr.emit) this._emit(b.flip ? tt[0] + spr.ax - e[0] : tt[0] - spr.ax + e[0], tt[1] - spr.ay + e[1], e[2]);
       }
     }
   }

@@ -1,4 +1,4 @@
-/* Borgmästaren – simulering i fasta logiska steg: datum, el, vatten, service, tillväxt, ekonomi (Model) */
+/* Borgmästaren – simulering i fasta logiska steg: datum, väder, el, vatten, service, händelser, fordon, tillväxt, ekonomi (Model) */
 (function () {
   'use strict';
   const BM = (window.BM = window.BM || {});
@@ -34,8 +34,9 @@
       this.activeDistrict = this.districts.length ? this.districts[0].id : 0;
       this.milestones = (meta.milestones || []).filter((id) => BM.MILESTONES.some((m) => m.id === id));
       this.mayorHouse = Object.assign({ unlocked: false, built: false }, meta.mayorHouse || {});
-      this.weather = meta.weather || { current: 'klart', snowDepth: 0, snowCover: 0, precipitationDaysLeft: 0 };
-      this.events = meta.events || [];
+      this.weather = BM.Weather.normalize(meta.weather, this.date.month);
+      this.events = BM.Events.normalize(meta.events, world);
+      this.fleet = new BM.Fleet(this);
       this.history = meta.history || [];
       this.notifications = new BM.NotificationLog();
       if (meta.notifications) this.notifications.load(meta.notifications);
@@ -60,12 +61,14 @@
         serviceLoad: {},
         roadMaint: 0,
         lastMonth: { income: 0, expense: 0, breakdown: {} },
-        roads: 0
+        roads: 0,
+        snow: { roads: 0, snowy: 0, deep: 0, share: 0 },
+        transit: { lines: 0, stops: 0, served: 0, buses: 0, riders: 0 }
       };
 
       this._listeners = {};
       this.netDirty = true;
-      this.cooldowns = { power: 0, powerShort: 0, water: 0, waterShort: 0, cashLow: 0, health: 0, garbage: 0, crime: 0, school: 0 };
+      this.cooldowns = { power: 0, powerShort: 0, water: 0, waterShort: 0, cashLow: 0, health: 0, garbage: 0, crime: 0, school: 0, snow: 0, leak: 0, fault: 0 };
     }
 
     /** Migrerar skattestrukturen från sparformat v1 till v2. */
@@ -162,25 +165,33 @@
 
     /* ======================= Fast tidssteg ======================= */
     step() {
+      const dt = 1 / C.TICKS_PER_SEC;
       this.tick++;
       if (this.netDirty) {
         this.computePower();
         this.computeWater();
         this.netDirty = false;
       }
+      // Fordon och utryckningar rör sig i samma fasta steg som resten av simuleringen
+      this.fleet.step(dt);
+      BM.Events.step(this, dt);
       if (this.tick % C.TICKS_PER_DAY === 0) this.daily();
     }
 
     daily() {
       const d = this.date;
+      BM.Weather.daily(this);
       this.computePower();
       this.computeWater();
       if (d.day % 2 === 0) BM.Services.compute(this, 2);
       if (d.day % 10 === 1) this.computePollution();
       this.updateDemand();
       this.updateBuildings();
+      BM.Events.daily(this);
+      this.fleet.daily();
       this.checkMilestones();
       this.checkWarnings();
+      this.updateForecast();
       for (const k in this.cooldowns) if (this.cooldowns[k] > 0) this.cooldowns[k]--;
 
       d.day++;
@@ -208,11 +219,12 @@
 
     seasonChanged() {
       const msg = {
-        spring: 'Våren har kommit! Marken grönskar och dagarna blir längre.',
-        summer: 'Sommaren är här – soliga dagar och djup grönska.',
-        autumn: 'Hösten har börjat. Löven skiftar i gult och rött.',
-        winter: 'Vintern har anlänt. Kalla dagar väntar invånarna.'
+        spring: 'Våren har kommit! Vårblommorna slår ut och den sista snön smälter bort.',
+        summer: 'Sommaren är här – soliga dagar, djup grönska och enstaka sommarskurar.',
+        autumn: 'Hösten har börjat. Löven skiftar i gult och rött och höstregnen kommer.',
+        winter: 'Vintern har anlänt. Snöfall kommer i perioder om 1–2 dagar – driftdepåns plogbilar håller vägarna farbara.'
       };
+      BM.Weather.seasonChanged(this);
       this.notify('season', msg[this.season.id]);
       this.emit('season', this.season);
     }
@@ -221,7 +233,8 @@
     producerOutput(b) {
       const def = BM.BUILDINGS[b.type];
       let out = def.produce;
-      if (b.type === 'wind') out *= BM.mapTypeById(this.mapType).windBonus;
+      if (b.type === 'wind') out *= BM.mapTypeById(this.mapType).windBonus * BM.Weather.windFactor(this.weather);
+      if (b.type === 'solar') out *= BM.Weather.solarFactor(this.weather, this.season.id);
       if (def.eduReq) out *= BM.Services.knowledgeEff(this, def);
       return out;
     }
@@ -244,7 +257,8 @@
       let shortage = false;
       let shortInfo = null;
 
-      const isProducer = (b) => BM.BUILDINGS[b.type].kind === 'power' && b.constr === 0;
+      // Ett kraftverk med el-fel har löst ut och levererar ingen el
+      const isProducer = (b) => BM.BUILDINGS[b.type].kind === 'power' && b.constr === 0 && !b.fault;
       const demandOf = (b) => {
         const def = BM.BUILDINGS[b.type];
         if (b.constr > 0) return 0;
@@ -263,7 +277,7 @@
             const ny = y + dy;
             if (nx < 0 || ny < 0 || nx >= S || ny >= S) continue;
             const k = ny * S + nx;
-            if (w.powerLine[k]) out.push(k);
+            if (w.powerLine[k] && !w.fault[k]) out.push(k);
           }
           for (let dy = -1; dy <= 1; dy++)
             for (let dx = -1; dx <= 1; dx++) {
@@ -284,7 +298,7 @@
               const id = w.bldg[k];
               if (id >= 0 && id !== b.id) out.push(n + id);
               const near = xx >= b.x - 1 && xx <= b.x + b.w && yy >= b.y - 1 && yy <= b.y + b.h;
-              if (near && w.powerLine[k]) out.push(k);
+              if (near && w.powerLine[k] && !w.fault[k]) out.push(k);
             }
           }
         }
@@ -292,6 +306,8 @@
       };
 
       const tmp = [];
+      // En trasig kraftledning bryter elnätet: noden ingår inte i grannlistorna
+      for (let i = 0; i < n; i++) if (w.fault[i]) lineSeen[i] = 1;
       for (const start of blds) {
         if (start._pv || !isProducer(start)) continue;
         // Fas 1: samla komponenten
@@ -426,7 +442,9 @@
         }
       }
       const nets = [];
-      for (let i = 0; i < netCount; i++) nets.push({ supply: 0, starts: [], demand: 0, served: 0, treat: 0 });
+      for (let i = 0; i < netCount; i++) nets.push({ supply: 0, starts: [], demand: 0, served: 0, treat: 0, leaks: 0 });
+      // Vattenläckor sänker trycket i det rörnät där de finns
+      for (let i = 0; i < n; i++) if (w.leak[i] && net[i] >= 0) nets[net[i]].leaks++;
 
       const touchNet = (b) => {
         let found = -1;
@@ -470,6 +488,7 @@
       const assigned = new Set();
       for (let id = 0; id < nets.length; id++) {
         const nt = nets[id];
+        if (nt.leaks) nt.supply *= Math.max(0.35, 1 - 0.35 * nt.leaks);
         if (nt.supply <= 0) continue;
         totalSupply += nt.supply;
         // BFS i rörnätet från källorna -> ordning och avstånd
@@ -599,6 +618,14 @@
           p = 0.25 * (1 - (b.cov.garbage || 0));
           r = 2;
         }
+        // Biltrafik kring täta bostäder och butiker – bussarna minskar utsläppen
+        if (def.growable && ((def.kind === 'res' && b.level >= 3) || (def.kind === 'com' && b.level >= 2))) {
+          const tp = 0.07 * (b.level - 1) * (1 - 0.6 * ((b.cov && b.cov.transit) || 0));
+          if (tp > p) {
+            p = tp;
+            r = 2;
+          }
+        }
         if (p <= 0) continue;
         if (this.profileOf(b) === 'green') p *= 0.5;
         const cx = b.x + b.w / 2;
@@ -660,8 +687,10 @@
       s.unemployment = workers > 0 ? Math.max(0, workers - jobs) / workers : 0;
       const tax = this.taxes.global;
       const taxAdj = (t) => (9 - t) * 0.04;
-      s.demand.res = BM.clamp((jobs + 40 - workers) / (workers * 0.5 + 40) + taxAdj(tax.residential), -1, 1);
-      s.demand.com = BM.clamp((pop * 0.22 + 10 - comJobs) / (comJobs * 0.5 + 20) + taxAdj(tax.commercial), -1, 1);
+      // Kollektivtrafik utökar invånarnas räckvidd till jobb – fler vill flytta hit och handla
+      const tr = (s.coverage && s.coverage.transit) || 0;
+      s.demand.res = BM.clamp((jobs + 40 - workers) / (workers * 0.5 + 40) + taxAdj(tax.residential) + tr * 0.08, -1, 1);
+      s.demand.com = BM.clamp((pop * 0.22 + 10 - comJobs) / (comJobs * 0.5 + 20) + taxAdj(tax.commercial) + tr * 0.05, -1, 1);
       s.demand.off = BM.clamp((workers * 0.35 * (0.2 + s.education) + 5 - offJobs) / (offJobs * 0.5 + 20) + taxAdj(tax.office), -1, 1);
       s.demand.ind = BM.clamp((pop * 0.38 + 25 - indJobs) / (indJobs * 0.5 + 25) + taxAdj(tax.industry) - s.education * 0.25, -1, 1);
       s.workerRatio = jobs > 0 ? Math.min(1, workers / jobs) : 0;
@@ -699,11 +728,14 @@
       if (s.population > 600) t -= 5 * (1 - (cov.cemetery || 0));
       if (s.population > 300) t += 3 * (cov.elderly || 0) - 2;
       t += 10 * (cov.mayor || 0);
+      t += 5 * (cov.park || 0) + 4 * (cov.sport || 0) + 4 * (cov.transit || 0);
+      // Oplogad snö utanför dörren besvärar invånarna
+      if (s.snow && s.snow.share > 0.3) t -= 6 * s.snow.share;
       t += (b.edu || 0) * 6;
       t -= (b.crime || 0) * 25;
       if (prof === 'dense') t -= 3;
       else if (prof === 'suburb') t += 5;
-      else if (prof === 'green' && this.world.greenery(b.x, b.y, 2) >= 3) t += 5;
+      else if (prof === 'green' && (this.world.greenery(b.x, b.y, 2) >= 3 || (cov.park || 0) > 0.5)) t += 5;
       return BM.clamp(t, 0, 100);
     }
 
@@ -712,6 +744,8 @@
       const s = this.stats;
       const rnd = this.rnd;
       const feeMood = this.feeMood();
+      // Ingen brottslighet innan polisstationer går att bygga
+      const crimeOn = BM.Milestones.isUnlocked(this, 'police_s');
       let mayorExists = false;
       for (const b of w.buildings.values()) {
         const def = BM.BUILDINGS[b.type];
@@ -738,7 +772,7 @@
           const target = BM.Services.eduTarget(b);
           b.edu = b.edu < target ? Math.min(target, b.edu + 0.02) : Math.max(target, b.edu - 0.01);
           const base = 0.05 + b.level * 0.03 + s.unemployment * 0.3 + (prof === 'dense' ? 0.04 : 0);
-          b.crime = base * (1 - 0.85 * (cov.police || 0));
+          b.crime = crimeOn ? base * (1 - 0.85 * (cov.police || 0)) : 0;
         }
 
         // Trivsel
@@ -760,7 +794,9 @@
         if (b.level < maxLv) {
           if (b.level === 0) {
             const eduOk = def.kind !== 'off' || s.education >= 0.1;
-            if (b.powered && dem > 0 && eduOk && rnd() < (0.05 + dem * 0.12) * speed) this.levelUp(b);
+            // Butiker, kontor och industri byggs först när någon har flyttat in i staden
+            const popOk = def.kind === 'res' || s.population > 0;
+            if (b.powered && dem > 0 && eduOk && popOk && rnd() < (0.05 + dem * 0.12) * speed) this.levelUp(b);
           } else if (b.level === 1) {
             const popReq = def.kind === 'res' ? 0 : def.kind === 'com' ? 120 : def.kind === 'off' ? 600 : 80;
             if (b.powered && b.watered && b.happy >= 55 && dem > 0.05 && b.levelAge > 25 && s.population >= popReq && rnd() < (0.015 + dem * 0.04) * speed) this.levelUp(b);
@@ -769,7 +805,7 @@
             let ok = b.powered && b.watered && b.happy >= 68 && dem > 0.15 && b.levelAge > 45 && s.population >= popReq;
             if (def.kind === 'res') ok = ok && b.edu >= 0.15;
             if (def.kind === 'off') ok = ok && s.education >= 0.35;
-            if (prof === 'green' && def.kind === 'res') ok = ok && pol < 0.15 && w.greenery(b.x, b.y, 3) >= 3;
+            if (prof === 'green' && def.kind === 'res') ok = ok && pol < 0.15 && (w.greenery(b.x, b.y, 3) >= 3 || (cov.park || 0) > 0.5);
             if (ok && rnd() < (0.008 + dem * 0.025) * speed) this.levelUp(b);
           } else if (b.level === 3 && def.kind === 'res') {
             const ok = b.powered && b.watered && b.happy >= 74 && dem > 0.1 && b.levelAge > 60 && s.population >= 1500 && b.edu >= 0.35;
@@ -862,11 +898,11 @@
       const tx = this.taxes;
       const B = {
         incRes: 0, incCom: 0, incOff: 0, incInd: 0,
-        feeSchool: 0, feeHealth: 0, feeRescue: 0, feeDepot: 0, feeCulture: 0,
+        feeSchool: 0, feeHealth: 0, feeRescue: 0, feeDepot: 0, feeCulture: 0, feeSport: 0, incTransit: 0,
         utilPower: 0, utilWater: 0, utilSewage: 0, utilGarbage: 0,
-        upBuild: 0, upService: 0, upRoads: 0, upBridges: 0, upLines: 0, upPipes: 0
+        upBuild: 0, upService: 0, upTransit: 0, upLeisure: 0, upRoads: 0, upBridges: 0, upLines: 0, upPipes: 0
       };
-      const feeMap = { school: 'feeSchool', health: 'feeHealth', rescue: 'feeRescue', depot: 'feeDepot', culture: 'feeCulture' };
+      const feeMap = { school: 'feeSchool', health: 'feeHealth', rescue: 'feeRescue', depot: 'feeDepot', culture: 'feeCulture', sport: 'feeSport' };
       for (const b of w.buildings.values()) {
         const def = BM.BUILDINGS[b.type];
         if (def.growable) {
@@ -879,13 +915,17 @@
         }
         const levelMult = def.maxLevel ? 1 + 0.5 * ((b.level || 1) - 1) : 1;
         if (def.kind === 'service' || def.kind === 'edu') B.upService += (def.upkeep || 0) * levelMult;
+        else if (def.kind === 'transit') B.upTransit += (def.upkeep || 0) + (b.line ? b.line.buses * 35 : 0);
+        else if (def.kind === 'leisure') B.upLeisure += def.upkeep || 0;
         else B.upBuild += def.upkeep || 0;
         if (def.service && b.constr === 0) {
           const svc = def.service;
           if (svc.key === 'garbage') B.utilGarbage += (b.served || 0) * tx.utilities.garbage;
-          else if (svc.fee && feeMap[svc.fee]) B[feeMap[svc.fee]] += (b.served || 0) * tx.fees[svc.fee];
+          else if (svc.key === 'transit') continue;
+          else if (svc.fee && feeMap[svc.fee]) B[feeMap[svc.fee]] += (b.served || 0) * tx.fees[svc.fee] * (svc.key === 'sport' ? 0.25 : 1);
         }
       }
+      B.incTransit = ((this.stats.transit && this.stats.transit.riders) || 0) * tx.fees.transit;
       B.utilPower = (this.stats.power.served || 0) * tx.utilities.power;
       B.utilWater = (this.stats.water.served || 0) * tx.utilities.water;
       B.utilSewage = (this.stats.water.treated || 0) * tx.utilities.sewage;
@@ -903,9 +943,15 @@
       }
       this.stats.roads = roads;
       for (const k in B) B[k] = Math.round(B[k]);
-      const income = B.incRes + B.incCom + B.incOff + B.incInd + B.feeSchool + B.feeHealth + B.feeRescue + B.feeDepot + B.feeCulture + B.utilPower + B.utilWater + B.utilSewage + B.utilGarbage;
-      const expense = B.upBuild + B.upService + B.upRoads + B.upBridges + B.upLines + B.upPipes;
+      const income = B.incRes + B.incCom + B.incOff + B.incInd + B.feeSchool + B.feeHealth + B.feeRescue + B.feeDepot + B.feeCulture + B.feeSport + B.incTransit + B.utilPower + B.utilWater + B.utilSewage + B.utilGarbage;
+      const expense = B.upBuild + B.upService + B.upTransit + B.upLeisure + B.upRoads + B.upBridges + B.upLines + B.upPipes;
       return { income: income, expense: expense, breakdown: B };
+    }
+
+    /** Prognos för månadens netto (visas bredvid kassan). */
+    updateForecast() {
+      const f = this.monthlyBreakdown();
+      this.stats.forecast = { income: f.income, expense: f.expense, net: f.income - f.expense };
     }
 
     monthly() {
@@ -989,7 +1035,20 @@
         this.notify('garbage', 'Soporna hopar sig: ' + Math.round((1 - (cov.garbage || 0)) * 100) + ' % av hushållen saknar sophämtning. Bygg en sopstation.', b ? b.x : null, b ? b.y : null);
         this.cooldowns.garbage = 150;
       }
-      if (s.population > 400 && s.crime > 0.1 && this.cooldowns.crime === 0) {
+      // Oplogade vintervägar
+      const sn = s.snow;
+      if (sn && sn.roads >= 20 && sn.share > 0.45 && this.cooldowns.snow === 0) {
+        let depots = 0;
+        for (const b of w.buildings.values()) if (b.type === 'depot' && b.constr === 0) depots++;
+        let k = -1;
+        for (let i = 0; i < w.n && k < 0; i++) if (w.roadSnow[i] >= 2) k = i;
+        const msg =
+          'Oplogade vintervägar: ' + Math.round(sn.share * 100) + ' % av vägarna är täckta av snö. Trafiken och utryckningsfordonen går långsammare.' +
+          (depots ? ' Plogbilarna arbetar för fullt – vägar utanför driftdepåns radie plogas inte, fler driftdepåer röjer snabbare.' : ' Bygg en kommunal driftdepå (under Service) så att plogbilar kan röja vägarna.');
+        this.notify('snow', msg, k >= 0 ? k % w.size : null, k >= 0 ? (k / w.size) | 0 : null);
+        this.cooldowns.snow = 40;
+      }
+      if (s.population > 400 && s.crime > 0.1 && this.cooldowns.crime === 0 && BM.Milestones.isUnlocked(this, 'police_s')) {
         const b = findBld((b) => isDevRes(b) && (b.crime || 0) > 0.1);
         this.notify('crime', 'Brottsligheten ökar i staden. Fler polisstationer och färre arbetslösa hjälper.', b ? b.x : null, b ? b.y : null);
         this.cooldowns.crime = 180;
@@ -1027,7 +1086,8 @@
             road: E.encodeU8(w.road),
             powerLine: E.encodeU8(w.powerLine),
             pipe: E.encodeU8(w.pipe),
-            zone: E.encodeU8(w.zone)
+            zone: E.encodeU8(w.zone),
+            roadSnow: E.encodeU8(w.roadSnow)
           },
           nextBuildingId: w.nextId,
           buildings: Array.from(w.buildings.values()).map((b) => {
@@ -1046,10 +1106,11 @@
               variant: b.variant,
               age: b.age,
               levelAge: b.levelAge,
-              pressureDays: b.pressureDays || 0
+              pressureDays: b.pressureDays || 0,
+              flip: !!b.flip
             };
           }),
-          events: this.events.slice()
+          events: BM.Events.serialize(this.events)
         },
         extra || {}
       );
@@ -1067,6 +1128,8 @@
       world.powerLine.set(E.decodeU8(data.grid.powerLine, n));
       world.pipe.set(E.decodeU8(data.grid.pipe, n));
       if (data.grid.zone) world.zone.set(E.decodeU8(data.grid.zone, n));
+      if (data.grid.roadSnow) world.roadSnow.set(E.decodeU8(data.grid.roadSnow, n));
+      for (let i = 0; i < n; i++) if (!world.road[i]) world.roadSnow[i] = 0;
       for (let i = 0; i < world.sectors.length; i++) world.sectors[i] = data.sectors[i] ? 1 : 0;
       for (const bd of data.buildings) {
         if (!BM.BUILDINGS[bd.type]) continue;
@@ -1082,7 +1145,8 @@
           variant: bd.variant || 0,
           age: bd.age || 0,
           levelAge: bd.levelAge || 0,
-          pressureDays: bd.pressureDays || 0
+          pressureDays: bd.pressureDays || 0,
+          flip: bd.flip
         });
       }
       if (data.nextBuildingId) world.nextId = Math.max(world.nextId, data.nextBuildingId);
@@ -1110,6 +1174,8 @@
       sim.refreshServices();
       sim.computePollution();
       sim.updateDemand();
+      BM.Weather.updateStats(sim);
+      sim.updateForecast();
       return sim;
     }
   }

@@ -3,7 +3,8 @@
   'use strict';
   const BM = (window.BM = window.BM || {});
 
-  const COVER_KEYS = ['fire', 'police', 'health', 'elderly', 'garbage', 'culture', 'cemetery', 'mayor', 'preschool', 'primary', 'secondary', 'upper', 'university', 'library'];
+  const COVER_KEYS = ['fire', 'police', 'health', 'elderly', 'garbage', 'culture', 'cemetery', 'mayor', 'preschool', 'primary', 'secondary', 'upper', 'university', 'library', 'park', 'sport', 'transit'];
+  const EDU_KEYS = { preschool: 1, primary: 1, secondary: 1, upper: 1, university: 1, library: 1 };
 
   BM.Services = {
     COVER_KEYS: COVER_KEYS,
@@ -25,6 +26,8 @@
 
     providerEff(sim, b) {
       const def = BM.BUILDINGS[b.type];
+      // Busshållplatser fungerar bara när en buss från en bussdepå trafikerar dem
+      if (def.service && def.service.key === 'transit') return b.lineOk ? b.lineEff || 1 : 0;
       let e = this.knowledgeEff(sim, def);
       if (def.powerUse && !b.powered) e *= 0.25;
       if (def.water && !b.watered) e *= 0.75;
@@ -45,7 +48,11 @@
         case 'health':
         case 'culture':
         case 'cemetery':
+        case 'park':
+        case 'sport':
           return res ? occ : 0;
+        case 'transit':
+          return res ? occ : occ * 0.5;
         case 'elderly':
           return res ? occ * 0.12 : 0;
         case 'mayor':
@@ -61,6 +68,8 @@
     /** Beräknar täckning för alla tjänster. dayStep = antal dagar sedan förra beräkningen. */
     compute(sim, dayStep) {
       const w = sim.world;
+      // Busslinjer först – kollektivtrafiken förlänger räckvidden till skolor
+      if (BM.Transit) BM.Transit.compute(sim);
       const blds = Array.from(w.buildings.values());
       const consumers = [];
       for (const b of blds) {
@@ -71,6 +80,7 @@
         }
       }
       const providers = blds.filter((b) => BM.BUILDINGS[b.type].service);
+      providers.sort((a, b) => (BM.BUILDINGS[a.type].service.key === 'transit' ? 0 : 1) - (BM.BUILDINGS[b.type].service.key === 'transit' ? 0 : 1));
       for (const p of providers) {
         const def = BM.BUILDINGS[p.type];
         const svc = def.service;
@@ -84,8 +94,11 @@
         const cy = p.y + p.h / 2;
         const r = p.radiusEff;
         const cand = [];
+        const edu = EDU_KEYS[svc.key];
         for (const c of consumers) {
-          const d = Math.hypot(c.x + 0.5 - cx, c.y + 0.5 - cy);
+          let d = Math.hypot(c.x + 0.5 - cx, c.y + 0.5 - cy);
+          // Bussen tar eleverna längre: täckta hushåll räknas som närmare skolan
+          if (edu && c.cov.transit) d *= 1 - 0.3 * Math.min(1, c.cov.transit);
           if (d <= r) cand.push([d, c]);
         }
         // Närmast först
@@ -109,6 +122,7 @@
       this.computeDepots(sim, providers);
       this.growSchools(sim, providers, dayStep || 1);
       this.computeStats(sim, consumers, providers);
+      if (BM.Transit) BM.Transit.ridership(sim);
     },
 
     /** Kommunal driftdepå: underhåller vägrutor närmast först. */

@@ -10,6 +10,7 @@
     boot() {
       this.settings.load();
       this.applyVisualSettings();
+      this.settings.watchSystem(() => this.applyVisualSettings());
 
       // Generera all pixel art en gång
       BM.SpriteCache.build();
@@ -61,10 +62,16 @@
       const d = this.settings.data;
       document.body.classList.toggle('hc', !!d.highContrast);
       document.body.classList.toggle('rm', !!d.reducedMotion);
+      document.body.classList.toggle('lt', !!d.largeText);
       if (this.renderer) {
-        this.renderer.highContrast = !!d.highContrast;
+        // Högkontrast byter vägar och vatten i markcachen
+        if (this.renderer.highContrast !== !!d.highContrast) {
+          this.renderer.highContrast = !!d.highContrast;
+          this.renderer.invalidateAll();
+        }
         this.renderer.reducedMotion = !!d.reducedMotion;
         this.renderer.showGrid = !!d.showGrid;
+        this.renderer.showWeather = d.showWeather !== false;
       }
       if (this.sound) this.sound.applySettings();
       if (this.hud && this.hud.setSoundState) this.hud.setSoundState(d.sound.muted);
@@ -97,6 +104,11 @@
         '<label class="check"><input type="checkbox" id="set-hc"' + (d.highContrast ? ' checked' : '') + '> Högkontrastläge</label>' +
         '<label class="check"><input type="checkbox" id="set-rm"' + (d.reducedMotion ? ' checked' : '') + '> Reducerade animationer</label>' +
         '<label class="check"><input type="checkbox" id="set-grid"' + (d.showGrid ? ' checked' : '') + '> Visa rutnät på kartan</label>' +
+        '<label class="check"><input type="checkbox" id="set-weather"' + (d.showWeather !== false ? ' checked' : '') + '> Visa regn och snöfall på kartan</label>' +
+        '<label class="check"><input type="checkbox" id="set-lt"' + (d.largeText ? ' checked' : '') + '> Större text i menyer och paneler</label>' +
+        '<label class="check"><input type="checkbox" id="set-av"' + (d.announceVehicles !== false ? ' checked' : '') + '> Läs upp utryckningar och åtgärdade händelser (skärmläsare)</label>' +
+        '<label class="check"><input type="checkbox" id="set-keys"' + (d.singleKeys !== false ? ' checked' : '') + '> Kortkommandon med en tangent även när fokus är utanför kartan</label>' +
+        '<p class="muted small">Utan bocken fungerar bokstavs- och siffertangenterna bara när spelkartan har fokus.</p>' +
         '</fieldset>' +
         '<details class="shortcuts"><summary>Kortkommandon</summary><dl>' +
         '<dt>W A S D / piltangenter</dt><dd>Panorera kartan</dd>' +
@@ -111,6 +123,7 @@
         '<dt>B</dt><dd>Budget, skatter och avgifter</dd>' +
         '<dt>K</dt><dd>Milstolpar</dd>' +
         '<dt>Z</dt><dd>Visa stadsdelar</dd>' +
+        '<dt>I</dt><dd>Statusrapport (stad, väder och händelser) för skärmläsare</dd>' +
         '<dt>M</dt><dd>Ljud av/på</dd>' +
         '<dt>+ / −, scrollhjul, nyp</dt><dd>Zooma</dd>' +
         '<dt>Högerklick / Esc</dt><dd>Avmarkera</dd>' +
@@ -134,6 +147,10 @@
         else if (id === 'set-hc') s.set('highContrast', e.target.checked);
         else if (id === 'set-rm') s.set('reducedMotion', e.target.checked);
         else if (id === 'set-grid') s.set('showGrid', e.target.checked);
+        else if (id === 'set-weather') s.set('showWeather', e.target.checked);
+        else if (id === 'set-lt') s.set('largeText', e.target.checked);
+        else if (id === 'set-av') s.set('announceVehicles', e.target.checked);
+        else if (id === 'set-keys') s.set('singleKeys', e.target.checked);
         else return;
         this.applyVisualSettings();
         this.sound.click();

@@ -5,7 +5,7 @@
 
   BM.C = {
     GAME_ID: 'borgmastaren',
-    SAVE_VERSION: 2,
+    SAVE_VERSION: 3,
     SAVE_KEY: 'borgmastaren_saves_v1',
     SETTINGS_KEY: 'borgmastaren_settings_v1',
     MAX_SLOTS: 3,
@@ -21,7 +21,7 @@
 
     // Simulering
     TICKS_PER_SEC: 10,
-    TICKS_PER_DAY: 6,
+    TICKS_PER_DAY: 12, // 1,2 s per speldag vid 1x
     DAYS_PER_MONTH: 30,
     START_CASH: 100000,
     AUTOSAVE_MS: 60000,

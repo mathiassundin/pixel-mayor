@@ -34,6 +34,9 @@
       this.waterCover = new Uint8Array(this.n); // ruta inom räckvidd för trycksatt rör
       this.pollution = new Float32Array(this.n);
       this.roadMaint = new Uint8Array(this.n); // väg som underhålls av en driftdepå
+      this.roadSnow = new Uint8Array(this.n); // snö på vägen: 0 = plogad/barmark, 1–3 = allt djupare snö
+      this.leak = new Uint8Array(this.n); // vattenläcka i röret på rutan
+      this.fault = new Uint8Array(this.n); // el-fel på kraftledningen på rutan
 
       this._listeners = [];
     }
@@ -107,17 +110,20 @@
     setRoad(x, y, v) {
       const i = this.idx(x, y);
       this.road[i] = v;
+      if (!v) this.roadSnow[i] = 0;
       if (v) this.trees[i] = 0;
       this._changed(x, y, 'road');
     }
     setPowerLine(x, y, v) {
       const i = this.idx(x, y);
       this.powerLine[i] = v;
+      if (!v) this.fault[i] = 0;
       if (v) this.trees[i] = 0;
       this._changed(x, y, 'power');
     }
     setPipe(x, y, v) {
       this.pipe[this.idx(x, y)] = v;
+      if (!v) this.leak[this.idx(x, y)] = 0;
       this._changed(x, y, 'pipe');
     }
     /** Stadsdel (zon) för en ruta: 0 = ingen. */
@@ -131,7 +137,18 @@
     zoneAt(x, y) {
       return this.inB(x, y) ? this.zone[this.idx(x, y)] : 0;
     }
-    /** Antal träd/allérutor inom radie r – används som "grönska". */
+    /** Snö på en vägruta (0 = plogad). Signalerar ändring så att marken ritas om. */
+    setRoadSnow(k, v) {
+      if (this.roadSnow[k] === v) return;
+      this.roadSnow[k] = v;
+      this._changed(k % this.size, (k / this.size) | 0, 'snow');
+    }
+    /** Hela kartans snötäcke har ändrats (snöfall, töväder). */
+    snowChangedAll() {
+      this._changed(-1, -1, 'snowall');
+    }
+
+    /** Antal träd-, allé- och parkrutor inom radie r – används som "grönska". */
     greenery(x, y, r) {
       let g = 0;
       for (let yy = y - r; yy <= y + r; yy++)
@@ -139,6 +156,10 @@
           if (!this.inB(xx, yy)) continue;
           const k = this.idx(xx, yy);
           if (this.trees[k] || this.road[k] === 3) g++;
+          else if (this.bldg[k] >= 0) {
+            const b = this.buildings.get(this.bldg[k]);
+            if (b && BM.BUILDINGS[b.type].green) g += 2;
+          }
         }
       return g;
     }
@@ -182,8 +203,11 @@
         edu: o.edu || 0,
         crime: 0,
         cov: {},
-        pressureDays: o.pressureDays || 0
+        pressureDays: o.pressureDays || 0,
+        fault: false,
+        flip: false
       };
+      b.flip = o.flip != null ? !!o.flip : this.facingFlip(def, x, y);
       if (b.id >= this.nextId) this.nextId = b.id + 1;
       this.buildings.set(b.id, b);
       for (let j = 0; j < b.h; j++) {
@@ -210,6 +234,25 @@
       }
       this.buildings.delete(id);
       return b;
+    }
+
+    /**
+     * Ska byggnaden speglas så att entrén (vänstra fasaden, mot +y) i stället vetter mot +x?
+     * Gäller kvadratiska icke-växande byggnader. Vägar på +y eller -x behåller standardriktningen,
+     * vägar på +x eller -y ger speglad byggnad.
+     */
+    facingFlip(def, x, y) {
+      if (!def || def.growable || def.w !== def.h || def.noFlip) return false;
+      const w = def.w;
+      const h = def.h;
+      const side = (dx0, dy0, n, sx, sy) => {
+        for (let i = 0; i < n; i++) if (this.hasRoad(dx0 + sx * i, dy0 + sy * i)) return true;
+        return false;
+      };
+      if (side(x, y + h, w, 1, 0)) return false; // +y (fram vänster)
+      if (side(x + w, y, h, 0, 1)) return true; // +x (fram höger)
+      if (side(x, y - 1, w, 1, 0)) return true; // -y (bak höger)
+      return false;
     }
 
     /** Finns det väg direkt intill (4-grannar) byggnadens fotavtryck? */

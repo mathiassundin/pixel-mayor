@@ -11,6 +11,10 @@
     highContrast: prefersContrast,
     reducedMotion: prefersReduced,
     showGrid: false,
+    showWeather: true,
+    largeText: false,
+    announceVehicles: true,
+    singleKeys: true,
     lastMapType: 'river',
     lastSize: 96
   };
@@ -18,6 +22,8 @@
   BM.Settings = {
     data: JSON.parse(JSON.stringify(DEFAULTS)),
     _listeners: [],
+    /** Har användaren själv valt högkontrast/animationer? Annars följer vi operativsystemet. */
+    explicit: { highContrast: false, reducedMotion: false },
 
     load() {
       try {
@@ -26,6 +32,7 @@
           const parsed = JSON.parse(raw);
           this.data = Object.assign(JSON.parse(JSON.stringify(DEFAULTS)), parsed);
           this.data.sound = Object.assign({}, DEFAULTS.sound, parsed.sound || {});
+          this.explicit = Object.assign({ highContrast: false, reducedMotion: false }, parsed._explicit || {});
         }
       } catch (e) {
         this.data = JSON.parse(JSON.stringify(DEFAULTS));
@@ -35,7 +42,7 @@
 
     save() {
       try {
-        localStorage.setItem(BM.C.SETTINGS_KEY, JSON.stringify(this.data));
+        localStorage.setItem(BM.C.SETTINGS_KEY, JSON.stringify(Object.assign({}, this.data, { _explicit: this.explicit })));
       } catch (e) {
         /* localStorage kan vara otillgängligt – inställningar gäller då bara för sessionen */
       }
@@ -48,7 +55,25 @@
 
     set(key, value) {
       this.data[key] = value;
+      if (key in this.explicit) this.explicit[key] = true;
       this.save();
+    },
+
+    /** Följer systeminställningarna (prefers-reduced-motion / prefers-contrast) när de ändras under spelets gång. */
+    watchSystem(cb) {
+      if (typeof window.matchMedia !== 'function') return;
+      const bind = (query, key) => {
+        const mq = window.matchMedia(query);
+        const on = () => {
+          if (this.explicit[key]) return;
+          this.data[key] = mq.matches;
+          cb();
+        };
+        if (mq.addEventListener) mq.addEventListener('change', on);
+        else if (mq.addListener) mq.addListener(on);
+      };
+      bind('(prefers-reduced-motion: reduce)', 'reducedMotion');
+      bind('(prefers-contrast: more)', 'highContrast');
     },
 
     setSound(key, value) {

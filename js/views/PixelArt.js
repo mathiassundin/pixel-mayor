@@ -57,6 +57,19 @@
   };
   BM.Px = Px;
 
+  /**
+   * Genereringsläge för sprites: season = 'summer' | 'autumn' | 'winter', snow = snö på tak och mark.
+   * SpriteCache bygger byggnaderna en gång per läge vid uppstart (årstidsvarianter).
+   */
+  Px.MODE = { season: 'summer', snow: false, noGhost: false };
+  Px.SNOW = Px.hex('#e9eff6');
+  Px.SNOW_SHADE = Px.hex('#c9d6e4');
+  /** Snöyta med mjuk blåaktig skuggning och glitter. */
+  Px.snowAt = function (f, px, py) {
+    if (((px * 7 + py * 13) % 37) === 0) return Px.col('#ffffff');
+    return Px.shadeD(Px.mix(Px.SNOW_SHADE, Px.SNOW, BM.clamp((f - 0.7) / 0.45, 0, 1)), 0.97 + (f - 0.9) * 0.15, px, py);
+  };
+
   /* ============================ PixelBuffer ============================ */
   class PixelBuffer {
     constructor(w, h) {
@@ -465,9 +478,16 @@
   Px.roof = function (hex, opts) {
     const base = Px.hex(hex);
     const o = opts || {};
+    const snow = Px.MODE.snow && !o.noSnow;
     return function (u, v, lenB, px, py, part) {
       let f = part === 'back' ? 1.08 : part === 'side' ? 0.72 : 0.95;
       const d = v * lenB; // avstånd från nock
+      if (snow) {
+        // Snötäckt tak: takfoten och nocken syns svagt genom snön
+        if (d > lenB - 1) return Px.col(base, f * 0.75);
+        if (Math.floor(d) % 4 === 3) f *= 0.95;
+        return Px.snowAt(f, px, py);
+      }
       if (!o.flatMetal) {
         if (Math.floor(d) % 3 === 2) f *= 0.82;
         if (((px * 5 + py * 3) % 13) === 0) f *= 1.1;
@@ -483,8 +503,10 @@
     const base = Px.hex(hex);
     const rimc = Px.hex(rimHex || hex);
     const r = rim == null ? 1.5 : rim;
+    const snow = Px.MODE.snow;
     return function (s, t, lx, ly, px, py) {
       if (s < r || t < r || s > lx - r || t > ly - r) return Px.col(rimc, 1.12);
+      if (snow) return Px.snowAt(1 - (t / ly) * 0.12, px, py);
       let f = 1;
       if (((px * 7 + py * 11) % 9) === 0) f = 0.9;
       return Px.shadeD(base, f, px, py);
@@ -564,6 +586,14 @@
     money: ['............', 'kkkkkkkkkkkk', 'kggggggggggk', 'kgGGgkkgGGgk', 'kgGgkggkgGgk', 'kggkgGGgkggk', 'kggkgGGgkggk', 'kgGgkggkgGgk', 'kgGGgkkgGGgk', 'kggggggggggk', 'kkkkkkkkkkkk', '............'],
     people: ['............', '..kk....kk..', '.kppk..kppk.', '.kppk..kppk.', '..kk....kk..', '.kbbk..krrk.', 'kbbbbkkrrrrk', 'kbbbbkkrrrrk', 'kbbbbkkrrrrk', '.kbbk..krrk.', '.kkkk..kkkk.', '............'],
     calendar: ['.k..k..k..k.', 'kkkkkkkkkkkk', 'krrrrrrrrrrk', 'kkkkkkkkkkkk', 'kWWWWWWWWWWk', 'kWkWkWkWkWWk', 'kWWWWWWWWWWk', 'kWkWkWkWkWWk', 'kWWWWWWWWWWk', 'kWkWkWkWWWWk', 'kWWWWWWWWWWk', 'kkkkkkkkkkkk'],
+    sun: ['.....yy.....', '.y...yy...y.', '..y.kkkk.y..', '...kyyyyk...', '..kyyyyyyk..', 'yykyyyyyykyy', 'yykyyyyyykyy', '..kyyyyyyk..', '...kyyyyk...', '..y.kkkk.y..', '.y...yy...y.', '.....yy.....'],
+    cloud: ['............', '............', '....kkk.....', '...kWWWk....', '..kWWWWWkk..', '.kkWWWWWWWk.', 'kWWWWWWWWWWk', 'kWWWWWWWWWlk', 'kllWWWWWlllk', '.kkkkkkkkkk.', '............', '............'],
+    rain: ['....kkk.....', '...kWWWk....', '..kWWWWWkk..', '.kkWWWWWWWk.', 'kWWWWWWWWWWk', 'kllWWWWWlllk', '.kkkkkkkkkk.', '..b..b..b...', '.b..b..b....', '...b..b..b..', '..b..b..b...', '............'],
+    wind: ['............', '......ccc...', '.........c..', 'cccccccccc..', '............', 'ccccccccccc.', '..........c.', '.........c..', '............', 'ccccccc.....', '.......c....', '......c.....'],
+    cat_transit: ['............', '.kkkkkkkkkk.', 'krrrrrrrrrrk', 'kcckcckcckrk', 'kcckcckcckrk', 'krrrrrrrrrrk', 'kWWWWWWWWWWk', 'kRRRRRRRRRRk', '.kkkkkkkkkk.', '..kEk..kEk..', '...k....k...', '............'],
+    cat_leisure: ['....kkkk....', '..kkggggkk..', '.kgggGgggGk.', 'kggGggggggGk', 'kgggggGggggk', 'kGggggggggGk', '.kGggggggGk.', '..kkkNNkkk..', '.....NN.....', '.....NN.....', '...kkNNkk...', '..kkkkkkkk..'],
+    health: ['............', '....kkkk....', '....krrk....', '....krrk....', '.kkkkrrkkkk.', '.krrrrrrrrk.', '.krrrrrrrrk.', '.kkkkrrkkkk.', '....krrk....', '....krrk....', '....kkkk....', '............'],
+    check: ['............', '..........kk', '.........kgk', '........kggk', '.kk....kggk.', 'kggk..kggk..', 'kgggkkggk...', '.kgggggk....', '..kgggk.....', '...kgk......', '....k.......', '............'],
     keyboard: ['............', '............', 'kkkkkkkkkkkk', 'kWkWkWkWkWWk', 'kkkkkkkkkkkk', 'kWWkWkWkWWWk', 'kkkkkkkkkkkk', 'kWWkWWWWkWWk', 'kkkkkkkkkkkk', '............', '............', '............']
   };
 

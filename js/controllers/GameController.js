@@ -119,6 +119,7 @@
       this.viewMode = 'normal';
       this.autoPipeView = false;
       this.traffic.reset();
+      sim.fleet.reset();
       this.tools.tool = null;
       this.tools.drag = null;
       this.hud.activeCat = null;
@@ -151,9 +152,32 @@
         this.hud.setMilestoneBadge(true);
         this.refreshToolbar();
       });
+      // Utryckningar: sirener och skärmläsarutrop
+      sim.on('event', (e) => {
+        const v = e.vehicle;
+        if (v && BM.VEHICLE_KINDS[v.kind].siren) this.sound.siren(1.6);
+        if (v && e.late && this.settings.data.announceVehicles !== false) this.hud.announce(BM.VEHICLE_KINDS[v.kind].name + ' har skickats till ' + BM.EVENT_TYPES[e.ev.type].name.toLowerCase() + '.');
+      });
+      sim.on('eventResolved', (e) => {
+        if (this.settings.data.announceVehicles === false || e.timeout) return;
+        const quiet = { crime: 'Polisen har gripit gärningspersonen.', garbage: 'Sopbilen har tömt de överfulla soptunnorna.', medical: 'Ambulansen har tagit hand om den sjuka invånaren.' };
+        if (quiet[e.ev.type]) this.hud.announce(quiet[e.ev.type]);
+      });
+      sim.on('burned', () => this.sound.demolish());
+      sim.on('weather', () => this.refreshHud());
+      // Verktygsraden visar elnätets och vattennätets läge just nu
+      sim.on('day', () => {
+        const t = this.tools.tool && BM.TOOLS[this.tools.tool];
+        const def = t && t.building ? BM.BUILDINGS[t.building] : null;
+        if (def && (def.kind === 'power' || def.kind === 'water' || def.kind === 'treatment')) this.hud.setToolInfo(this.tools.toolInfoHTML());
+      });
       sim.computePower();
       sim.computeWater();
       sim.updateDemand();
+      BM.Weather.updateStats(sim);
+      sim.updateForecast();
+      r.setSeasonState(BM.Weather.visual(sim));
+      r.weather = sim.weather;
       this.active = true;
       this.input.enabled = true;
       this.hud.setCityName(sim.cityName);
@@ -181,6 +205,8 @@
       this.tools.tool = null;
       this.renderer.preview = null;
       this.renderer.mode = 'normal';
+      this.renderer.weather = null;
+      this.renderer.setSeasonState(null);
       document.body.classList.remove('view-pipes');
     }
 
@@ -207,8 +233,12 @@
       }
       this.input.update(dt);
       const gameDt = sim.paused ? 0 : dt * sim.speed;
-      this.traffic.update(gameDt, dt, sim.world, sim.stats.population);
-      this.renderer.render(dt, { traffic: this.traffic, paused: sim.paused, speed: sim.speed });
+      this.traffic.update(gameDt, dt, sim.world, sim.stats.population, (sim.stats.coverage && sim.stats.coverage.transit) || 0);
+      // Årstid, väder och fordon (fordonen interpoleras mellan de fasta logiska stegen)
+      this.renderer.setSeasonState(BM.Weather.visual(sim));
+      this.renderer.weather = sim.weather;
+      const alpha = sim.paused ? 1 : BM.clamp(this.acc / step, 0, 1);
+      this.renderer.render(dt, { traffic: this.traffic, fleet: sim.fleet, events: sim.events, alpha: alpha, paused: sim.paused, speed: sim.speed });
 
       this.hudTimer -= dt;
       if (this.hudTimer <= 0) {
@@ -345,9 +375,10 @@
         this.hud.toast(w.pipeWet[k] ? 'Vattenrör – trycksatt' : 'Vattenrör – torrt (ej anslutet)');
       } else if (w.road[k]) {
         const name = w.terrain[k] === C.TERRAIN.WATER ? 'Bro' : BM.ROAD_INFO[w.road[k]].name;
-        this.hud.toast(name + (w.powerLine[k] ? ' med kraftledning' : ''));
+        const snow = ['', ' – lätt snö', ' – oplogad snö', ' – djup oplogad snö'][w.roadSnow[k]] || (this.renderer.snowStage >= 2 ? ' – plogad' : '');
+        this.hud.toast(name + (w.powerLine[k] ? ' med kraftledning' : '') + (w.roadMaint[k] ? ' (underhållen)' : '') + snow);
       } else if (w.powerLine[k]) {
-        this.hud.toast('Kraftledning – ' + (w.lineLive[k] ? 'strömförande' : 'ingen ström'));
+        this.hud.toast('Kraftledning – ' + (w.fault[k] ? 'el-fel, väntar på servicebil' : w.lineLive[k] ? 'strömförande' : 'ingen ström'));
       } else if (!w.isOwned(tile.x, tile.y)) {
         this.hud.toast('Ej köpt mark – använd verktyget Köp mark.');
       }
@@ -435,12 +466,43 @@
       if (b) {
         const def = BM.BUILDINGS[b.type];
         parts.push(def.growable ? def.levels[b.level].name : def.name);
-      } else if (w.road[k]) parts.push(ter === C.TERRAIN.WATER ? 'bro' : BM.ROAD_INFO[w.road[k]].name.toLowerCase());
-      else parts.push(['gräs', 'vatten', 'sand', 'skog'][ter]);
+      } else if (w.road[k]) {
+        parts.push(ter === C.TERRAIN.WATER ? 'bro' : BM.ROAD_INFO[w.road[k]].name.toLowerCase());
+        if (w.roadSnow[k]) parts.push('oplogad snö');
+      } else parts.push(['gräs', 'vatten', 'sand', 'skog'][ter]);
+      const ev = this.sim.events.find((e) => (b && (e.bid === b.id || e.prod === b.id)) || (e.x === t.x && e.y === t.y));
+      if (ev) parts.push('pågående händelse: ' + BM.EVENT_TYPES[ev.type].name.toLowerCase());
       if (w.powerLine[k]) parts.push('kraftledning');
       if (this.viewMode === 'pipes' && w.pipe[k]) parts.push('vattenrör');
       if (!w.isOwned(t.x, t.y)) parts.push('ej köpt mark');
       this.hud.announce(parts.join(', '));
+    }
+
+    /** Statusrapport för skärmläsare (I): datum, väder, ekonomi, invånare och pågående händelser. */
+    announceStatus() {
+      const sim = this.sim;
+      if (!sim) return;
+      const s = sim.stats;
+      const parts = [sim.dateLabel() + '.', 'Väder: ' + BM.Weather.label(sim.weather) + '.'];
+      parts.push('Kassa ' + BM.formatMoney(sim.cash) + ', ' + BM.formatNumber(s.population) + ' invånare' + (s.population ? ', trivsel ' + Math.round(s.happiness) + ' procent' : '') + '.');
+      if (s.snow && s.snow.snowy) parts.push(Math.round(s.snow.share * 100) + ' procent av vägarna har oplogad snö.');
+      if (s.power.shortage) parts.push('Elbrist i elnätet.');
+      if (s.water.supply > 0 && s.water.pressure < 0.9) parts.push('Vattentrycket är ' + Math.round(s.water.pressure * 100) + ' procent.');
+      const evs = sim.events;
+      if (!evs.length) parts.push('Inga pågående händelser.');
+      else {
+        const names = evs.map((e) => {
+          const v = sim.fleet.forEvent(e.id);
+          return BM.EVENT_TYPES[e.type].name.toLowerCase() + ' vid ruta ' + e.x + ', ' + e.y + (e.state === 'onsite' ? ' (åtgärdas på plats)' : v ? ' (' + BM.VEHICLE_KINDS[v.kind].name.toLowerCase() + ' på väg)' : ' (ingen hjälp på väg)');
+        });
+        parts.push(evs.length + (evs.length === 1 ? ' pågående händelse: ' : ' pågående händelser: ') + names.join('; ') + '.');
+      }
+      const tr = s.transit;
+      if (tr && tr.lines) parts.push(tr.lines + (tr.lines === 1 ? ' busslinje' : ' busslinjer') + ' med ' + tr.buses + ' bussar.');
+      const unread = sim.notifications.unreadCount();
+      if (unread) parts.push(unread + ' olästa notiser, öppna med N.');
+      this.hud.announce(parts.join(' '));
+      this.hud.toast('Statusrapport upplästa för skärmläsare (I)');
     }
 
     /* ======================= Notiser ======================= */
@@ -496,6 +558,7 @@
     onTaxesChanged() {
       this.sim.refreshServices();
       this.sim.updateDemand();
+      this.sim.updateForecast();
       this.refreshHud();
     }
 
@@ -514,8 +577,12 @@
         if (!done) {
           html += '<div class="ms-reqs">' + prog.map((p) => '<div class="irow"><span class="ik">' + BM.esc(p.label) + '</span><span class="iv"><span class="meter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(p.frac * 100) + '"><span style="width:' + Math.round(p.frac * 100) + '%" class="' + (p.ok ? 'good' : 'mid') + '"></span></span> ' + (p.ok ? '<span class="ok">✓</span>' : Math.round(p.frac * 100) + ' %') + '</span></div>').join('') + '</div>';
         }
-        const names = m.unlocks.map((t) => BM.BUILDINGS[t].name);
-        html += '<p class="ms-unlocks">Statsbidrag ' + BM.formatMoney(m.grant) + ' · upp till ' + m.sectors + ' marksektorer' + (names.length ? ' · låser upp: ' + BM.esc(names.join(', ')) : '') + '</p></li>';
+        html += '<p class="ms-unlocks">Statsbidrag ' + BM.formatMoney(m.grant) + ' · upp till ' + m.sectors + ' marksektorer' + (m.unlocks.length ? ' · ' + (done ? 'låste upp' : 'låser upp') + ':' : '') + '</p>';
+        if (m.unlocks.length) {
+          // Byggnaderna som låses upp, med bild
+          html += '<ul class="ms-buildings' + (current ? ' next' : '') + '">' + m.unlocks.map((t) => '<li><img src="' + this.app.sprites.toolIcon(t) + '" alt="" aria-hidden="true"><span>' + BM.esc(BM.BUILDINGS[t].name) + '</span></li>').join('') + '</ul>';
+        }
+        html += '</li>';
       });
       html += '</ol>';
       if (sim.mayorHouse.unlocked) html += '<p>' + (sim.mayorHouse.built ? '<span class="ok">Borgmästarens hus är byggt.</span>' : '<span class="gold">Borgmästarens hus väntar på dig under Service – helt gratis!</span>') + '</p>';

@@ -53,6 +53,8 @@
       this.buildTerrain();
       this.buildWater();
       this.buildRoads();
+      this.buildRoadSnow();
+      this.buildHighContrast();
       this.buildBridges();
       this.buildDecor();
       this.buildPipes();
@@ -63,49 +65,87 @@
       this.buildTime = Math.round(performance.now() - t0);
     },
 
-    /* ======================= Terräng ======================= */
+    /* ======================= Terräng (alla årstider + snöstadier) ======================= */
     buildTerrain() {
-      const tones = [Px.hex('#6aae47'), Px.hex('#77b952'), Px.hex('#5e9f40')];
-      for (let tone = 0; tone < 3; tone++) {
-        for (let v = 0; v < 4; v++) {
-          const base = tones[tone];
-          const b = tileBuf(0, (u, vv, px, py) => {
-            const h = H2(px, py, 31 + v * 7 + tone * 3);
-            let f = 1;
-            if (h < 0.07) f = 0.84;
-            else if (h < 0.12) f = 0.92;
-            else if (h > 0.965) f = 1.14;
-            // grässtrån: små vertikala par
-            if (H2(px, py - 1, 31 + v * 7 + tone * 3) < 0.07) f = 0.9;
-            if (H2(px, py, 900 + v) < 0.004 && tone !== 2) return Px.col(v % 2 ? '#fff6c9' : '#ffd84a');
-            return Px.shadeD(base, f, px, py);
-          });
-          this.s['grass_' + tone + '_' + v] = b.toCanvas();
+      const noise = new BM.Noise(4711);
+      const TONES = {
+        spring: ['#7cc25a', '#88cb63', '#6eb34f'],
+        summer: ['#6aae47', '#77b952', '#5e9f40'],
+        autumn: ['#93a84a', '#9fb257', '#879d40'],
+        winter: ['#80905c', '#8a9966', '#768654']
+      };
+      const FLOOR = { spring: '#5c9c40', summer: '#4f8f38', autumn: '#7d8a3a', winter: '#6b7550' };
+      const SAND = { spring: '#e2cd8e', summer: '#e2cd8e', autumn: '#d8c286', winter: '#cbb985' };
+      const COVER = { snow1: 0.36, snow2: 0.78, snow3: 1.1 };
+      const seasonOf = (st) => (st.indexOf('snow') === 0 ? 'winter' : st);
+      // Snöfläckar: brusvärde < täckningsgrad -> snö
+      const snowy = (st, px, py, v) => {
+        const cov = COVER[st];
+        if (!cov) return null;
+        // Lågfrekvent brus ger sammanhängande snöfläckar i stället för salt och peppar
+        const n = noise.value((px + v * 37) * 0.13, (py + v * 11) * 0.24) * 0.9 + H2(px, py, 77 + v) * 0.1;
+        if (n < cov) return Px.snowAt(1 - (n < cov - 0.1 ? 0 : 0.12) - (py % 16) * 0.004, px, py);
+        return null;
+      };
+      for (const st of SpriteCache.GROUND) {
+        const se = seasonOf(st);
+        for (let tone = 0; tone < 3; tone++) {
+          for (let v = 0; v < 4; v++) {
+            const base = Px.hex(TONES[se][tone]);
+            const b = tileBuf(0, (u, vv, px, py) => {
+              const sn = snowy(st, px, py, v + tone * 4);
+              if (sn != null) return sn;
+              const h = H2(px, py, 31 + v * 7 + tone * 3);
+              let f = 1;
+              if (h < 0.07) f = 0.84;
+              else if (h < 0.12) f = 0.92;
+              else if (h > 0.965) f = 1.14;
+              // grässtrån: små vertikala par
+              if (H2(px, py - 1, 31 + v * 7 + tone * 3) < 0.07) f = 0.9;
+              const fl = H2(px, py, 900 + v);
+              if (se === 'spring' && fl < 0.014 && tone !== 2) return Px.col(['#ffffff', '#ffd84a', '#ff9ec4', '#c9a2ff'][Math.floor(H2(py, px, 901) * 4)]);
+              if (se === 'summer' && fl < 0.004 && tone !== 2) return Px.col(v % 2 ? '#fff6c9' : '#ffd84a');
+              if (se === 'autumn' && fl < 0.03) return Px.col(['#d9822b', '#c0502a', '#e0b030'][Math.floor(H2(py, px, 902) * 3)]);
+              if (se === 'winter' && fl < 0.02) return Px.col('#a89a6a');
+              return Px.shadeD(base, f, px, py);
+            });
+            const cv = b.toCanvas();
+            this.s['grass_' + st + '_' + tone + '_' + v] = cv;
+            if (st === 'summer') this.s['grass_' + tone + '_' + v] = cv;
+          }
         }
-      }
-      // Skogsmark
-      for (let v = 0; v < 2; v++) {
-        const base = Px.hex('#4f8f38');
-        this.s['forestfloor_' + v] = tileBuf(0, (u, vv, px, py) => {
-          const h = H2(px, py, 501 + v);
-          let f = 1;
-          if (h < 0.12) f = 0.82;
-          else if (h > 0.94) f = 1.12;
-          if (H2(px, py, 777 + v) < 0.02) return Px.col('#7a5a34');
-          return Px.shadeD(base, f, px, py);
-        }).toCanvas();
-      }
-      // Sand
-      for (let v = 0; v < 3; v++) {
-        const base = Px.hex('#e2cd8e');
-        this.s['sand_' + v] = tileBuf(0, (u, vv, px, py) => {
-          const h = H2(px, py, 601 + v);
-          let f = 1;
-          if (h < 0.1) f = 0.9;
-          else if (h > 0.92) f = 1.1;
-          if (H2(px, py, 650 + v) < 0.012) return Px.col('#b9a26c');
-          return Px.shadeD(base, f, px, py);
-        }).toCanvas();
+        // Skogsmark
+        for (let v = 0; v < 2; v++) {
+          const base = Px.hex(FLOOR[se]);
+          const cv = tileBuf(0, (u, vv, px, py) => {
+            const sn = snowy(st === 'snow3' ? 'snow2' : st, px, py, v + 20);
+            if (sn != null) return sn;
+            const h = H2(px, py, 501 + v);
+            let f = 1;
+            if (h < 0.12) f = 0.82;
+            else if (h > 0.94) f = 1.12;
+            if (H2(px, py, 777 + v) < (se === 'autumn' ? 0.06 : 0.02)) return Px.col(se === 'autumn' ? '#c0702a' : '#7a5a34');
+            return Px.shadeD(base, f, px, py);
+          }).toCanvas();
+          this.s['forestfloor_' + st + '_' + v] = cv;
+          if (st === 'summer') this.s['forestfloor_' + v] = cv;
+        }
+        // Sand
+        for (let v = 0; v < 3; v++) {
+          const base = Px.hex(SAND[se]);
+          const cv = tileBuf(0, (u, vv, px, py) => {
+            const sn = snowy(st, px, py, v + 30);
+            if (sn != null) return sn;
+            const h = H2(px, py, 601 + v);
+            let f = 1;
+            if (h < 0.1) f = 0.9;
+            else if (h > 0.92) f = 1.1;
+            if (H2(px, py, 650 + v) < 0.012) return Px.col('#b9a26c');
+            return Px.shadeD(base, f, px, py);
+          }).toCanvas();
+          this.s['sand_' + st + '_' + v] = cv;
+          if (st === 'summer') this.s['sand_' + v] = cv;
+        }
       }
     },
 
@@ -265,17 +305,34 @@
       this.BRIDGE_TOP = TOP;
     },
 
-    /* ======================= Träd & dekor ======================= */
+    /* ======================= Träd & dekor (per årstid) ======================= */
     buildDecor() {
-      const tree = (buf, x, y, kind, scale, seed) => {
+      const bare = (buf, x, y, r, trunkTop, snow, light) => {
+        const br = Px.col(light ? '#d8d6cf' : '#5a4130');
+        const twigs = [
+          [0, 0, 0, -r * 1.6],
+          [0, -r * 0.35, -r * 0.95, -r * 1.25],
+          [0, -r * 0.25, r * 0.95, -r * 1.3],
+          [0, -r * 0.9, -r * 0.6, -r * 1.8],
+          [0, -r * 0.8, r * 0.6, -r * 1.85]
+        ];
+        for (const [x0, y0, x1, y1] of twigs) {
+          if (snow) buf.line(x + x0, trunkTop + y0 - 1, x + x1, trunkTop + y1 - 1, Px.col('#f4f8fc'));
+          buf.line(x + x0, trunkTop + y0, x + x1, trunkTop + y1, br);
+        }
+      };
+      const tree = (buf, x, y, kind, scale, seed, fs) => {
         const sc = scale || 1;
+        const st = fs || 'summer';
+        const winter = st === 'winter' || st === 'snow';
+        const snow = st === 'snow';
         if (kind === 'conifer') {
           const h = Math.round(18 * sc);
           const w = 5.5 * sc;
           buf.fillRect(x, y - 3, 1, 3, Px.col('#5d3e24'));
           buf.fillRect(x - 1, y - 3, 1, 3, Px.col('#7a5430'));
-          const dark = Px.hex('#24593a');
-          const mid = Px.hex('#2f7442');
+          const dark = Px.hex(winter ? '#1f4f35' : '#24593a');
+          const mid = Px.hex(winter ? '#29663b' : st === 'spring' ? '#357d48' : '#2f7442');
           for (let k = 0; k < h; k++) {
             const t = k / h;
             const tier = (k % 6) / 6;
@@ -283,74 +340,157 @@
             for (let dx = -Math.ceil(half); dx <= Math.ceil(half); dx++) {
               if (Math.abs(dx) > half) continue;
               const side = dx / half;
+              // Snö på granens grenvåningar
+              if (snow && (k % 6 >= 4 || k === h - 1) && side < 0.6 && H2(x + dx, k, seed + 5) < 0.75) {
+                buf.set(x + dx, y - 3 - k, Px.snowAt(1.05 - side * 0.15, x + dx, k));
+                continue;
+              }
               let f = 1.08 - side * 0.28 - t * 0.05;
               if (tier > 0.8) f *= 0.82;
               if (H2(x + dx, k, seed) < 0.12) f *= 1.18;
               buf.set(x + dx, y - 3 - k, Px.shadeD(side > 0.3 ? dark : mid, f, x + dx, k));
             }
           }
-        } else {
-          const r = 5 * sc;
-          buf.fillRect(x, y - 5, 1, 5, Px.col('#5d3e24'));
-          buf.fillRect(x - 1, y - 5, 1, 4, Px.col('#7a5430'));
-          const base = Px.hex(kind === 'birch' ? '#6fb54c' : '#4c9a3d');
-          if (kind === 'birch') {
-            buf.fillRect(x, y - 6, 1, 6, Px.col('#eeeeea'));
-            buf.set(x, y - 3, Px.col('#2b2b2b'));
-          }
-          const cy = y - 5 - r;
-          buf.ellipse(x + 0.5, cy, r + 0.5, r * 0.92, (dx, dy, px, py) => {
-            let f = 1.1 - dx * 0.2 - dy * 0.25;
-            const h = H2(px, py, seed);
-            if (h < 0.18) f *= 0.82;
-            if (dx < -0.1 && dy < -0.2 && h > 0.6) f *= 1.22;
-            return Px.shadeD(base, f, px, py);
-          });
-          // Små klumpar för mjukare kontur
-          buf.ellipse(x - r * 0.55, cy + r * 0.3, r * 0.5, r * 0.45, (dx, dy, px, py) => Px.shadeD(base, 0.98 - dy * 0.2, px, py));
-          buf.ellipse(x + r * 0.6, cy + r * 0.25, r * 0.5, r * 0.45, (dx, dy, px, py) => Px.shadeD(base, 0.8 - dy * 0.15, px, py));
+          return;
         }
+        const r = 5 * sc;
+        const birch = kind === 'birch';
+        buf.fillRect(x, y - 5, 1, 5, Px.col(birch ? '#eeeeea' : '#5d3e24'));
+        buf.fillRect(x - 1, y - 5, 1, 4, Px.col(birch ? '#cfcfc8' : '#7a5430'));
+        if (birch) buf.set(x, y - 3, Px.col('#2b2b2b'));
+        if (winter) {
+          bare(buf, x, y, r, y - 5, snow, birch);
+          return;
+        }
+        let base;
+        if (st === 'autumn') {
+          const k = H2(seed, 7, 3);
+          base = Px.hex(birch ? '#e8c440' : k < 0.3 ? '#d9822b' : k < 0.55 ? '#e0b030' : k < 0.8 ? '#c0502a' : '#b8862c');
+        } else if (st === 'spring') base = Px.hex(birch ? '#9ad46e' : '#7fc455');
+        else base = Px.hex(birch ? '#6fb54c' : '#4c9a3d');
+        const blossom = st === 'spring' && !birch && H2(seed, 2, 9) < 0.35;
+        const cy = y - 5 - r;
+        buf.ellipse(x + 0.5, cy, r + 0.5, r * 0.92, (dx, dy, px, py) => {
+          let f = 1.1 - dx * 0.2 - dy * 0.25;
+          const hh = H2(px, py, seed);
+          if (blossom && hh > 0.86) return Px.col(hh > 0.93 ? '#ffffff' : '#ffb6d0');
+          if (hh < 0.18) f *= 0.82;
+          if (dx < -0.1 && dy < -0.2 && hh > 0.6) f *= 1.22;
+          return Px.shadeD(base, f, px, py);
+        });
+        // Små klumpar för mjukare kontur
+        buf.ellipse(x - r * 0.55, cy + r * 0.3, r * 0.5, r * 0.45, (dx, dy, px, py) => Px.shadeD(base, 0.98 - dy * 0.2, px, py));
+        buf.ellipse(x + r * 0.6, cy + r * 0.25, r * 0.5, r * 0.45, (dx, dy, px, py) => Px.shadeD(base, 0.8 - dy * 0.15, px, py));
       };
       this._tree = tree;
-      // Skogsrutor: 8 varianter med 2–4 träd
       const TOP = 28;
-      for (let v = 0; v < 8; v++) {
-        const b = new BM.PixelBuffer(36, 16 + TOP + 2);
-        const rnd = BM.RNG(1000 + v);
-        const n = 2 + Math.floor(rnd() * 3);
-        const pts = [];
-        for (let i = 0; i < n; i++) pts.push([0.18 + rnd() * 0.64, 0.18 + rnd() * 0.64, rnd()]);
-        pts.sort((a, c) => a[0] + a[1] - (c[0] + c[1]));
-        for (const [u, vv, k] of pts) {
-          const x = Math.round(18 + (u - vv) * 16);
-          const y = Math.round(TOP + (u + vv) * 8);
-          tree(b, x, y, k < 0.55 ? 'conifer' : k < 0.85 ? 'leaf' : 'birch', 0.85 + rnd() * 0.3, v * 13 + Math.floor(k * 100));
+      const ATOP = 18;
+      for (const fs of SpriteCache.FOLIAGE) {
+        // Skogsrutor: 8 varianter med 2–4 träd (samma placering alla årstider)
+        for (let v = 0; v < 8; v++) {
+          const b = new BM.PixelBuffer(36, 16 + TOP + 2);
+          const rnd = BM.RNG(1000 + v);
+          const n = 2 + Math.floor(rnd() * 3);
+          const pts = [];
+          for (let i = 0; i < n; i++) pts.push([0.18 + rnd() * 0.64, 0.18 + rnd() * 0.64, rnd()]);
+          const scales = pts.map(() => 0.85 + rnd() * 0.3);
+          const order = pts.map((p, i) => i).sort((a, c) => pts[a][0] + pts[a][1] - (pts[c][0] + pts[c][1]));
+          for (const i of order) {
+            const [u, vv, k] = pts[i];
+            const x = Math.round(18 + (u - vv) * 16);
+            const y = Math.round(TOP + (u + vv) * 8);
+            tree(b, x, y, k < 0.55 ? 'conifer' : k < 0.85 ? 'leaf' : 'birch', scales[i], v * 13 + Math.floor(k * 100), fs);
+          }
+          b.outline(0.45);
+          const cv = b.toCanvas();
+          this.s['forest_' + fs + '_' + v] = cv;
+          if (fs === 'summer') this.s['forest_' + v] = cv;
         }
-        b.outline(0.45);
-        this.s['forest_' + v] = b.toCanvas();
+        // Allé-träd per vägmask
+        for (let m = 0; m < 16; m++) {
+          const b = new BM.PixelBuffer(36, 16 + ATOP + 2);
+          const pts = [
+            [0.08, 0.08],
+            [0.92, 0.08],
+            [0.08, 0.92],
+            [0.92, 0.92]
+          ];
+          pts.sort((a, c) => a[0] + a[1] - (c[0] + c[1]));
+          pts.forEach(([u, vv], i) => {
+            const x = Math.round(18 + (u - vv) * 16);
+            const y = Math.round(ATOP + (u + vv) * 8);
+            tree(b, x, y, 'leaf', 0.62, 300 + m * 4 + i, fs);
+          });
+          b.outline(0.45);
+          const cv = b.toCanvas();
+          this.s['avenue_' + fs + '_' + m] = cv;
+          if (fs === 'summer') this.s['avenue_' + m] = cv;
+        }
       }
       this.FOREST_TOP = TOP;
       this.FOREST_PADX = 2;
-      // Allé-träd per vägmask
-      const ATOP = 18;
-      for (let m = 0; m < 16; m++) {
-        const b = new BM.PixelBuffer(36, 16 + ATOP + 2);
-        const pts = [
-          [0.08, 0.08],
-          [0.92, 0.08],
-          [0.08, 0.92],
-          [0.92, 0.92]
-        ];
-        pts.sort((a, c) => a[0] + a[1] - (c[0] + c[1]));
-        pts.forEach(([u, vv], i) => {
-          const x = Math.round(18 + (u - vv) * 16);
-          const y = Math.round(ATOP + (u + vv) * 8);
-          tree(b, x, y, 'leaf', 0.62, 300 + m * 4 + i);
-        });
-        b.outline(0.45);
-        this.s['avenue_' + m] = b.toCanvas();
-      }
       this.AVENUE_TOP = ATOP;
+    },
+
+    /* ======================= Snö på vägar & högkontrastvägar ======================= */
+    buildRoadSnow() {
+      const shape = roadShape(0.3);
+      const e = 0.075;
+      for (let m = 0; m < 16; m++) {
+        const straightX = (m & 5) !== 0 && (m & 10) === 0;
+        const straightY = (m & 10) !== 0 && (m & 5) === 0;
+        const track = (u, v) => (straightX && (Math.abs(v - 0.4) < 0.04 || Math.abs(v - 0.6) < 0.04)) || (straightY && (Math.abs(u - 0.4) < 0.04 || Math.abs(u - 0.6) < 0.04));
+        for (let lv = 1; lv <= 3; lv++) {
+          this.s['rsnow_' + lv + '_' + m] = tileBuf(0, (u, v, px, py) => {
+            if (!shape(u, v, m)) return null;
+            const n = H2(px, py, lv * 7 + m);
+            const tr = track(u, v);
+            if (lv === 1) {
+              // Tunt lager: hjulspåren och fläckar av asfalt syns
+              if (tr || n < 0.38) return null;
+              return Px.snowAt(0.92, px, py);
+            }
+            if (lv === 2) {
+              if (tr) return Px.shadeD(Px.hex('#aeb8c2'), n < 0.3 ? 0.92 : 1, px, py);
+              return Px.snowAt(0.96, px, py);
+            }
+            if (tr && n < 0.25) return Px.shadeD(Px.hex('#c5ced8'), 1, px, py);
+            return Px.snowAt(1.02, px, py);
+          }).toCanvas();
+        }
+        // Plogad väg med snövallar längs kanterna (plogbladet har skjutit snön åt sidan)
+        this.s['rbank_' + m] = tileBuf(0, (u, v, px, py) => {
+          if (!shape(u, v, m)) return null;
+          const e2 = e * 1.9;
+          const curb = !shape(u + e, v, m) || !shape(u - e, v, m) || !shape(u, v + e, m) || !shape(u, v - e, m);
+          const near = !shape(u + e2, v, m) || !shape(u - e2, v, m) || !shape(u, v + e2, m) || !shape(u, v - e2, m);
+          if (!curb && !(near && H2(Math.floor(px / 2), py, 89) < 0.55)) return null;
+          return Px.snowAt(curb ? 1.04 : 0.9, px, py);
+        }).toCanvas();
+      }
+    },
+
+    buildHighContrast() {
+      const shape = roadShape(0.3);
+      const e = 0.075;
+      for (let type = 1; type <= 3; type++) {
+        for (let m = 0; m < 16; m++) {
+          const straightX = (m & 5) !== 0 && (m & 10) === 0;
+          const straightY = (m & 10) !== 0 && (m & 5) === 0;
+          this.s['roadhc_' + type + '_' + m] = tileBuf(0, (u, v) => {
+            if (!shape(u, v, m)) return null;
+            const curb = !shape(u + e, v, m) || !shape(u - e, v, m) || !shape(u, v + e, m) || !shape(u, v - e, m);
+            if (curb) return Px.col('#ffffff');
+            if ((straightX && Math.abs(v - 0.5) < 0.04 && Math.floor(u * 6) % 2 === 0) || (straightY && Math.abs(u - 0.5) < 0.04 && Math.floor(v * 6) % 2 === 0)) return Px.col('#ffe600');
+            return Px.col(type === 1 ? '#4a3a22' : '#141414');
+          }).toCanvas();
+        }
+      }
+      // Tydligare vatten i högkontrastläge
+      this.s.water_hc = tileBuf(0, (u, v) => {
+        const d = Math.min(u, v, 1 - u, 1 - v);
+        return Px.col(d < 0.04 ? '#9fd8ff' : '#0050c8');
+      }).toCanvas();
     },
 
     /* ======================= Rör ======================= */
@@ -490,12 +630,36 @@
       this.s.icon_nowater = BM.renderIcon('drop', 1);
     },
 
-    /* ======================= Byggnader ======================= */
+    /* ======================= Byggnader (sommar + höst, vinter och snö) ======================= */
     buildBuildings() {
       const S = BS();
-      const add = (key, spr) => {
+      this._buildingSet((key, spr) => {
         this.b[key] = spr;
-      };
+      });
+      this.rotor = S.rotorFrames();
+      this.s.emoji = BM.ServiceSprites.emoji();
+      // Årstidsvarianter: samma geometri, andra färger på gräs, buskar, träd och snö på tak och mark
+      const M = Px.MODE;
+      M.noGhost = true;
+      for (const [mode, season, snow] of [
+        ['autumn', 'autumn', false],
+        ['winter', 'winter', false],
+        ['snow', 'winter', true]
+      ]) {
+        M.season = season;
+        M.snow = snow;
+        this._buildingSet((key, spr) => {
+          const base = this.b[key];
+          if (base) (base.v || (base.v = {}))[mode] = spr.canvas;
+        });
+      }
+      M.season = 'summer';
+      M.snow = false;
+      M.noGhost = false;
+    },
+
+    _buildingSet(add) {
+      const S = BS();
       for (let v = 0; v < 4; v++) {
         add('res_1_' + v, S.resL1(v));
         add('res_2_' + v, S.resL2(v));
@@ -522,9 +686,8 @@
       add('constr_1x1', S.construction(1, 1));
       add('constr_2x2', S.construction(2, 2));
       add('constr_3x3', S.construction(3, 3));
-      this.rotor = S.rotorFrames();
       BM.ServiceSprites.build(add);
-      this.s.emoji = BM.ServiceSprites.emoji();
+      BM.ExtraSprites.build(add);
     },
 
     /** Färgad rutmarkering för en stadsdel (cachas per färg). */
@@ -548,6 +711,11 @@
         for (let c = 0; c < S.CAR_COLORS.length; c++) row.push(S.car(d, c));
         this.cars.push(row);
       }
+      // Kommunala fordon: brandbil, polisbil, ambulans, sopbil, servicebil, plogbil och buss
+      this.veh = BM.ExtraSprites.vehicles();
+      this.flames = BM.ExtraSprites.flameFrames();
+      this.s.trash = BM.ExtraSprites.trashBags();
+      for (const n of ['crime', 'health', 'trash', 'leak', 'fire']) this.s['icon_' + n] = BM.renderIcon(n, 1);
     },
 
     /** Väljer sprite för en byggnad. */
@@ -643,6 +811,10 @@
         case 'district':
           cv = BM.renderIcon('district', 3);
           break;
+        case 'cat_transit':
+        case 'cat_leisure':
+          cv = BM.renderIcon(toolId, 3);
+          break;
         case 'district_erase':
           cv = BM.renderIcon('eraser', 3);
           break;
@@ -695,6 +867,9 @@
     }
   };
 
+  /** Marktillstånd och lövtillstånd som förgenereras. */
+  SpriteCache.GROUND = ['spring', 'summer', 'autumn', 'winter', 'snow1', 'snow2', 'snow3'];
+  SpriteCache.FOLIAGE = ['spring', 'summer', 'autumn', 'winter', 'snow'];
   SpriteCache.CLIFF_D = CLIFF_D;
   BM.SpriteCache = SpriteCache;
 })();

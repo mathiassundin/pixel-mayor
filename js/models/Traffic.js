@@ -10,6 +10,8 @@
     [0, -1]
   ];
 
+  const SNOW_SLOW = [1, 0.7, 0.5, 0.36];
+
   class Traffic {
     constructor() {
       this.cars = [];
@@ -52,14 +54,17 @@
      * @param {number} dt spelsekunder (0 vid paus)
      * @param {number} realDt verkliga sekunder (för uppräkning)
      */
-    update(dt, realDt, world, population) {
+    update(dt, realDt, world, population, transitShare) {
       this._recount -= realDt;
       if (this._recount <= 0) {
         this._refresh(world);
         this._recount = 1.5;
       }
       const roads = this.roadList.length;
-      const target = roads < 2 ? 0 : Math.min(160, Math.floor(roads / 4), 2 + Math.floor(population / 14));
+      // Bussarna ersätter en del av bilresorna
+      const carShare = 1 - 0.45 * Math.min(1, transitShare || 0);
+      // Bilar kör först när det bor folk i staden – tomma vägar förblir tomma
+      const target = roads < 2 || population <= 0 ? 0 : Math.max(1, Math.round(Math.min(160, Math.floor(roads / 4), 1 + Math.floor(population / 14)) * carShare));
       if (dt > 0) {
         this._spawn -= dt;
         if (this.cars.length < target && this._spawn <= 0 && roads) {
@@ -76,7 +81,8 @@
           if (car.dir >= 0) this.cars.push(car);
           this._spawn = 0.25;
         }
-        if (this.cars.length > target + 4) this.cars.length = target;
+        if (target === 0) this.cars.length = 0;
+        else if (this.cars.length > target + 4) this.cars.length = target;
       }
       for (let i = this.cars.length - 1; i >= 0; i--) {
         const c = this.cars[i];
@@ -86,8 +92,11 @@
         }
         if (dt <= 0) continue;
         // Vägar som underhålls av en driftdepå ger snabbare trafik
-        const maint = world.roadMaint && world.roadMaint[world.idx(c.x, c.y)];
-        c.t += dt * c.speed * (maint ? 1.3 : 1);
+        const k = world.idx(c.x, c.y);
+        const maint = world.roadMaint && world.roadMaint[k];
+        // Oplogad snö sänker trafikhastigheten
+        const snow = world.roadSnow ? world.roadSnow[k] : 0;
+        c.t += dt * c.speed * (maint ? 1.3 : 1) * SNOW_SLOW[snow];
         while (c.t >= 1) {
           c.t -= 1;
           const [dx, dy] = DIRS[c.dir];
