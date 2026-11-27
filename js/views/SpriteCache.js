@@ -241,68 +241,187 @@
 
     /* ======================= Broar ======================= */
     buildBridges() {
-      const shape = roadShape(0.3);
-      const e = 0.075;
-      const TOP = 12;
-      const LIFT = 6;
-      const deck = Px.hex('#62666e');
-      for (let m = 0; m < 16; m++) {
-        const b = new BM.PixelBuffer(32, 16 + TOP + 10);
-        const isDeck = new Uint8Array(b.w * b.h);
-        // Brobana
-        for (let py = 0; py < 16; py++) {
-          for (let px = 0; px < 32; px++) {
-            const sx = px + 0.5 - 16;
-            const sy = py + 0.5;
-            const u = (sx / 16 + sy / 8) / 2;
-            const v = (sy / 8 - sx / 16) / 2;
-            if (u < 0 || u >= 1 || v < 0 || v >= 1 || !shape(u, v, m)) continue;
-            const y = py + TOP - LIFT;
-            const curb = !shape(u + e, v, m) || !shape(u - e, v, m) || !shape(u, v + e, m) || !shape(u, v - e, m);
-            const straightX = (m & 5) !== 0 && (m & 10) === 0;
-            const straightY = (m & 10) !== 0 && (m & 5) === 0;
-            let c;
-            if (curb) c = Px.col('#d6d3cb');
-            else if ((straightX && Math.abs(v - 0.5) < 0.035 && Math.floor(u * 6) % 2 === 0) || (straightY && Math.abs(u - 0.5) < 0.035 && Math.floor(v * 6) % 2 === 0)) c = Px.col('#ecebe2');
-            else c = Px.shadeD(deck, H2(px, py, 5) < 0.1 ? 0.92 : 1, px, py);
-            b.set(px, y, c);
-            isDeck[y * b.w + px] = curb ? 2 : 1;
-          }
-        }
-        // Räcken: en pixel ovanför kantpixlarna
-        for (let y = 0; y < b.h; y++)
-          for (let x = 0; x < b.w; x++) {
-            if (isDeck[y * b.w + x] === 2 && y > 0 && !isDeck[(y - 1) * b.w + x]) {
-              b.set(x, y - 1, Px.col(x % 3 === 0 ? '#f2f0ea' : '#a9a6a0'));
+      // Brobanan ligger i samma plan som vägen så att den fortsätter sömlöst från land.
+      // Varje bro består av två delar: banan (med balksida, skugga och stöd) och räcket,
+      // så att snö och plogning kan ritas på banan mellan dem.
+      // Nyckel: bridge_{c|w}_{mask}_{landfästen}_{stöd}_{d|r}
+      //   c = betongbro (asfalt/allé), w = träbro (grusväg)
+      //   mask = vägriktningar (1 = -x, 2 = -y, 4 = +x, 8 = +y)
+      //   landfästen = de riktningar i mask där grannrutan är land
+      const TOP = 8;
+      const HW = 0.36; // brobanans halva bredd (vägen på land: 0.3)
+      const RW = 0.29; // körbanans halva bredd
+      const DEPTH = 3; // balkens höjd under banan
+      for (const kind of ['c', 'w']) {
+        const wood = kind === 'w';
+        for (let m = 0; m < 16; m++) {
+          for (let ends = 0; ends < 16; ends++) {
+            if ((ends & m) !== ends) continue;
+            for (let pil = 0; pil < 2; pil++) {
+              const d = this._bridgeDeck(m, ends, pil, wood, TOP, HW, RW, DEPTH);
+              const r = this._bridgeRail(m, ends, wood, TOP, HW);
+              this.s['bridge_' + kind + '_' + m + '_' + ends + '_' + pil + '_d'] = d;
+              this.s['bridge_' + kind + '_' + m + '_' + ends + '_' + pil + '_r'] = r;
             }
           }
-        // Sidor under brobanan
-        for (let x = 0; x < b.w; x++) {
-          let low = -1;
-          for (let y = b.h - 1; y >= 0; y--)
-            if (isDeck[y * b.w + x]) {
-              low = y;
-              break;
-            }
-          if (low < 0) continue;
-          for (let k = 1; k <= 3; k++) {
-            if (!isDeck[(low + k) * b.w + x]) b.set(x, low + k, Px.col(k === 1 ? '#8b877f' : '#6c6962'));
-          }
         }
-        // Brostöd i mitten
-        const cx = 16;
-        const deckBottom = 8 + TOP - LIFT + 4;
-        const water = 8 + TOP + 3;
-        for (let y = deckBottom; y <= water; y++) {
-          for (let dx = -2; dx <= 1; dx++) {
-            const f = dx < 0 ? 0.95 : 0.7;
-            b.set(cx + dx, y, Px.col('#8f8b84', f));
-          }
-        }
-        b.outline(0.4);
-        this.s['bridge_' + m] = b.toCanvas();
       }
       this.BRIDGE_TOP = TOP;
+    },
+
+    /** Rektanglar (u0, v0, u1, v1) som brobanan täcker: mitten plus en arm per vägriktning. */
+    _bridgeRects(m, HW) {
+      const a = 0.5 - HW;
+      const b = 0.5 + HW;
+      const out = [[a, a, b, b]];
+      if (m & 1) out.push([0, a, a, b]);
+      if (m & 4) out.push([b, a, 1, b]);
+      if (m & 2) out.push([a, 0, b, a]);
+      if (m & 8) out.push([a, b, b, 1]);
+      return out;
+    },
+
+    _bridgeDeck(m, ends, pil, wood, TOP, HW, RW, DEPTH) {
+      const sp = new BM.IsoSprite(1, 1, TOP, 6, 10);
+      const a = 0.5 - HW;
+      const b = 0.5 + HW;
+      const along = (m & 5) && !(m & 10) ? 'x' : (m & 10) && !(m & 5) ? 'y' : null;
+      // Skugga på vattnet framför bron
+      const sh = Px.pack(8, 24, 40, 70);
+      const u0 = m & 1 ? 0 : a;
+      const u1 = m & 4 ? 1 : b;
+      const v0 = m & 2 ? 0 : a;
+      const v1 = m & 8 ? 1 : b;
+      if (!(m & 8)) sp.flat(u0, b, u1, Math.min(1.25, b + 0.2), -DEPTH - 1, () => sh);
+      if (!(m & 4)) sp.flat(b, v0, Math.min(1.25, b + 0.2), v1, -DEPTH - 1, () => sh);
+      // Stöd (pelare) mitt under banan, på varannan ruta och aldrig vid landfästen
+      if (pil && !ends) {
+        const col = (t, hh, px, py, top) => (top ? null : Px.shadeD(Px.hex(wood ? '#6b4a2a' : '#9a958c'), 1.05 - (t + 1) * 0.25, px, py));
+        sp.cylinder(0.5, 0.5, 3, -DEPTH - 7, -DEPTH, col);
+        sp.buf.ellipse(sp.p(0.5, 0.5, -DEPTH - 7)[0] + 0.5, sp.p(0.5, 0.5, -DEPTH - 7)[1] + 0.5, 5, 2, (dx, dy) => (Math.abs(Math.hypot(dx, dy) - 0.85) < 0.2 ? Px.pack(220, 238, 255, 150) : null));
+      }
+      // Balksidor som hänger ned mot vattnet (synliga sidor: +y och +x)
+      const nearEnd = (uu, vv) => (ends & 1 && uu < 0.3) || (ends & 4 && uu > 0.7) || (ends & 2 && vv < 0.3) || (ends & 8 && vv > 0.7);
+      const face = (fixedU, fixedV) => (s, t, len, H, px, py, side) => {
+        const uu = fixedU != null ? fixedU : s / 16 + (fixedV.u0 || 0);
+        const vv = fixedV && fixedV.v != null ? fixedV.v : (fixedU != null ? s / 16 + fixedU.v0 : 0);
+        const f = Px.LIGHT[side] * (t < 1 ? 0.8 : 1);
+        if (nearEnd(uu, vv)) return Px.shadeD(Px.hex(Math.floor(t) % 2 === (Math.floor(s / 3) % 2) ? '#9a8f80' : '#8a8072'), f, px, py);
+        if (wood) return Px.col(t > H - 1 ? '#8e6238' : '#5e4026', f);
+        return Px.col(t > H - 1 ? '#b8b4ab' : '#857f76', f);
+      };
+      if (!(m & 8)) sp.wallL(u0, u1, b, -DEPTH, 0, (s, t, len, H, px, py, side) => face(null, { u0: u0, v: b })(s, t, len, H, px, py, side));
+      if (!(m & 4)) sp.wallR(v0, v1, b, -DEPTH, 0, (s, t, len, H, px, py, side) => {
+        const vv = v0 + (1 - s / len) * (v1 - v0);
+        const f = Px.LIGHT[side] * (t < 1 ? 0.8 : 1);
+        if (nearEnd(b, vv)) return Px.shadeD(Px.hex(Math.floor(t) % 2 === (Math.floor(s / 3) % 2) ? '#9a8f80' : '#8a8072'), f, px, py);
+        if (wood) return Px.col(t > H - 1 ? '#8e6238' : '#5e4026', f);
+        return Px.col(t > H - 1 ? '#b8b4ab' : '#857f76', f);
+      });
+      // Brobanan
+      const asphalt = Px.hex('#5d6168');
+      for (const [x0, y0, x1, y1] of this._bridgeRects(m, HW)) {
+        sp.flat(x0, y0, x1, y1, 0, (s, t, lx, ly, px, py) => {
+          const u = x0 + s / 16;
+          const v = y0 + t / 16;
+          if (wood) {
+            // Plankor tvärs över bron
+            const k = along === 'y' ? v : u;
+            const pl = Math.floor(k * 16);
+            if (pl % 3 === 2) return Px.col('#5e4026');
+            return Px.shadeD(Px.hex(pl % 2 ? '#a8774a' : '#9a6b40'), H2(px, py, 7) < 0.1 ? 0.9 : 1, px, py);
+          }
+          const inRoadV = Math.abs(v - 0.5) < RW;
+          const inRoadU = Math.abs(u - 0.5) < RW;
+          const road = (along === 'x' && inRoadV) || (along === 'y' && inRoadU) || (!along && ((inRoadU && inRoadV) || (inRoadV && (u < a || u > b)) || (inRoadU && (v < a || v > b))));
+          if (!road) {
+            // Gångbana med fogar
+            const k = along === 'y' ? v : u;
+            return Px.shadeD(Px.hex('#b9b5ac'), Math.floor(k * 16) % 4 === 0 ? 0.9 : 1, px, py);
+          }
+          if (along === 'x' && Math.abs(v - 0.5) < 0.03 && Math.floor(u * 6) % 2 === 0) return Px.col('#ecebe2');
+          if (along === 'y' && Math.abs(u - 0.5) < 0.03 && Math.floor(v * 6) % 2 === 0) return Px.col('#ecebe2');
+          return Px.shadeD(asphalt, H2(px, py, 5) < 0.1 ? 0.92 : 1, px, py);
+        });
+      }
+      return sp.finish(false).canvas;
+    },
+
+    /** Räcken längs brons fria sidor. Bakre räcken ritas före de främre. */
+    _bridgeRail(m, ends, wood, TOP, HW) {
+      const sp = new BM.IsoSprite(1, 1, TOP, 6, 10);
+      const a = 0.5 - HW + 0.03;
+      const b = 0.5 + HW - 0.03;
+      const post = Px.col(wood ? '#5e4026' : '#d6d3cb');
+      const rail = Px.col(wood ? '#8e6238' : '#f2f0ea');
+      const railD = Px.col(wood ? '#6b4a2a' : '#a9a6a0');
+      const H = wood ? 3 : 3.5;
+      const seg = (p0, p1) => {
+        // p = [u, v]
+        const len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+        const n = Math.max(1, Math.round(len / 0.2));
+        for (let i = 0; i <= n; i++) {
+          const u = p0[0] + ((p1[0] - p0[0]) * i) / n;
+          const v = p0[1] + ((p1[1] - p0[1]) * i) / n;
+          sp.line3([u, v, 0], [u, v, H], post);
+        }
+        sp.line3([p0[0], p0[1], H], [p1[0], p1[1], H], rail);
+        sp.line3([p0[0], p0[1], H * 0.45], [p1[0], p1[1], H * 0.45], railD);
+      };
+      // Räckessegment per sida: [p0, p1, bak?]
+      const segs = [];
+      const A = 0.5 - HW + 0.03;
+      const B = 0.5 + HW - 0.03;
+      // Sidor längs x (v = konstant)
+      const xs = (v, back) => {
+        // Mitten om tvärriktningen inte är ansluten
+        if (!(m & (back ? 2 : 8))) segs.push([[A, v], [B, v], back]);
+        if (m & 1) segs.push([[0, v], [A, v], back]);
+        if (m & 4) segs.push([[B, v], [1, v], back]);
+      };
+      const ys = (u, back) => {
+        if (!(m & (back ? 1 : 4))) segs.push([[u, A], [u, B], back]);
+        if (m & 2) segs.push([[u, 0], [u, A], back]);
+        if (m & 8) segs.push([[u, B], [u, 1], back]);
+      };
+      xs(A, true);
+      ys(A, true);
+      xs(B, false);
+      ys(B, false);
+      // Ta bort segment som skulle korsa en ansluten arm
+      const keep = segs.filter(([p0, p1]) => {
+        const mu = (p0[0] + p1[0]) / 2;
+        const mv = (p0[1] + p1[1]) / 2;
+        if (m & 2 && mv < A && Math.abs(mu - 0.5) < HW - 0.05) return false;
+        if (m & 8 && mv > B && Math.abs(mu - 0.5) < HW - 0.05) return false;
+        if (m & 1 && mu < A && Math.abs(mv - 0.5) < HW - 0.05) return false;
+        if (m & 4 && mu > B && Math.abs(mv - 0.5) < HW - 0.05) return false;
+        return true;
+      });
+      keep.sort((s1, s2) => (s2[2] ? 1 : 0) - (s1[2] ? 1 : 0));
+      for (const [p0, p1] of keep) seg(p0, p1);
+      // Kraftigare stolpar vid landfästena
+      const endPost = (u, v) => {
+        sp.line3([u, v, 0], [u, v, H + 1.5], Px.col(wood ? '#4a3220' : '#9a958c'));
+        sp.line3([u + 0.02, v, 0], [u + 0.02, v, H + 1.5], Px.col(wood ? '#6b4a2a' : '#c9c5ba'));
+      };
+      if (ends & 1) {
+        endPost(0.02, A);
+        endPost(0.02, B);
+      }
+      if (ends & 4) {
+        endPost(0.98, A);
+        endPost(0.98, B);
+      }
+      if (ends & 2) {
+        endPost(A, 0.02);
+        endPost(B, 0.02);
+      }
+      if (ends & 8) {
+        endPost(A, 0.98);
+        endPost(B, 0.98);
+      }
+      return sp.finish(false).canvas;
     },
 
     /* ======================= Träd & dekor (per årstid) ======================= */

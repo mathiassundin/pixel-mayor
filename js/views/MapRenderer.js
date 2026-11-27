@@ -218,7 +218,18 @@
       const ter = w.terrain[i];
       const r = w.road[i];
       if (r && ter === T.WATER) {
-        ctx.drawImage(s['bridge_' + this._roadMask(x, y)], tt[0] + offX - 16, tt[1] + offY - this.sp.BRIDGE_TOP);
+        const m = this._roadMask(x, y);
+        // Landfästen: anslutna riktningar där grannrutan är land
+        const land = (xx, yy) => w.inB(xx, yy) && w.terrain[w.idx(xx, yy)] !== T.WATER;
+        const ends = (m & 1 && land(x - 1, y) ? 1 : 0) | (m & 2 && land(x, y - 1) ? 2 : 0) | (m & 4 && land(x + 1, y) ? 4 : 0) | (m & 8 && land(x, y + 1) ? 8 : 0);
+        const key = 'bridge_' + (r === C.ROAD.GRAVEL ? 'w' : 'c') + '_' + m + '_' + ends + '_' + ((x + y) % 2) + '_';
+        const bx = tt[0] + offX - 16;
+        const by = tt[1] + offY - this.sp.BRIDGE_TOP;
+        ctx.drawImage(s[key + 'd'], bx, by);
+        // Snö på brobanan (samma lager som på vägarna)
+        const sn = w.roadSnow[i];
+        if (sn) ctx.drawImage(s['rsnow_' + sn + '_' + m], tt[0] + offX - 16, tt[1] + offY);
+        ctx.drawImage(s[key + 'r'], bx, by);
       } else if (r === C.ROAD.AVENUE) {
         ctx.drawImage(s['avenue_' + this.fstate + '_' + this._roadMask(x, y)], tt[0] + offX - 18, tt[1] + offY - this.sp.AVENUE_TOP);
       } else if (ter === T.FOREST && w.trees[i]) {
