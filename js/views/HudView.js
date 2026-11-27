@@ -27,6 +27,12 @@
       $('btn-notif').insertAdjacentHTML('afterbegin', BM.iconImg('bell'));
       $('btn-save').innerHTML = BM.iconImg('save');
       $('btn-export').innerHTML = BM.iconImg('export');
+      $('btn-budget').innerHTML = BM.iconImg('chart');
+      $('btn-milestones').insertAdjacentHTML('afterbegin', BM.iconImg('star'));
+      $('districtview-icon').innerHTML = BM.iconImg('district');
+      $('btn-budget').addEventListener('click', () => this.h.onBudget());
+      $('btn-milestones').addEventListener('click', () => this.h.onMilestones());
+      $('btn-districtview').addEventListener('click', () => this.h.onDistrictView());
       $('btn-settings').innerHTML = BM.iconImg('gear');
       $('btn-exit').innerHTML = BM.iconImg('exit');
       $('toolbar-toggle').innerHTML = BM.iconImg('chevron_down');
@@ -161,6 +167,17 @@
       b.setAttribute('aria-label', muted ? 'Ljud av – slå på (M)' : 'Ljud på – slå av (M)');
     }
 
+    setDistrictView(on) {
+      const b = $('btn-districtview');
+      b.setAttribute('aria-pressed', String(on));
+      b.classList.toggle('active', on);
+    }
+
+    setMilestoneBadge(on) {
+      $('ms-badge').hidden = !on;
+      $('btn-milestones').setAttribute('aria-label', 'Milstolpar (K)' + (on ? ', ny milstolpe uppnådd' : ''));
+    }
+
     setViewMode(mode) {
       $('btn-pipeview').setAttribute('aria-pressed', String(mode === 'pipes'));
       $('btn-pipeview').classList.toggle('active', mode === 'pipes');
@@ -184,18 +201,26 @@
       const t = BM.TOOLS[toolId];
       const cost = BM.toolCost(toolId);
       let costTxt = '';
-      if (toolId === 'buyland') costTxt = '';
+      const lock = this.h.lockReason ? this.h.lockReason(toolId) : null;
+      const def = t.building ? BM.BUILDINGS[t.building] : null;
+      if (toolId === 'buyland' || t.district) costTxt = '';
       else if (t.infra) costTxt = cost + ' kr/ruta';
+      else if (def && def.unique) costTxt = sim && sim.mayorHouse.built ? 'Byggt' : '0 kr';
       else if (cost > 0) costTxt = BM.formatMoney(cost);
+      if (lock && !(def && def.unique && sim && sim.mayorHouse.built)) costTxt = 'Låst';
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'tool-btn' + (active ? ' active' : '') + (toolId === 'bulldozer' ? ' danger' : '');
+      b.className = 'tool-btn' + (active ? ' active' : '') + (toolId === 'bulldozer' ? ' danger' : '') + (lock ? ' locked' : '');
       b.dataset.tool = toolId;
       b.setAttribute('aria-pressed', String(!!active));
-      const shortcut = toolId === 'bulldozer' ? ' (X)' : toolId === 'pipe' ? '' : '';
-      b.setAttribute('aria-label', t.label + (costTxt ? ', ' + costTxt.replace('kr/ruta', 'kronor per ruta') : '') + shortcut);
-      b.innerHTML = '<img class="tool-img" src="' + this.sp.toolIcon(toolId) + '" alt="" aria-hidden="true"><span class="tool-label">' + esc(t.label) + '</span>' + (costTxt ? '<span class="tool-cost">' + esc(costTxt) + '</span>' : '');
-      b.title = t.label + (costTxt ? ' – ' + costTxt : '');
+      if (lock) b.setAttribute('aria-disabled', 'true');
+      const shortcut = toolId === 'bulldozer' ? ' (X)' : '';
+      b.setAttribute('aria-label', t.label + (costTxt ? ', ' + costTxt.replace('kr/ruta', 'kronor per ruta') : '') + shortcut + (lock ? '. ' + lock : ''));
+      b.innerHTML =
+        '<img class="tool-img" src="' + this.sp.toolIcon(toolId) + '" alt="" aria-hidden="true"><span class="tool-label">' + esc(t.label) + '</span>' +
+        (costTxt ? '<span class="tool-cost">' + esc(costTxt) + '</span>' : '') +
+        (lock ? '<img class="lock-badge px-icon" src="' + BM.iconURL('lock', 2) + '" alt="" aria-hidden="true">' : '');
+      b.title = t.label + (costTxt ? ' – ' + costTxt : '') + (lock ? '\n' + lock : '');
       b.addEventListener('click', () => this.h.onTool(toolId));
       return b;
     }
@@ -254,10 +279,35 @@
         const el = document.createElement('div');
         el.className = 'rci';
         el.setAttribute('role', 'img');
-        el.setAttribute('aria-label', 'Efterfrågan: bostäder ' + Math.round(d.res * 100) + ' procent, butiker ' + Math.round(d.com * 100) + ' procent, industri ' + Math.round(d.ind * 100) + ' procent');
-        el.innerHTML = bar('Bostäder', d.res, 'r') + bar('Handel', d.com, 'c') + bar('Industri', d.ind, 'i');
+        el.setAttribute('aria-label', 'Efterfrågan: bostäder ' + Math.round(d.res * 100) + ' procent, butiker ' + Math.round(d.com * 100) + ' procent, kontor ' + Math.round(d.off * 100) + ' procent, industri ' + Math.round(d.ind * 100) + ' procent');
+        el.innerHTML = bar('Bostäder', d.res, 'r') + bar('Handel', d.com, 'c') + bar('Kontor', d.off, 'o') + bar('Industri', d.ind, 'i');
         sub.appendChild(el);
+        sub.appendChild(this._districtPicker(sim));
       }
+    }
+
+    /** Väljare för vilken stadsdel som målas, samt genvägar till ny/hantera. */
+    _districtPicker(sim) {
+      const box = document.createElement('div');
+      box.className = 'district-picker';
+      const id = 'district-select';
+      let html = '<label for="' + id + '">Stadsdel att måla</label><div class="dp-row">';
+      if (sim.districts.length) {
+        html += '<select id="' + id + '">' + sim.districts.map((d) => '<option value="' + d.id + '"' + (d.id === sim.activeDistrict ? ' selected' : '') + '>' + esc(d.name) + ' – ' + esc(BM.profileById(d.profile).name) + '</option>').join('') + '</select>';
+        const cur = sim.districtById(sim.activeDistrict);
+        if (cur) html += '<span class="dp-swatch" style="background:' + cur.color + '" aria-hidden="true"></span>';
+      } else html += '<span class="muted">Inga stadsdelar ännu</span>';
+      html += '</div><div class="dp-row"><button type="button" class="btn small" data-dp="new"' + (sim.districts.length >= BM.C.MAX_DISTRICTS ? ' disabled' : '') + '>+ Ny stadsdel</button><button type="button" class="btn small" data-dp="manage">Regler & skatter</button></div>';
+      box.innerHTML = html;
+      const sel = box.querySelector('select');
+      if (sel) sel.addEventListener('change', () => this.h.onDistrictSelect(+sel.value));
+      box.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-dp]');
+        if (!b) return;
+        if (b.dataset.dp === 'new') this.h.onDistrictNew();
+        else this.h.onDistrictManage();
+      });
+      return box;
     }
 
     setToolInfo(html) {
@@ -390,11 +440,24 @@
     const row = (k, v) => rows.push('<div class="irow"><span class="ik">' + k + '</span><span class="iv">' + v + '</span></div>');
     const bar = (v) => '<span class="meter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(v) + '"><span style="width:' + Math.round(v) + '%" class="' + (v >= 60 ? 'good' : v >= 40 ? 'mid' : 'bad') + '"></span></span> ' + Math.round(v) + ' %';
     let title = def.name;
+    const constr = () => {
+      if (b.constr > 0) row('Status', '<span class="warn">Under uppbyggnad (' + b.constr + ' dagar kvar)</span>');
+    };
+    const knowledge = () => {
+      if (!def.eduReq) return;
+      const eff = BM.Services.knowledgeEff(sim, def);
+      row('Kunskapseffektivitet', '<span class="' + (eff >= 0.99 ? 'ok' : eff >= 0.6 ? 'warn' : 'bad') + '">' + Math.round(eff * 100) + ' %</span>');
+      if (eff < 0.99) row('', '<span class="muted">Kräver utbildningsnivå ' + Math.round(def.eduReq * 100) + ' % (staden: ' + Math.round((sim.stats.education || 0) * 100) + ' %)</span>');
+    };
+    const pct = (v) => Math.round((v || 0) * 100) + ' %';
     if (def.growable) {
       const lv = def.levels[b.level];
       title = lv.name;
-      row('Typ', esc(def.name) + (b.level > 0 ? ' – nivå ' + b.level + '/3' : ''));
-      if (b.constr > 0) row('Status', '<span class="warn">Under uppbyggnad (' + b.constr + ' dagar kvar)</span>');
+      const maxLv = sim.maxLevel(b);
+      row('Typ', esc(def.name) + (b.level > 0 ? ' – nivå ' + b.level + '/' + maxLv : ''));
+      const dist = sim.districtAt(b.x, b.y);
+      row('Stadsdel', dist ? '<span class="dp-swatch" style="background:' + dist.color + '"></span> ' + esc(dist.name) + ' <span class="muted">(' + esc(BM.profileById(dist.profile).name) + ')</span>' : '<span class="muted">Ingen (fri utveckling)</span>');
+      constr();
       if (b.level === 0) {
         row('Status', b.powered ? 'Väntar på efterfrågan' : '<span class="bad">Väntar på el</span>');
       } else {
@@ -407,25 +470,71 @@
       row('Trivsel', bar(b.happy));
       const pol = sim.world.pollution[sim.world.idx(b.x, b.y)] || 0;
       row('Luftkvalitet', pol < 0.15 ? '<span class="ok">Ren</span>' : pol < 0.45 ? '<span class="warn">Måttlig</span>' : '<span class="bad">Förorenad</span>');
-      if (b.level > 0) {
-        const t = sim.taxes.global;
-        const inc = def.kind === 'res' ? b.occ * t.residential * 0.6 : def.kind === 'com' ? b.occ * t.commercial * 0.75 : b.occ * t.industry * 0.85;
-        row('Skatteintäkt', '<span class="ok">+' + BM.formatMoney(inc) + '/mån</span>');
+      const key = def.kind === 'res' ? 'residential' : def.kind === 'com' ? 'commercial' : def.kind === 'off' ? 'office' : 'industry';
+      const taxRate = sim.taxFor(b, key);
+      if (def.kind === 'res' && b.level > 0) {
+        const cov = b.cov || {};
+        row('Utbildningsnivå', bar((b.edu || 0) * 100));
+        row('Brand / Polis', pct(cov.fire) + ' / ' + pct(cov.police));
+        row('Vård / Sophämtning', pct(cov.health) + ' / ' + pct(cov.garbage));
+        row('Brottslighet', (b.crime || 0) < 0.05 ? '<span class="ok">Låg</span>' : (b.crime || 0) < 0.1 ? '<span class="warn">Måttlig</span>' : '<span class="bad">Hög</span>');
+        if (cov.mayor) row('Borgmästarens hus', '<span class="ok">Trivselbonus</span>');
       }
-      if (b.level > 0 && b.level < 3 && b.constr === 0) {
+      if (def.eduReq && b.level > 0) knowledge();
+      if (b.level > 0) {
+        const mult = def.kind === 'res' ? 0.6 : def.kind === 'com' ? 0.75 : def.kind === 'off' ? 0.95 : 0.85;
+        row('Skatt ' + taxRate + ' %', '<span class="ok">+' + BM.formatMoney(b.occ * taxRate * mult) + '/mån</span>');
+      }
+      if (b.level > 0 && b.level < maxLv && b.constr === 0) {
         const tips = [];
         if (!b.powered) tips.push('el');
         if (!b.watered) tips.push('vatten');
-        if (b.happy < (b.level === 1 ? 55 : 68)) tips.push('högre trivsel');
+        if (b.happy < (b.level === 1 ? 55 : b.level === 2 ? 68 : 74)) tips.push('högre trivsel');
+        if (def.kind === 'res' && b.level >= 2 && (b.edu || 0) < (b.level === 2 ? 0.15 : 0.35)) tips.push('skolor');
         if (tips.length) row('För att växa', '<span class="muted">behövs ' + tips.join(', ') + '</span>');
+      } else if (b.level >= maxLv && b.level > 0 && maxLv < def.levels.length - 1) {
+        row('Höjdgräns', '<span class="muted">Stadsdelens regler tillåter max nivå ' + maxLv + '</span>');
       }
+    } else if (def.kind === 'service' || def.kind === 'edu') {
+      const svc = def.service;
+      constr();
+      if (def.maxLevel) row('Våningar', (b.level || 1) + '/' + def.maxLevel);
+      if (svc.key === 'mayor') {
+        row('Effekt', '<span class="ok">+10 trivsel för bostäder inom ' + svc.radius + ' rutor</span>');
+      } else if (svc.key === 'depot') {
+        row('Underhållna vägar', Math.round(b.served || 0) + '/' + Math.round(b.capacity || 0) + ' rutor');
+        row('Väglag i staden', pct(sim.stats.roadMaint) + ' underhållet');
+      } else {
+        const cap = Math.round(b.capacity === Infinity ? 0 : b.capacity || 0);
+        row(svc.unit.charAt(0).toUpperCase() + svc.unit.slice(1), BM.formatNumber(b.served || 0) + '/' + BM.formatNumber(cap));
+        if (b.demand > (b.capacity || 0) * 1.02) row('Behov i radien', '<span class="warn">' + BM.formatNumber(b.demand) + ' (överbelastad)</span>');
+      }
+      for (const v of svc.vehicles || []) row(v.label, v.count + '/' + v.count + ' i tjänst');
+      row('Räckvidd', (b.radiusEff || svc.radius).toFixed(1) + ' rutor' + (b.radiusEff && b.radiusEff < svc.radius - 0.05 ? ' <span class="warn">(minskad av hög avgift)</span>' : ''));
+      if (def.powerUse) row('El', b.powered ? yes : no);
+      if (def.water) row('Vatten', b.watered ? yes : no);
+      knowledge();
+      if (b.eff != null && b.eff < 0.99 && b.constr === 0) row('Effektivitet', '<span class="warn">' + Math.round(b.eff * 100) + ' %</span>');
+      if (def.kind === 'edu' && b.level < def.maxLevel) row('Utbyggnad', b.pressureDays > 0 ? '<span class="ok">Elevtrycket ökar (' + Math.min(30, b.pressureDays) + '/30 dagar)</span>' : '<span class="muted">Byggs ut på höjden vid fullt elevunderlag</span>');
+      const up = (def.upkeep || 0) * (def.maxLevel ? 1 + 0.5 * ((b.level || 1) - 1) : 1);
+      row('Driftskostnad', up ? '<span class="bad">' + BM.formatMoney(up) + '/mån</span>' : '<span class="ok">0 kr</span>');
+    } else if (def.kind === 'treatment') {
+      constr();
+      row('El', b.powered ? yes : no);
+      row('Ansluten till rör', b._wn != null && b._wn >= 0 ? yes : no);
+      row('Renat vatten', Math.round(b.treating || 0) + ' / ' + Math.round(def.treat * BM.Services.knowledgeEff(sim, def)) + ' m³');
+      row('Renar mark', 'inom ' + def.cleanRadius + ' rutor');
+      knowledge();
+      row('Driftskostnad', '<span class="bad">' + BM.formatMoney(def.upkeep) + '/mån</span>');
     } else if (def.kind === 'power') {
+      constr();
+      const out = sim.producerOutput(b);
       const bonus = b.type === 'wind' ? BM.mapTypeById(sim.mapType).windBonus : 1;
-      if (b.constr > 0) row('Status', '<span class="warn">Under uppbyggnad (' + b.constr + ' dagar kvar)</span>');
-      row('Produktion', (def.produce * bonus).toFixed(1) + ' MW' + (bonus > 1 ? ' <span class="ok">(+' + Math.round((bonus - 1) * 100) + ' % blåst)</span>' : ''));
+      row('Produktion', out.toFixed(1) + ' MW' + (bonus > 1 ? ' <span class="ok">(+' + Math.round((bonus - 1) * 100) + ' % blåst)</span>' : ''));
       const p = sim.stats.power;
       row('Elnätet', p.demand.toFixed(1) + ' / ' + p.supply.toFixed(1) + ' MW');
       if (def.pollution) row('Utsläpp', '<span class="bad">Höga</span>');
+      knowledge();
       row('Driftskostnad', '<span class="bad">' + BM.formatMoney(def.upkeep) + '/mån</span>');
     } else if (def.kind === 'water') {
       if (b.constr > 0) row('Status', '<span class="warn">Under uppbyggnad (' + b.constr + ' dagar kvar)</span>');

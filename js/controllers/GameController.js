@@ -25,6 +25,8 @@
       this.hudTimer = 0;
       this.autosaveTimer = 0;
       this.active = false;
+      this.districtView = false;
+      this.budget = new BM.BudgetView(this);
     }
 
     init() {
@@ -63,7 +65,14 @@
           this.tools.select(id);
           if (this.tools.tool) this.renderer.canvas.focus({ preventScroll: true });
         },
-        onCategory: (cat) => this.onCategory(cat)
+        onCategory: (cat) => this.onCategory(cat),
+        lockReason: (id) => (this.sim ? this.tools.lockReason(id) : null),
+        onBudget: () => this.budget.open(),
+        onMilestones: () => this.openMilestones(),
+        onDistrictView: () => this.toggleDistrictView(),
+        onDistrictSelect: (id) => this.paintDistrict(id),
+        onDistrictNew: () => this.createDistrict(true),
+        onDistrictManage: () => this.budget.open('districts')
       });
       this.hud.setSoundState(this.settings.data.sound.muted);
     }
@@ -75,6 +84,7 @@
       const sim = new BM.Simulation(world, { name: form.name, mapType: form.mapType });
       sim.notify('info', 'Välkommen till ' + form.name + ', borgmästare! Börja med vägar, el och vatten – sedan bostäder, butiker och industri.');
       sim.notify('info', 'Tips: Dra vattenrör i den underjordiska vyn (V) och anslut vattenpumpar vid vattnet. Byggnader får vatten inom 2 rutor från ett rör.');
+      sim.notify('info', 'Nå milstolpen Byalag (150 invånare) för att låsa upp skolor, service, mer mark och Borgmästarens hus. Se Milstolpar (K).');
       this._begin(sim, slot, null);
       const st = world.startSector;
       this.renderer.centerOnTile(st.sx * C.SECTOR + 16, st.sy * C.SECTOR + 16, false);
@@ -119,6 +129,11 @@
       r.buyMode = false;
       r.showCursor = false;
       r.cursor = null;
+      r.districtSource = sim;
+      this.districtView = false;
+      r.showDistricts = false;
+      this.hud.setDistrictView(false);
+      this.hud.setMilestoneBadge(false);
       if (camera && isFinite(camera.x)) {
         r.cam.x = camera.x;
         r.cam.y = camera.y;
@@ -130,6 +145,12 @@
       sim.on('notify', (item) => this.onNotify(item));
       sim.on('payday', () => this.sound.coin());
       sim.on('newYear', () => this.save(false));
+      sim.on('milestone', (m) => {
+        this.sound.buyLand();
+        this.hud.toast('Milstolpe uppnådd: ' + m.name + '!');
+        this.hud.setMilestoneBadge(true);
+        this.refreshToolbar();
+      });
       sim.computePower();
       sim.computeWater();
       sim.updateDemand();
@@ -468,33 +489,69 @@
 
     /* ======================= Ekonomi ======================= */
     openEconomy() {
+      this.budget.open('overview');
+    }
+
+    /** Skatter eller avgifter har ändrats: räkna om täckning (radie påverkas) och uppdatera HUD. */
+    onTaxesChanged() {
+      this.sim.refreshServices();
+      this.sim.updateDemand();
+      this.refreshHud();
+    }
+
+    /* ======================= Milstolpar ======================= */
+    openMilestones() {
       const sim = this.sim;
-      const est = sim.monthlyBreakdown();
-      const last = sim.stats.lastMonth;
-      const b = est.breakdown;
-      const row = (k, v, cls) => '<div class="irow"><span class="ik">' + k + '</span><span class="iv ' + (cls || '') + '">' + v + '</span></div>';
-      const t = sim.taxes.global;
-      const html =
-        '<div class="eco-grid">' +
-        '<section><h3>Prognos denna månad</h3>' +
-        row('Skatt bostäder (' + t.residential + ' %)', '+' + BM.formatMoney(b.incRes), 'ok') +
-        row('Skatt butiker (' + t.commercial + ' %)', '+' + BM.formatMoney(b.incCom), 'ok') +
-        row('Skatt industri (' + t.industry + ' %)', '+' + BM.formatMoney(b.incInd), 'ok') +
-        row('Drift byggnader', '−' + BM.formatMoney(b.upBuild), 'bad') +
-        row('Drift vägar', '−' + BM.formatMoney(b.upRoads), 'bad') +
-        row('Drift broar', '−' + BM.formatMoney(b.upBridges), 'bad') +
-        row('Drift kraftledningar', '−' + BM.formatMoney(b.upLines), 'bad') +
-        row('Drift vattenrör', '−' + BM.formatMoney(b.upPipes), 'bad') +
-        row('<strong>Netto</strong>', '<strong>' + BM.formatMoney(est.income - est.expense) + '</strong>', est.income - est.expense >= 0 ? 'ok' : 'bad') +
-        '</section><section><h3>Förra månaden</h3>' +
-        row('Intäkter', BM.formatMoney(last.income), 'ok') +
-        row('Kostnader', BM.formatMoney(last.expense), 'bad') +
-        row('Netto', BM.formatMoney(last.income - last.expense), last.income - last.expense >= 0 ? 'ok' : 'bad') +
-        row('Kassa', '<span class="gold">' + BM.formatMoney(sim.cash) + '</span>') +
-        row('Arbetslöshet', Math.round(sim.stats.unemployment * 100) + ' %') +
-        row('Arbetstillfällen', BM.formatNumber(sim.stats.jobs)) +
-        '</section></div>';
-      this.dialog.open({ title: 'Ekonomiöversikt – ' + sim.cityName, html: html, wide: true, actions: [{ label: 'Stäng', kind: 'primary' }] });
+      this.hud.setMilestoneBadge(false);
+      const reached = sim.milestones.length;
+      let html = '<p class="muted">Milstolpar nås genom invånarantal, utbildningsnivå och ekonomi. Varje milstolpe ger statsbidrag, låser upp nya byggnader och rätten att köpa mer mark.</p><ol class="milestones">';
+      BM.MILESTONES.forEach((m, i) => {
+        const done = i < reached;
+        const current = i === reached;
+        const prog = BM.Milestones.progress(sim, m);
+        html += '<li class="ms ' + (done ? 'done' : current ? 'current' : 'future') + '">';
+        html += '<div class="ms-head">' + BM.iconImg(done ? 'star' : 'lock') + '<strong>' + BM.esc(m.name) + '</strong><span class="muted">' + (done ? 'Uppnådd' : current ? 'Nästa mål' : 'Kommande') + '</span></div>';
+        if (!done) {
+          html += '<div class="ms-reqs">' + prog.map((p) => '<div class="irow"><span class="ik">' + BM.esc(p.label) + '</span><span class="iv"><span class="meter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(p.frac * 100) + '"><span style="width:' + Math.round(p.frac * 100) + '%" class="' + (p.ok ? 'good' : 'mid') + '"></span></span> ' + (p.ok ? '<span class="ok">✓</span>' : Math.round(p.frac * 100) + ' %') + '</span></div>').join('') + '</div>';
+        }
+        const names = m.unlocks.map((t) => BM.BUILDINGS[t].name);
+        html += '<p class="ms-unlocks">Statsbidrag ' + BM.formatMoney(m.grant) + ' · upp till ' + m.sectors + ' marksektorer' + (names.length ? ' · låser upp: ' + BM.esc(names.join(', ')) : '') + '</p></li>';
+      });
+      html += '</ol>';
+      if (sim.mayorHouse.unlocked) html += '<p>' + (sim.mayorHouse.built ? '<span class="ok">Borgmästarens hus är byggt.</span>' : '<span class="gold">Borgmästarens hus väntar på dig under Service – helt gratis!</span>') + '</p>';
+      this.dialog.open({ title: 'Milstolpar – ' + sim.cityName, html: html, wide: true, actions: [{ label: 'Stäng', kind: 'primary' }] });
+    }
+
+    /* ======================= Stadsdelar ======================= */
+    createDistrict(selectTool) {
+      const d = this.sim.createDistrict();
+      if (!d) {
+        this.hud.toast('Max ' + C.MAX_DISTRICTS + ' stadsdelar.');
+        return null;
+      }
+      this.hud.announce('Ny stadsdel: ' + d.name + '. Måla ut den på kartan.');
+      if (selectTool) {
+        this.hud.activeCat = 'zones';
+        if (this.tools.tool !== 'district') this.tools.select('district');
+        else this.hud.setToolInfo(this.tools.toolInfoHTML());
+      }
+      this.refreshToolbar();
+      return d;
+    }
+
+    paintDistrict(id) {
+      this.sim.activeDistrict = id;
+      this.hud.activeCat = 'zones';
+      if (this.tools.tool !== 'district') this.tools.select('district');
+      this.hud.setToolInfo(this.tools.toolInfoHTML());
+      this.refreshToolbar();
+    }
+
+    toggleDistrictView() {
+      this.districtView = !this.districtView;
+      this.renderer.showDistricts = this.districtView || !!(this.tools.tool && BM.TOOLS[this.tools.tool].district);
+      this.hud.setDistrictView(this.districtView);
+      this.hud.announce(this.districtView ? 'Stadsdelar visas på kartan.' : 'Stadsdelar dolda.');
     }
 
     /* ======================= Sparande ======================= */

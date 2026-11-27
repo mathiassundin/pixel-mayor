@@ -240,6 +240,15 @@
         case 'KeyE':
           g.toggleView('power');
           break;
+        case 'KeyB':
+          g.budget.open();
+          break;
+        case 'KeyK':
+          g.openMilestones();
+          break;
+        case 'KeyZ':
+          g.toggleDistrictView();
+          break;
         case 'KeyX':
         case 'Delete':
           g.tools.tool === 'bulldozer' ? g.tools.select(null) : g.tools.select('bulldozer');

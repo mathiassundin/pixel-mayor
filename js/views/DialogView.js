@@ -97,11 +97,12 @@
       this.closeBtn.hidden = cfg.dismissible === false;
       this.dialog.classList.toggle('wide', !!cfg.wide);
       this.layer.hidden = false;
+      this.dialog.scrollTop = 0;
       if (cfg.onOpen) cfg.onOpen(this.bodyEl);
       requestAnimationFrame(() => {
         let target = cfg.initialFocus ? this.dialog.querySelector(cfg.initialFocus) : null;
         if (!target) target = this.actionsEl.querySelector('.btn-primary') || this._focusables()[0];
-        if (target) target.focus();
+        if (target) target.focus({ preventScroll: true });
       });
     }
 

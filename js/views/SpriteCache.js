@@ -523,6 +523,21 @@
       add('constr_2x2', S.construction(2, 2));
       add('constr_3x3', S.construction(3, 3));
       this.rotor = S.rotorFrames();
+      BM.ServiceSprites.build(add);
+      this.s.emoji = BM.ServiceSprites.emoji();
+    },
+
+    /** Färgad rutmarkering för en stadsdel (cachas per färg). */
+    districtTint(hex) {
+      const key = 'dt_' + hex;
+      if (!this.s[key]) {
+        const c = Px.hex(hex);
+        this.s[key] = tileBuf(0, (u, v) => {
+          const edge = Math.min(u, v, 1 - u, 1 - v) < 0.06;
+          return Px.pack(c[0], c[1], c[2], edge ? 120 : 72);
+        }).toCanvas();
+      }
+      return this.s[key];
     },
 
     buildVehicles() {
@@ -541,10 +556,12 @@
       if (b.constr > 0) return this.b['constr_' + b.w + 'x' + b.h];
       if (def.growable) {
         if (b.level === 0) return this.b['lot_' + def.kind];
+        // Radhus i villaförorter
+        if (b.type === 'res' && b.level === 2 && b.prof === 'suburb' && b.variant % 2 === 0) return this.b['res_2_r' + ((b.variant >> 1) % 2)];
         const nv = def.variants || 1;
-        return this.b[b.type + '_' + b.level + '_' + (b.variant % nv)];
+        return this.b[b.type + '_' + b.level + '_' + (b.variant % nv)] || this.b[b.type + '_' + b.level + '_' + (b.variant % 2)] || this.b[b.type + '_' + b.level + '_0'];
       }
-      return this.b[b.type + '_1_0'];
+      return this.b[b.type + '_' + (def.maxLevel ? b.level : 1) + '_0'];
     },
 
     /* ======================= Ikoner till UI ======================= */
@@ -620,12 +637,14 @@
         case 'powerline':
           cv = this._fitIcon(this.s.pole, 40);
           break;
-        case 'pump':
-        case 'tower':
-        case 'wind':
-        case 'solar':
-        case 'coal':
-          cv = this._fitIcon(this.b[toolId + '_1_0'].canvas, 40);
+        case 'off':
+          cv = this._fitIcon(this.b.off_2_0.canvas, 40);
+          break;
+        case 'district':
+          cv = BM.renderIcon('district', 3);
+          break;
+        case 'district_erase':
+          cv = BM.renderIcon('eraser', 3);
           break;
         case 'buyland':
           cv = BM.renderIcon('land', 3);
@@ -639,8 +658,10 @@
         case 'cat_roads':
           cv = this._fitIcon(this._tileWith(['grass_1_0', 'road_2_5']), 40);
           break;
-        default:
-          cv = BM.renderIcon(toolId, 3);
+        default: {
+          const spr = BM.BUILDINGS[toolId] && this.b[toolId + '_' + (BM.BUILDINGS[toolId].maxLevel ? 2 : 1) + '_0'];
+          cv = spr ? this._fitIcon(spr.canvas, 40) : BM.renderIcon(toolId, 3);
+        }
       }
       this.icons[toolId] = cv.toDataURL();
       return this.icons[toolId];

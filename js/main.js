@@ -108,6 +108,9 @@
         '<dt>E</dt><dd>El-vy</dd>' +
         '<dt>X / Delete</dt><dd>Bulldozer</dd>' +
         '<dt>N</dt><dd>Notiser</dd>' +
+        '<dt>B</dt><dd>Budget, skatter och avgifter</dd>' +
+        '<dt>K</dt><dd>Milstolpar</dd>' +
+        '<dt>Z</dt><dd>Visa stadsdelar</dd>' +
         '<dt>M</dt><dd>Ljud av/på</dd>' +
         '<dt>+ / −, scrollhjul, nyp</dt><dd>Zooma</dd>' +
         '<dt>Högerklick / Esc</dt><dd>Avmarkera</dd>' +

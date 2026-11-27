@@ -369,6 +369,7 @@
           ps.splice(i, 1);
           continue;
         }
+        if (p.life < 0) continue;
         p.vy += (p.g || 0) * dt;
         p.x += p.vx * dt;
         p.y += p.vy * dt;
@@ -436,8 +437,10 @@
         if (this.showGrid || this.highContrast) this._drawGridLines(ctx, 'rgba(255,255,255,0.16)');
         if (this.mode === 'power') this._renderPowerOverlay(ctx, range, inView);
         this._drawSectors(ctx);
+        if (this.showDistricts) this._drawDistricts(ctx, range, inView);
         this._drawPreviewTints(ctx);
         this._drawSelection(ctx);
+        this._drawCoverage(ctx);
         this._drawObjects(ctx, range, inView, o);
         this._drawParticles(ctx);
         this._drawStatusIcons(ctx, inView);
@@ -449,6 +452,109 @@
       // Skärmrymd: etiketter
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       if (this.buyMode) this._drawSectorLabels(ctx);
+      if (this.showDistricts && this.mode !== 'pipes') this._drawDistrictLabels(ctx, range);
+    }
+
+    /* ---------------- Stadsdelar (zoner) ---------------- */
+    _districtList() {
+      return this.districtSource ? this.districtSource.districts : [];
+    }
+
+    _drawDistricts(ctx, r, inView) {
+      const w = this.world;
+      const list = this._districtList();
+      if (!list.length) return;
+      const tints = {};
+      for (const d of list) tints[d.id] = this.sp.districtTint(d.color);
+      for (let y = r.y0; y <= r.y1; y++)
+        for (let x = r.x0; x <= r.x1; x++) {
+          const z = w.zone[w.idx(x, y)];
+          if (!z || !tints[z]) continue;
+          const tt = this.tileTop(x, y);
+          if (!inView(tt[0], tt[1], 20, 20, 20)) continue;
+          ctx.drawImage(tints[z], tt[0] - 16, tt[1]);
+        }
+    }
+
+    _drawDistrictLabels(ctx, r) {
+      const w = this.world;
+      const list = this._districtList();
+      if (!list.length) return;
+      const acc = {};
+      for (let y = r.y0; y <= r.y1; y++)
+        for (let x = r.x0; x <= r.x1; x++) {
+          const z = w.zone[w.idx(x, y)];
+          if (!z) continue;
+          const a = acc[z] || (acc[z] = { x: 0, y: 0, n: 0 });
+          a.x += x + 0.5;
+          a.y += y + 0.5;
+          a.n++;
+        }
+      ctx.font = '700 ' + Math.round(13 * this.dpr) + 'px system-ui, "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (const d of list) {
+        const a = acc[d.id];
+        if (!a || a.n < 3) continue;
+        const c = this.tileCenter(a.x / a.n, a.y / a.n);
+        const s = this.worldToScreen(c[0], c[1]);
+        const X = s[0] * this.dpr;
+        const Y = s[1] * this.dpr;
+        const txt = d.name + ' · ' + BM.profileById(d.profile).name;
+        const wd = ctx.measureText(txt).width + 16 * this.dpr;
+        ctx.fillStyle = 'rgba(20,16,13,0.85)';
+        ctx.fillRect(X - wd / 2, Y - 12 * this.dpr, wd, 24 * this.dpr);
+        ctx.fillStyle = d.color;
+        ctx.fillRect(X - wd / 2, Y - 12 * this.dpr, 4 * this.dpr, 24 * this.dpr);
+        ctx.fillStyle = '#fff3d0';
+        ctx.fillText(txt, X + 2 * this.dpr, Y);
+      }
+    }
+
+    /* ---------------- Täckningscirkel ---------------- */
+    _circle(ctx, cx, cy, r, strong) {
+      const c = this.tileCenter(cx, cy);
+      ctx.beginPath();
+      ctx.ellipse(c[0], c[1], r * 16 * Math.SQRT2, r * 8 * Math.SQRT2, 0, 0, Math.PI * 2);
+      ctx.fillStyle = strong ? 'rgba(120,220,255,0.08)' : 'rgba(120,220,255,0.05)';
+      ctx.fill();
+      ctx.lineWidth = 1.4 / this.cam.zoom;
+      ctx.strokeStyle = this.highContrast ? 'rgba(255,230,0,0.95)' : 'rgba(255,255,255,0.6)';
+      ctx.stroke();
+    }
+
+    _drawCoverage(ctx) {
+      if (this.preview && this.preview.service) {
+        const s = this.preview.service;
+        this._circle(ctx, s.cx, s.cy, s.r, true);
+      }
+      if (this.selectedId != null) {
+        const b = this.world.buildings.get(this.selectedId);
+        const def = b && BM.BUILDINGS[b.type];
+        if (def && def.service) this._circle(ctx, b.x + b.w / 2, b.y + b.h / 2, b.radiusEff || def.service.radius, false);
+      }
+    }
+
+    /** Gröna emojis ovanför påverkade byggnader; svagare ju längre ut i radien. */
+    spawnEmojis(list) {
+      for (const it of list) {
+        const spr = this.sp.buildingSprite(it.b);
+        const tt = this.tileTop(it.b.x, it.b.y);
+        const c = this.tileCenter(it.b.x + it.b.w / 2, it.b.y + it.b.h / 2);
+        this.particles.push({
+          emoji: true,
+          x: c[0],
+          y: tt[1] + (spr ? spr.topY : -16) - 6,
+          vx: 0,
+          vy: this.reducedMotion ? 0 : -9,
+          g: 0,
+          life: -it.delay,
+          max: 1.7,
+          size: 0,
+          grow: 0,
+          strength: it.strength
+        });
+      }
     }
 
     /** Kartans romb. lift höjer bakkanterna så att höga träd längs kanten också täcks. */
@@ -543,7 +649,7 @@
           ctx.lineTo(c[0], c[1]);
           ctx.lineTo(d[0], d[1]);
           ctx.closePath();
-          const buyable = this.buyMode && w.isSectorBuyable(sx, sy);
+          const buyable = this.buyMode && this.buyAllowed !== false && w.isSectorBuyable(sx, sy);
           ctx.fillStyle = buyable ? 'rgba(255,214,60,0.16)' : 'rgba(10,22,16,0.36)';
           ctx.fill();
           ctx.setLineDash(buyable ? [] : [5, 4]);
@@ -568,8 +674,9 @@
           const s = this.worldToScreen(c[0], c[1]);
           const X = s[0] * this.dpr;
           const Y = s[1] * this.dpr;
-          const txt1 = 'Köp mark';
-          const txt2 = BM.formatMoney(this.sectorPrice);
+          const locked = this.buyAllowed === false;
+          const txt1 = locked ? 'Låst mark' : 'Köp mark';
+          const txt2 = locked ? 'Kräver nästa milstolpe' : BM.formatMoney(this.sectorPrice);
           const wd = Math.max(ctx.measureText(txt1).width, ctx.measureText(txt2).width) + 20 * this.dpr;
           const hh = 40 * this.dpr;
           ctx.fillStyle = 'rgba(40,24,12,0.88)';
@@ -694,6 +801,8 @@
         if (it.t === 0) {
           // I el-vyn tonas byggnaderna ned så att gul/röd elmarkering syns igenom
           if (powerMode && BM.BUILDINGS[it.b.type].kind !== 'power') ctx.globalAlpha = 0.5;
+          // Med stadsdelar synliga tonas byggnader i stadsdelar ned så att färgen syns
+          else if (this.showDistricts && w.zone[w.idx(it.b.x, it.b.y)]) ctx.globalAlpha = 0.55;
           this._drawBuilding(ctx, it.b, false);
           ctx.globalAlpha = 1;
         } else if (it.t === 1) this._drawPole(ctx, it.x, it.y);
@@ -785,7 +894,18 @@
 
     _drawParticles(ctx) {
       for (const p of this.particles) {
+        if (p.life < 0) continue;
         const k = 1 - p.life / p.max;
+        if (p.emoji) {
+          // Grön färgstyrka avtar mot radiens kant
+          const fadeIn = Math.min(1, p.life / 0.15);
+          ctx.globalAlpha = Math.max(0, (0.35 + 0.65 * p.strength) * Math.min(1, k * 1.6) * fadeIn);
+          const em = this.sp.s.emoji;
+          const sc = p.strength > 0.66 ? 1.6 : p.strength > 0.33 ? 1.3 : 1;
+          ctx.drawImage(em, Math.round(p.x - 4.5 * sc), Math.round(p.y - 4.5 * sc), Math.round(9 * sc), Math.round(9 * sc));
+          ctx.globalAlpha = 1;
+          continue;
+        }
         ctx.fillStyle = 'rgba(' + p.rgb[0] + ',' + p.rgb[1] + ',' + p.rgb[2] + ',' + (p.a * k).toFixed(3) + ')';
         const sz = Math.max(1, Math.round(p.size));
         ctx.fillRect(Math.round(p.x - sz / 2), Math.round(p.y - sz / 2), sz, sz);
@@ -800,7 +920,7 @@
       for (const b of this.world.buildings.values()) {
         if (b.constr > 0) continue;
         const def = BM.BUILDINGS[b.type];
-        const needs = (def.growable && b.level > 0) || def.needsPower;
+        const needs = (def.growable && b.level > 0) || def.needsPower || (!def.growable && def.powerUse > 0);
         if (!needs || b.powered) continue;
         const tt = this.tileTop(b.x, b.y);
         if (!inView(tt[0], tt[1], 40, 80, 40)) continue;
@@ -820,7 +940,7 @@
         const tt = this.tileTop(b.x, b.y);
         if (!inView(tt[0], tt[1], 120, 120, 120)) continue;
         const def = BM.BUILDINGS[b.type];
-        const needs = (def.growable && b.level > 0) || def.needsPower || def.kind === 'power';
+        const needs = (def.growable && b.level > 0) || def.needsPower || def.kind === 'power' || (!def.growable && def.powerUse > 0);
         let key = null;
         if (def.kind === 'power' && b.constr === 0) key = 'tint_yellow';
         else if (b.powered) key = 'tint_yellow';

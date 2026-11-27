@@ -33,6 +33,7 @@
       this.pipeDist = new Int32Array(this.n).fill(-1); // avstånd från vattenkälla (flödesriktning)
       this.waterCover = new Uint8Array(this.n); // ruta inom räckvidd för trycksatt rör
       this.pollution = new Float32Array(this.n);
+      this.roadMaint = new Uint8Array(this.n); // väg som underhålls av en driftdepå
 
       this._listeners = [];
     }
@@ -119,6 +120,29 @@
       this.pipe[this.idx(x, y)] = v;
       this._changed(x, y, 'pipe');
     }
+    /** Stadsdel (zon) för en ruta: 0 = ingen. */
+    setZone(x, y, v) {
+      const i = this.idx(x, y);
+      if (this.zone[i] === v) return false;
+      this.zone[i] = v;
+      this._changed(x, y, 'zone');
+      return true;
+    }
+    zoneAt(x, y) {
+      return this.inB(x, y) ? this.zone[this.idx(x, y)] : 0;
+    }
+    /** Antal träd/allérutor inom radie r – används som "grönska". */
+    greenery(x, y, r) {
+      let g = 0;
+      for (let yy = y - r; yy <= y + r; yy++)
+        for (let xx = x - r; xx <= x + r; xx++) {
+          if (!this.inB(xx, yy)) continue;
+          const k = this.idx(xx, yy);
+          if (this.trees[k] || this.road[k] === 3) g++;
+        }
+      return g;
+    }
+
     clearTrees(x, y) {
       const i = this.idx(x, y);
       if (this.trees[i]) {
@@ -154,7 +178,11 @@
         levelAge: o.levelAge || 0,
         powered: false,
         watered: false,
-        unpoweredDays: 0
+        unpoweredDays: 0,
+        edu: o.edu || 0,
+        crime: 0,
+        cov: {},
+        pressureDays: o.pressureDays || 0
       };
       if (b.id >= this.nextId) this.nextId = b.id + 1;
       this.buildings.set(b.id, b);

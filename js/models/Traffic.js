@@ -85,7 +85,9 @@
           continue;
         }
         if (dt <= 0) continue;
-        c.t += dt * c.speed;
+        // Vägar som underhålls av en driftdepå ger snabbare trafik
+        const maint = world.roadMaint && world.roadMaint[world.idx(c.x, c.y)];
+        c.t += dt * c.speed * (maint ? 1.3 : 1);
         while (c.t >= 1) {
           c.t -= 1;
           const [dx, dy] = DIRS[c.dir];

@@ -5,7 +5,7 @@
 
   BM.C = {
     GAME_ID: 'borgmastaren',
-    SAVE_VERSION: 1,
+    SAVE_VERSION: 2,
     SAVE_KEY: 'borgmastaren_saves_v1',
     SETTINGS_KEY: 'borgmastaren_settings_v1',
     MAX_SLOTS: 3,
@@ -65,12 +65,27 @@
       { size: 128, label: 'Stor (128×128)' }
     ],
 
+    // Stadsdelar (zoner)
+    MAX_DISTRICTS: 8,
+    DISTRICT_NAMES: ['Centrum', 'Norrmalm', 'Söderby', 'Östermalm', 'Västerstad', 'Sjöstaden', 'Ekhagen', 'Björkdalen', 'Hamnområdet', 'Gamla stan', 'Kvarnbacken', 'Solberga', 'Lindhöjden', 'Strandängen'],
+    DISTRICT_COLORS: ['#ff8a3d', '#3dc7ff', '#c06bff', '#ffd23f', '#ff5d8f', '#4be08a', '#8f9bff', '#ffb3a0'],
+    PROFILES: [
+      { id: 'free', name: 'Fri utveckling', desc: 'Husen utvecklas fritt efter omgivning och skatt.' },
+      { id: 'dense', name: 'Tät stadsbebyggelse', desc: 'Tillåter höghus och flerbostadshus. Snabbare tillväxt men något trängre.' },
+      { id: 'suburb', name: 'Småhus & villaförort', desc: 'Begränsar höjden till stugor, villor och radhus. Lugnt och trivsamt.' },
+      { id: 'green', name: 'Miljöprofil / grön zon', desc: 'Halverade utsläpp och högre krav på ren luft och grönska. Ingen tung industri.' }
+    ],
+
     NAME_PREFIX: ['Ek', 'Björk', 'Gran', 'Lind', 'Sjö', 'Älv', 'Berg', 'Hag', 'Asp', 'Rönn', 'Tall', 'Ström', 'Sol', 'Vik', 'Dal', 'Kvarn', 'Hassel', 'Al', 'Sten', 'Lönn', 'Ljung', 'Mo', 'Ås', 'Bäck', 'Hjort', 'Örn', 'Svan', 'Fur'],
     NAME_SUFFIX: ['backen', 'vik', 'åsen', 'holm', 'stad', 'by', 'berga', 'hamn', 'sund', 'torp', 'köping', 'näs', 'dal', 'fors', 'lunda', 'ryd', 'hult', 'vall', 'ängen', 'tuna', 'sjö', 'måla', 'boda', 'mark']
   };
 
   BM.mapTypeById = function (id) {
     return BM.C.MAP_TYPES.find((m) => m.id === id) || BM.C.MAP_TYPES[0];
+  };
+
+  BM.profileById = function (id) {
+    return BM.C.PROFILES.find((p) => p.id === id) || BM.C.PROFILES[0];
   };
 
   BM.SEASONS = {

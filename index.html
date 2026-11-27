@@ -22,7 +22,7 @@
       ></canvas>
       <p id="map-help" class="sr-only">
         Panorera kartan med W, A, S, D eller piltangenterna. Flytta markören en ruta i taget med Skift plus piltangenterna. Enter bygger med valt verktyg eller visar
-        information om rutan. Escape eller högerklick avmarkerar. Mellanslag pausar, 1 till 3 väljer hastighet, V växlar underjordisk vy, E växlar el-vy, N öppnar notiser, M
+        information om rutan. Escape eller högerklick avmarkerar. Mellanslag pausar, 1 till 3 väljer hastighet, V växlar underjordisk vy, E växlar el-vy, N öppnar notiser, B öppnar budgeten, K visar milstolpar, Z visar stadsdelar, M
         slår av eller på ljudet och X väljer bulldozern.
       </p>
 
@@ -95,6 +95,8 @@
           </div>
 
           <div class="top-actions" role="group" aria-label="Spelmeny">
+            <button id="btn-budget" class="tbtn" type="button" aria-label="Budget, skatter och avgifter (B)" title="Budget, skatter och avgifter (B)"></button>
+            <button id="btn-milestones" class="tbtn" type="button" aria-label="Milstolpar (K)" title="Milstolpar (K)"><span id="ms-badge" class="badge ms" hidden>!</span></button>
             <button id="btn-notif" class="tbtn" type="button" aria-expanded="false" aria-controls="notif-panel" aria-label="Notiser (N)" title="Notiser (N)">
               <span id="notif-badge" class="badge" hidden>0</span>
             </button>
@@ -109,6 +111,7 @@
         <div id="view-toggles" class="view-toggles" role="group" aria-label="Vyer">
           <button id="btn-pipeview" class="vbtn" type="button" aria-pressed="false" title="Underjordisk vy (V)">Underjordisk vy <span class="vicon" id="pipeview-icon"></span></button>
           <button id="btn-powerview" class="vbtn" type="button" aria-pressed="false" title="El-vy (E)">El-vy <span class="vicon" id="powerview-icon"></span></button>
+          <button id="btn-districtview" class="vbtn" type="button" aria-pressed="false" title="Visa stadsdelar (Z)">Stadsdelar <span class="vicon" id="districtview-icon"></span></button>
         </div>
 
         <div id="warning-ticker" class="ticker" hidden></div>
@@ -182,6 +185,8 @@
     <script src="js/models/World.js"></script>
     <script src="js/models/MapGenerator.js"></script>
     <script src="js/models/Notifications.js"></script>
+    <script src="js/models/Milestones.js"></script>
+    <script src="js/models/Services.js"></script>
     <script src="js/models/Simulation.js"></script>
     <script src="js/models/Traffic.js"></script>
     <script src="js/models/Settings.js"></script>
@@ -190,11 +195,13 @@
     <script src="js/views/PixelArt.js"></script>
     <script src="js/views/PixelFont.js"></script>
     <script src="js/views/BuildingSprites.js"></script>
+    <script src="js/views/ServiceSprites.js"></script>
     <script src="js/views/SpriteCache.js"></script>
     <script src="js/views/SoundView.js"></script>
     <script src="js/views/MapRenderer.js"></script>
     <script src="js/views/DialogView.js"></script>
     <script src="js/views/HudView.js"></script>
+    <script src="js/views/BudgetView.js"></script>
     <script src="js/views/MenuView.js"></script>
     <!-- Controller -->
     <script src="js/controllers/InputController.js"></script>

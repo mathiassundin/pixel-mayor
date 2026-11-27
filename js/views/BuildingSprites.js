@@ -494,7 +494,7 @@
   }
 
   /* ======================= TOMTER & BYGGEN ======================= */
-  const LOT_COL = { res: '#5ec24f', com: '#4a8fe0', ind: '#e8c440' };
+  const LOT_COL = { res: '#5ec24f', com: '#4a8fe0', off: '#b07ae0', ind: '#e8c440' };
   function lot(kind) {
     const sp = mk(1, 1, 12);
     const c = Px.hex(LOT_COL[kind]);
@@ -637,6 +637,7 @@
     car,
     rotorFrames,
     CAR_COLORS,
-    bush
+    bush,
+    helpers: { mk, yard, fence, bush, flowers, chimney, signBox, awningL, awningR, finish, crate, RES2 }
   };
 })();

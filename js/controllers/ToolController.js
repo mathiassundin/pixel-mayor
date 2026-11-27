@@ -27,13 +27,36 @@
     }
 
     /* ======================= Val av verktyg ======================= */
+    /** Varför ett verktyg inte kan väljas (låst bakom milstolpe eller unikt redan byggt). */
+    lockReason(id) {
+      const t = BM.TOOLS[id];
+      if (!t || !t.building) return null;
+      const sim = this.sim;
+      if (!BM.Milestones.isUnlocked(sim, t.building)) {
+        const m = BM.MILESTONES[BM.Milestones.unlockIndex(t.building) - 1];
+        return 'Låses upp vid milstolpen ' + m.name + ' (' + BM.Milestones.reqText(m) + ').';
+      }
+      if (BM.BUILDINGS[t.building].unique && sim.mayorHouse.built) return BM.BUILDINGS[t.building].name + ' är redan byggt. Det får bara finnas ett i staden.';
+      return null;
+    }
+
     select(id) {
       if (id && !BM.TOOLS[id]) id = null;
       if (this.tool === id) id = null;
+      const locked = id ? this.lockReason(id) : null;
+      if (locked) {
+        this.g.sound.error();
+        this.g.hud.toast(locked);
+        this.g.hud.announce(locked, true);
+        return;
+      }
+      if (id === 'district' && !this.sim.districts.length) this.g.createDistrict(true);
       this.tool = id;
       this.drag = null;
       this.r.preview = null;
       this.r.buyMode = id === 'buyland';
+      this.r.buyAllowed = this.world.ownedCount() < BM.Milestones.maxSectors(this.sim);
+      this.r.showDistricts = !!(id && BM.TOOLS[id].district) || this.g.districtView;
       if (id === 'buyland') this.r.sectorPrice = BM.sectorPrice(this.world.ownedCount());
       const t = id ? BM.TOOLS[id] : null;
       // Vattenrör aktiverar automatiskt den underjordiska vyn
@@ -60,9 +83,11 @@
         case 'line':
           return short ? 'Dra för att bygga en linje.' : 'Dra med musen för att bygga. Högerklick avmarkerar.';
         case 'area':
-          return this.tool === 'bulldozer' ? (this.g.viewMode === 'pipes' ? 'Underjordisk rivning – river endast vattenrör.' : 'Dra över ett område för att riva.') : 'Dra över ett område för att måla tomter intill väg.';
+          if (this.tool === 'district') return 'Dra över ett område för att måla stadsdelen.';
+          if (this.tool === 'district_erase') return 'Dra över ett område för att ta bort stadsdelsindelning.';
+          return this.tool === 'bulldozer' ? (this.g.viewMode === 'pipes' ? 'Underjordisk rivning – river endast vattenrör.' : 'Dra över ett område för att riva (även zonindelning).') : 'Dra över ett område för att måla tomter intill väg.';
         case 'building':
-          return 'Klicka för att placera. Kräver väg intill.';
+          return BM.BUILDINGS[t.building].service ? 'Klicka för att placera. Cirkeln visar räckvidden. Kräver väg intill.' : 'Klicka för att placera. Kräver väg intill.';
         case 'sector':
           return 'Klicka på en angränsande marksektor för att köpa den.';
         default:
@@ -78,8 +103,11 @@
       if (this.tool === 'buyland') costTxt = BM.formatMoney(BM.sectorPrice(this.world.ownedCount())) + ' per sektor';
       else if (t.infra) costTxt = cost + ' kr/ruta' + (t.infra.indexOf('road') === 0 ? ', bro ' + BM.INFRA.bridge.cost + ' kr/ruta' : '');
       else if (this.tool === 'bulldozer') costTxt = 'återbetalar ' + Math.round(BM.REFUND * 100) + ' %';
-      else costTxt = BM.formatMoney(cost);
-      return '<strong>' + BM.esc(t.label) + '</strong> <span class="gold">(' + costTxt + ')</span> <span class="muted">· ' + this.toolHint() + '</span>';
+      else if (t.district) {
+        const d = this.sim.districtById(this.sim.activeDistrict);
+        costTxt = this.tool === 'district' && d ? d.name + ' · ' + BM.profileById(d.profile).name : 'gratis';
+      } else costTxt = BM.formatMoney(cost);
+      return '<strong>' + BM.esc(t.label) + '</strong> <span class="gold">(' + BM.esc(costTxt) + ')</span> <span class="muted">· ' + this.toolHint() + '</span>';
     }
 
     /* ======================= Validering ======================= */
@@ -88,6 +116,8 @@
       const w = this.world;
       const o = opts || {};
       let replace = null;
+      if (!BM.Milestones.isUnlocked(this.sim, type)) return { ok: false, reason: 'Låst – nås vid en senare milstolpe' };
+      if (def.unique && this.sim.mayorHouse.built) return { ok: false, reason: 'Får bara byggas en gång' };
       for (let j = 0; j < def.h; j++)
         for (let i = 0; i < def.w; i++) {
           const xx = x + i;
@@ -188,7 +218,26 @@
       if (!w.inB(x, y)) return false;
       const k = w.idx(x, y);
       if (this.g.viewMode === 'pipes') return !!w.pipe[k];
-      return w.bldg[k] >= 0 || w.road[k] > 0 || w.powerLine[k] > 0 || (w.trees[k] > 0 && w.isOwned(x, y));
+      return w.bldg[k] >= 0 || w.road[k] > 0 || w.powerLine[k] > 0 || (w.trees[k] > 0 && w.isOwned(x, y)) || w.zone[k] > 0;
+    }
+
+    /** Antal invånare/byggnader inom en serviceradie (för förhandsvisning och emojis). */
+    affectedBy(type, x, y, radius) {
+      const def = BM.BUILDINGS[type];
+      const cx = x + def.w / 2;
+      const cy = y + def.h / 2;
+      const r = radius || def.service.radius;
+      const list = [];
+      let people = 0;
+      for (const b of this.world.buildings.values()) {
+        const bd = BM.BUILDINGS[b.type];
+        if (!bd.growable || b.level === 0) continue;
+        const d = Math.hypot(b.x + 0.5 - cx, b.y + 0.5 - cy);
+        if (d > r) continue;
+        list.push({ b: b, d: d, strength: 1 - d / r, delay: (d / r) * 0.7 });
+        if (bd.kind === 'res') people += b.occ;
+      }
+      return { list: list, people: Math.round(people), cx: cx, cy: cy, r: r };
     }
 
     _previewFor(tiles) {
@@ -209,6 +258,17 @@
               continue;
             }
           }
+          p.tiles.push({ x: tl.x, y: tl.y, ok: ok });
+          if (ok) p.count++;
+        }
+        return p;
+      }
+      if (t.district) {
+        const w = this.world;
+        for (const tl of tiles) {
+          let ok = w.inB(tl.x, tl.y) && w.isOwned(tl.x, tl.y) && !w.isWater(tl.x, tl.y);
+          if (!ok && !p.reason) p.reason = w.inB(tl.x, tl.y) && !w.isOwned(tl.x, tl.y) ? 'Marken är inte köpt' : 'Kan inte zonindelas';
+          if (ok && this.tool === 'district_erase') ok = w.zone[w.idx(tl.x, tl.y)] > 0;
           p.tiles.push({ x: tl.x, y: tl.y, ok: ok });
           if (ok) p.count++;
         }
@@ -258,11 +318,18 @@
         const tiles = [];
         for (let j = 0; j < def.h; j++) for (let i = 0; i < def.w; i++) tiles.push({ x: a.x + i, y: a.y + j, ok: c.ok });
         this.r.preview = { tiles: tiles, building: { type: t.building, x: a.x, y: a.y, ok: c.ok } };
+        let cover = '';
+        if (def.service) {
+          const radius = def.service.radius * BM.Services.feeFactor(this.sim, def.service.fee);
+          const af = this.affectedBy(t.building, a.x, a.y, radius);
+          this.r.preview.service = { cx: af.cx, cy: af.cy, r: af.r };
+          cover = def.service.key === 'depot' ? '' : ' · täcker ~' + BM.formatNumber(af.people) + ' invånare';
+        }
         if (pointer) {
           const affordable = this.sim.canAfford(def.cost);
           if (!c.ok) this.g.hud.showCursorTip(pointer.x, pointer.y, BM.esc(c.reason), true);
           else if (!affordable) this.g.hud.showCursorTip(pointer.x, pointer.y, 'Inte tillräckligt med pengar', true);
-          else this.g.hud.showCursorTip(pointer.x, pointer.y, BM.esc(def.name) + ' · <span class="gold">' + BM.formatMoney(def.cost) + '</span>');
+          else this.g.hud.showCursorTip(pointer.x, pointer.y, BM.esc(def.name) + ' · <span class="gold">' + BM.formatMoney(def.cost) + '</span>' + cover);
         }
       } else if (t.mode === 'sector') {
         this.r.preview = null;
@@ -318,6 +385,7 @@
       if (this.pointer) {
         let html;
         if (this.tool === 'bulldozer') html = p.count + ' objekt' + (p.cost < 0 ? ' · <span class="ok">+' + BM.formatMoney(-p.cost) + '</span>' : '');
+        else if (BM.TOOLS[this.tool].district) html = p.count ? p.count + ' rutor' : BM.esc(p.reason || 'Inget att ändra');
         else {
           html = p.count + (BM.TOOLS[this.tool].mode === 'area' ? ' tomter' : ' rutor') + ' · <span class="gold">' + BM.formatMoney(p.cost) + '</span>';
           if (p.cost > this.sim.cash) html += ' <span class="bad">(för lite pengar)</span>';
@@ -371,6 +439,7 @@
       const t = BM.TOOLS[this.tool];
       if (!t) return;
       if (this.tool === 'bulldozer') return this.bulldoze(tiles);
+      if (t.district) return this.paintDistrict(tiles);
       const sim = this.sim;
       const w = this.world;
       let built = 0;
@@ -430,6 +499,26 @@
       this.g.refreshHud();
     }
 
+    /** Målar eller suddar stadsdelsindelning (zoner). */
+    paintDistrict(tiles) {
+      const sim = this.sim;
+      const w = this.world;
+      const erase = this.tool === 'district_erase';
+      if (!erase && !sim.districtById(sim.activeDistrict)) this.g.createDistrict(true);
+      const id = erase ? 0 : sim.activeDistrict;
+      let n = 0;
+      for (const tl of tiles) {
+        if (!w.inB(tl.x, tl.y) || !w.isOwned(tl.x, tl.y) || w.isWater(tl.x, tl.y)) continue;
+        if (w.setZone(tl.x, tl.y, id)) n++;
+      }
+      if (n) {
+        this.g.sound.place();
+        const d = sim.districtById(id);
+        this.g.hud.announce(erase ? n + ' rutor togs bort ur stadsdelar.' : n + ' rutor tillhör nu ' + d.name + ' (' + BM.profileById(d.profile).name + ').');
+        if (this.g.hud.activeCat === 'zones') this.g.refreshToolbar();
+      }
+    }
+
     placeBuilding(type, a) {
       const def = BM.BUILDINGS[type];
       const c = this.checkBuilding(type, a.x, a.y);
@@ -450,7 +539,20 @@
       this.sim.markNetworksDirty();
       this.g.sound.build();
       this.r.spawnSparkle(a.x + def.w / 2, a.y + def.h / 2);
-      this.g.hud.announce(def.name + ' placerad för ' + BM.formatMoney(def.cost) + '. Byggs under några dagar.');
+      let extra = '';
+      if (def.unique) {
+        this.sim.mayorHouse.built = true;
+        this.sim.notify('milestone', def.name + ' har placerats i ' + this.sim.cityName + '! Grannarna jublar.', a.x, a.y);
+      }
+      if (def.service) {
+        // Glada gröna emojis över byggnaderna inom räckvidden – svagare mot kanten
+        const radius = def.service.radius * BM.Services.feeFactor(this.sim, def.service.fee);
+        const af = this.affectedBy(type, a.x, a.y, radius);
+        this.r.spawnEmojis(af.list.slice(0, 160));
+        if (def.service.key !== 'depot') extra = ' Räckvidden omfattar ' + af.list.length + ' byggnader och cirka ' + BM.formatNumber(af.people) + ' invånare.';
+      }
+      this.g.hud.announce(def.name + ' placerad för ' + BM.formatMoney(def.cost) + '. Byggs under några dagar.' + extra);
+      if (def.unique) this.select(null);
       this.g.refreshHud();
       return true;
     }
@@ -503,6 +605,12 @@
           w.clearTrees(tl.x, tl.y);
           did = true;
         }
+        // Radera zonindelning när rutan i övrigt är tom
+        if (!did && w.zone[k]) {
+          w.setZone(tl.x, tl.y, 0);
+          count++;
+          continue;
+        }
         if (did) {
           count++;
           this.r.spawnDust(tl.x, tl.y, 1, 1);
@@ -548,6 +656,15 @@
         this.g.hud.toast('Endast mark som gränsar till din stad kan köpas.');
         return;
       }
+      const maxS = BM.Milestones.maxSectors(this.sim);
+      if (w.ownedCount() >= maxS) {
+        const next = BM.MILESTONES.find((m) => m.sectors > w.ownedCount());
+        const msg = next ? 'Mer mark låses upp vid milstolpen ' + next.name + ' (' + BM.Milestones.reqText(next) + ').' : 'Du äger redan all mark som går att köpa.';
+        this.g.sound.error();
+        this.g.hud.toast(msg);
+        this.g.hud.announce(msg, true);
+        return;
+      }
       const price = BM.sectorPrice(w.ownedCount());
       if (!this.sim.canAfford(price)) {
         this.g.sound.error();
@@ -561,6 +678,7 @@
         this.g.sound.buyLand();
         this.sim.notify('land', 'Ny mark köpt för ' + BM.formatMoney(price) + '. Staden kan nu växa åt nytt håll!', sx * C.SECTOR + 16, sy * C.SECTOR + 16);
         this.r.sectorPrice = BM.sectorPrice(w.ownedCount());
+        this.r.buyAllowed = w.ownedCount() < BM.Milestones.maxSectors(this.sim);
         this.g.hud.setToolInfo(this.toolInfoHTML());
         this.g.refreshHud();
       });
