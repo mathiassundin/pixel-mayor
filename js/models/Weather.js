@@ -20,6 +20,20 @@
     tovader: { name: 'Töväder', icon: 'cloud', precip: null, intensity: 0, cloud: 0.8, wind: 0.3 }
   };
 
+  /** Text när vädret slår om till en viss typ. Andra fältet används efter nederbörd. */
+  const CHANGE_TEXT = {
+    klart: ['Klart väder', 'Uppehåll – solen tittar fram'],
+    sol: ['Strålande sol', 'Uppehåll – solen tittar fram'],
+    molnigt: ['Molnen drar in', 'Uppehåll, men fortsatt mulet'],
+    lattregn: ['Det börjar regna'],
+    skurar: ['Regnskurar drar in – det kan åska'],
+    hostregn: ['Höstregnet öser ner'],
+    blasigt: ['Det blåser upp ordentligt'],
+    kallt: ['Kallt och klart', 'Snöfallet har upphört – kallt och klart'],
+    snofall: ['Det börjar snöa!'],
+    tovader: ['Töväder – snön börjar smälta']
+  };
+
   /** Väderperioder per årstid: [typ, sannolikhet, min dagar, max dagar]. */
   const SPELLS = {
     spring: [
@@ -68,6 +82,14 @@
   }
 
   BM.Weather = {
+    /** Kort text om vad som händer när vädret slår om från prev till cur. */
+    changeText(prev, cur) {
+      const t = CHANGE_TEXT[cur];
+      if (!t) return '';
+      const wasWet = prev && TYPES[prev] && TYPES[prev].precip;
+      return wasWet && t[1] ? t[1] : t[0];
+    },
+
     TYPES: TYPES,
     SPELLS: SPELLS,
     stage: stage,

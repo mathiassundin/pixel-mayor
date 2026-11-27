@@ -11,6 +11,20 @@
   const PADB = 6;
   const ZOOMS = [0.5, 0.75, 1, 1.5, 2, 2.5, 3, 4, 5];
 
+  /** Ljus och färgton över kartan per vädertyp: [r, g, b, alfa]. */
+  const WX_TINT = {
+    klart: [255, 240, 210, 0],
+    sol: [255, 214, 140, 0.05],
+    molnigt: [30, 40, 62, 0.13],
+    lattregn: [36, 50, 78, 0.16],
+    skurar: [28, 40, 70, 0.22],
+    hostregn: [22, 30, 50, 0.28],
+    blasigt: [40, 48, 62, 0.1],
+    kallt: [190, 220, 255, 0.07],
+    snofall: [215, 225, 242, 0.16],
+    tovader: [60, 68, 80, 0.15]
+  };
+
   class MapRenderer {
     constructor(canvas, sprites) {
       this.canvas = canvas;
@@ -1294,67 +1308,250 @@
       if (!wx || !this.showWeather) return;
       const W = this.canvas.width;
       const H = this.canvas.height;
-      const T = BM.Weather.TYPES[wx.current] || BM.Weather.TYPES.klart;
-      // Mulet eller snöigt ljus över kartan
-      if (T.cloud > 0.45) {
-        ctx.fillStyle = 'rgba(24,32,52,' + ((T.cloud - 0.45) * 0.22).toFixed(3) + ')';
-        ctx.fillRect(0, 0, W, H);
-      }
-      if (T.precip === 'snow') {
-        ctx.fillStyle = 'rgba(235,240,250,0.07)';
-        ctx.fillRect(0, 0, W, H);
-      }
-      if (!T.precip) {
-        this.wp.length = 0;
-        return;
-      }
-      const snow = T.precip === 'snow';
-      const key = wx.current + '|' + W + 'x' + H + '|' + (this.reducedMotion ? 1 : 0);
       const dpr = this.dpr;
+      const rm = this.reducedMotion;
+      const target = BM.Weather.TYPES[wx.current] ? wx.current : 'klart';
+      const ws = this._wx || (this._wx = { type: target, level: 1, tint: WX_TINT[target].slice(), flash: 0, nextFlash: 6, splash: [], gust: [], leaves: [], vig: {} });
+
+      // Mjuk övergång: nederbörden tonar ut innan nästa vädertyp tonar in
+      if (ws.type !== target) {
+        if (rm || dt <= 0) {
+          ws.type = target;
+          ws.level = 1;
+        } else {
+          ws.level -= dt * 0.7;
+          if (ws.level <= 0) {
+            ws.type = target;
+            ws.level = 0;
+          }
+        }
+      } else if (ws.level < 1) ws.level = rm ? 1 : Math.min(1, ws.level + dt * 0.5);
+      const tt = WX_TINT[target];
+      for (let i = 0; i < 4; i++) ws.tint[i] += (tt[i] - ws.tint[i]) * (rm || dt <= 0 ? 1 : Math.min(1, dt * 0.8));
+
+      const T = BM.Weather.TYPES[ws.type];
+      const lv = ws.level;
+
+      // Ljus och färgton över hela kartan
+      if (ws.tint[3] > 0.004) {
+        ctx.fillStyle = 'rgba(' + Math.round(ws.tint[0]) + ',' + Math.round(ws.tint[1]) + ',' + Math.round(ws.tint[2]) + ',' + ws.tint[3].toFixed(3) + ')';
+        ctx.fillRect(0, 0, W, H);
+      }
+      // Vinjett: frost i kanterna vid kyla och snö, mörka kanter i regn
+      const vig = target === 'kallt' || target === 'snofall' ? 'frost' : T.precip === 'rain' ? 'rain' : null;
+      if (vig) {
+        ctx.globalAlpha = lv;
+        ctx.drawImage(this._vignette(vig, W, H), 0, 0);
+        ctx.globalAlpha = 1;
+      }
+
+      // Partiklar byggs om när vädertyp eller fönsterstorlek ändras
+      const key = ws.type + '|' + W + 'x' + H + '|' + (rm ? 1 : 0);
       if (key !== this._wpKey) {
         this._wpKey = key;
         this.wp.length = 0;
-        const n = Math.min(this.reducedMotion ? 90 : 420, Math.round(((W * H) / (snow ? 5200 : 4200)) * T.intensity * (this.reducedMotion ? 0.3 : 1)));
-        for (let i = 0; i < n; i++) this.wp.push({ x: Math.random() * W, y: Math.random() * H, s: 0.6 + Math.random() * 0.8, ph: Math.random() * 6.28, z: Math.random() });
-      }
-      const wind = T.wind;
-      if (snow) {
-        ctx.fillStyle = 'rgba(255,255,255,0.9)';
-        for (const p of this.wp) {
-          if (dt > 0 && !this.reducedMotion) {
-            p.y += dt * (28 + 22 * p.s) * dpr;
-            p.x += dt * (Math.sin(this.time * 1.3 + p.ph) * 14 - wind * 26) * dpr;
-            if (p.y > H) {
-              p.y -= H + 4;
-              p.x = Math.random() * W;
-            }
-            if (p.x < 0) p.x += W;
-            else if (p.x > W) p.x -= W;
-          }
-          const sz = Math.max(1, Math.round((p.z > 0.6 ? 2 : 1) * dpr));
-          ctx.fillRect(Math.round(p.x), Math.round(p.y), sz, sz);
+        ws.splash.length = 0;
+        ws.gust.length = 0;
+        ws.leaves.length = 0;
+        if (T.precip) {
+          const snow = T.precip === 'snow';
+          const n = Math.min(rm ? 110 : 900, Math.round(((W * H) / (snow ? 1500 : 2400)) * T.intensity * (rm ? 0.3 : 1)));
+          for (let i = 0; i < n; i++) this.wp.push({ x: Math.random() * W, y: Math.random() * H, s: 0.6 + Math.random() * 0.8, ph: Math.random() * 6.28, z: Math.random() });
         }
-      } else {
-        ctx.strokeStyle = 'rgba(150,178,222,0.75)';
-        ctx.lineWidth = Math.max(1, Math.round(1.4 * dpr));
+      }
+      const vis = Math.round(this.wp.length * lv);
+      const move = dt > 0 && !rm;
+      const wind = T.wind;
+
+      if (T.precip === 'snow') this._drawSnow(ctx, dt, W, H, vis, wind, move);
+      else if (T.precip === 'rain') this._drawRain(ctx, dt, W, H, vis, wind, move, T, ws, lv);
+
+      // Vindbyar: streck som sveper över kartan, och löv under hösten
+      if (!rm && wind >= 0.55) this._drawWind(ctx, dt, W, H, wind * lv, ws, move);
+
+      // Åskblixt i sommarskurar (aldrig vid reducerad rörelse)
+      if (!rm && ws.type === 'skurar' && lv > 0.8 && dt > 0) {
+        ws.nextFlash -= dt;
+        if (ws.nextFlash <= 0) {
+          ws.flash = 0.35;
+          ws.nextFlash = 7 + Math.random() * 12;
+        }
+      }
+      if (ws.flash > 0) {
+        const a = ws.flash > 0.25 ? 0.32 : ws.flash > 0.18 ? 0.05 : ws.flash > 0.1 ? 0.22 : ws.flash * 1.2;
+        ctx.fillStyle = 'rgba(235,240,255,' + a.toFixed(3) + ')';
+        ctx.fillRect(0, 0, W, H);
+        ws.flash -= dt;
+      }
+    }
+
+    _drawSnow(ctx, dt, W, H, vis, wind, move) {
+      const dpr = this.dpr;
+      // Flingornas pixelstorlek följer kartans pixelkonst (2× vid normal zoom)
+      const u = Math.max(1, Math.round(dpr * BM.clamp(this.cam.zoom, 1, 2)));
+      for (let i = 0; i < vis; i++) {
+        const p = this.wp[i];
+        const layer = p.z > 0.7 ? 2 : p.z > 0.3 ? 1 : 0;
+        if (move) {
+          p.y += dt * (18 + 16 * p.s + layer * 14) * dpr;
+          p.x += dt * (Math.sin(this.time * 1.2 + p.ph) * (10 + layer * 6) - wind * 30) * dpr;
+          if (p.y > H) {
+            p.y -= H + 6;
+            p.x = Math.random() * W;
+          }
+          if (p.x < -4) p.x += W + 8;
+          else if (p.x > W + 4) p.x -= W + 8;
+        }
+        const x = Math.round(p.x);
+        const y = Math.round(p.y);
+        if (layer === 2) {
+          // Stora flingor nära kameran: rund flinga med svag skugga för kontrast mot snötäckt mark
+          ctx.fillStyle = 'rgba(70,90,120,0.35)';
+          ctx.fillRect(x - u, y + u * 2, u * 4, u * 2);
+          ctx.fillStyle = 'rgba(255,255,255,0.97)';
+          ctx.fillRect(x - u, y, u * 4, u * 2);
+          ctx.fillRect(x, y - u, u * 2, u * 4);
+        } else if (layer === 1) {
+          ctx.fillStyle = 'rgba(70,90,120,0.3)';
+          ctx.fillRect(x + u, y + u, u * 2, u * 2);
+          ctx.fillStyle = 'rgba(255,255,255,0.92)';
+          ctx.fillRect(x, y, u * 2, u * 2);
+        } else {
+          ctx.fillStyle = 'rgba(240,246,255,0.75)';
+          ctx.fillRect(x, y, u, u);
+        }
+      }
+    }
+
+    _drawRain(ctx, dt, W, H, vis, wind, move, T, ws, lv) {
+      const dpr = this.dpr;
+      const vx = -(0.2 + wind * 0.55);
+      // Två lager: tunna avlägsna droppar och tydligare nära droppar
+      for (let pass = 0; pass < 2; pass++) {
+        ctx.strokeStyle = pass ? 'rgba(190,212,245,0.85)' : 'rgba(140,165,205,0.5)';
+        ctx.lineWidth = Math.max(1, Math.round((pass ? 1.6 : 1) * dpr));
         ctx.beginPath();
-        const vx = -(0.25 + wind * 0.5);
-        for (const p of this.wp) {
-          if (dt > 0 && !this.reducedMotion) {
-            p.y += dt * (520 + 260 * p.s) * dpr;
-            p.x += dt * vx * 520 * dpr;
+        for (let i = 0; i < vis; i++) {
+          const p = this.wp[i];
+          const near = p.z > 0.6;
+          if (near !== !!pass) continue;
+          if (move) {
+            const sp = (near ? 760 : 480) + 220 * p.s;
+            p.y += dt * sp * dpr;
+            p.x += dt * vx * sp * dpr;
             if (p.y > H) {
-              p.y -= H + 20;
+              p.y -= H + 30;
               p.x = Math.random() * W;
             }
             if (p.x < 0) p.x += W;
           }
-          const len = (7 + 6 * p.s) * dpr;
+          const len = (near ? 14 : 7) * (0.8 + 0.4 * p.s) * dpr;
           ctx.moveTo(p.x, p.y);
           ctx.lineTo(p.x + vx * len, p.y + len);
         }
         ctx.stroke();
       }
+      // Stänk på marken: små ringar som vidgas och försvinner
+      if (move) {
+        const rate = T.intensity * lv * (W * H) / (1600 * 900) * 160;
+        ws.splashAcc = (ws.splashAcc || 0) + rate * dt;
+        while (ws.splashAcc >= 1 && ws.splash.length < 260) {
+          ws.splashAcc -= 1;
+          ws.splash.push({ x: Math.random() * W, y: Math.random() * H, t: 0 });
+        }
+        ws.splashAcc = Math.min(ws.splashAcc, 4);
+      }
+      ctx.strokeStyle = 'rgba(205,225,255,0.7)';
+      ctx.lineWidth = Math.max(1, Math.round(dpr));
+      for (let i = ws.splash.length - 1; i >= 0; i--) {
+        const s = ws.splash[i];
+        if (move) s.t += dt;
+        if (s.t > 0.28) {
+          ws.splash.splice(i, 1);
+          continue;
+        }
+        const k = s.t / 0.28;
+        const rx = (2 + k * 5) * dpr;
+        ctx.globalAlpha = 1 - k;
+        ctx.beginPath();
+        ctx.ellipse(s.x, s.y, rx, rx * 0.45, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    _drawWind(ctx, dt, W, H, strength, ws, move) {
+      const dpr = this.dpr;
+      const autumn = this.fstate === 'autumn';
+      if (move) {
+        if (ws.gust.length < 12 * strength && Math.random() < dt * 5 * strength) {
+          ws.gust.push({ x: W + 40 * dpr, y: Math.random() * H, len: (90 + Math.random() * 160) * dpr, sp: (500 + Math.random() * 300) * dpr, ph: Math.random() * 6.28, a: 0 });
+        }
+        if (autumn && ws.leaves.length < 40 * strength && Math.random() < dt * 9 * strength) {
+          const cols = ['#d9822b', '#c5462c', '#e8b23a', '#9c5a2a'];
+          ws.leaves.push({ x: W + 10 * dpr, y: Math.random() * H, vy: (Math.random() - 0.3) * 40 * dpr, sp: (180 + Math.random() * 160) * dpr, ph: Math.random() * 6.28, c: cols[Math.floor(Math.random() * cols.length)] });
+        }
+      }
+      ctx.lineWidth = Math.max(1, Math.round(1.5 * dpr));
+      for (let i = ws.gust.length - 1; i >= 0; i--) {
+        const g = ws.gust[i];
+        if (move) {
+          g.x -= g.sp * dt;
+          g.a = Math.min(1, g.a + dt * 3);
+        }
+        if (g.x + g.len < -20) {
+          ws.gust.splice(i, 1);
+          continue;
+        }
+        ctx.strokeStyle = 'rgba(255,255,255,' + (0.5 * g.a).toFixed(3) + ')';
+        ctx.beginPath();
+        for (let k = 0; k <= 8; k++) {
+          const x = g.x + (g.len * k) / 8;
+          const y = g.y + Math.sin(g.ph + k * 0.7 + this.time * 3) * 4 * dpr;
+          if (k) ctx.lineTo(x, y);
+          else ctx.moveTo(x, y);
+        }
+        ctx.stroke();
+      }
+      const u = Math.max(1, Math.round(1.5 * dpr));
+      for (let i = ws.leaves.length - 1; i >= 0; i--) {
+        const l = ws.leaves[i];
+        if (move) {
+          l.x -= l.sp * dt;
+          l.y += (l.vy + Math.sin(this.time * 4 + l.ph) * 30 * dpr) * dt;
+        }
+        if (l.x < -10) {
+          ws.leaves.splice(i, 1);
+          continue;
+        }
+        const flip = Math.sin(this.time * 7 + l.ph) > 0;
+        ctx.fillStyle = l.c;
+        ctx.fillRect(Math.round(l.x), Math.round(l.y), flip ? u * 2 : u, flip ? u : u * 2);
+      }
+    }
+
+    /** Förberäknad vinjett ('frost' eller 'rain') för aktuell canvasstorlek. */
+    _vignette(kind, W, H) {
+      const ws = this._wx;
+      const k = kind + W + 'x' + H;
+      if (ws.vig[k]) return ws.vig[k];
+      const c = document.createElement('canvas');
+      c.width = W;
+      c.height = H;
+      const g = c.getContext('2d');
+      const grd = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
+      if (kind === 'frost') {
+        grd.addColorStop(0, 'rgba(220,235,255,0)');
+        grd.addColorStop(1, 'rgba(220,235,255,0.32)');
+      } else {
+        grd.addColorStop(0, 'rgba(10,18,32,0)');
+        grd.addColorStop(1, 'rgba(10,18,32,0.38)');
+      }
+      g.fillStyle = grd;
+      g.fillRect(0, 0, W, H);
+      ws.vig = {};
+      ws.vig[k] = c;
+      return c;
     }
 
     /* ---------------- Emittrar (rök) ---------------- */

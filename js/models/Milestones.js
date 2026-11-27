@@ -137,6 +137,15 @@
     next(sim) {
       return BM.MILESTONES[sim.milestones.length] || null;
     },
+    /** Nästa milstolpe som ger rätt att äga fler marksektorer än i dag. */
+    nextLandMilestone(sim) {
+      const max = this.maxSectors(sim);
+      return BM.MILESTONES.find((m) => sim.milestones.indexOf(m.id) < 0 && m.sectors > max) || null;
+    },
+    /** Hur många fler sektorer staden får köpa just nu. */
+    landLeft(sim) {
+      return Math.max(0, this.maxSectors(sim) - sim.world.ownedCount());
+    },
     /** Milstolpen som låser upp en funktion (t.ex. stadsdelar). */
     featureMilestone(f) {
       return BM.MILESTONES.find((m) => m.features && m.features.indexOf(f) >= 0) || null;

@@ -153,6 +153,7 @@
       sim.on('milestone', (m) => {
         this.sound.buyLand();
         this.hud.setMilestoneBadge(true);
+        if (this.tools.tool === 'buyland') this.tools.refreshBuyState();
         this.refreshToolbar();
         this.showMilestoneReached(m);
       });
@@ -168,7 +169,17 @@
         if (quiet[e.ev.type]) this.hud.announce(quiet[e.ev.type]);
       });
       sim.on('burned', () => this.sound.demolish());
-      sim.on('weather', () => this.refreshHud());
+      sim.on('weather', () => {
+        this.refreshHud();
+        // Skärmläsare får veta när vädret slår om
+        const cur = sim.weather.current;
+        const prev = this._lastWx;
+        this._lastWx = cur;
+        if (prev && prev !== cur) {
+          const text = BM.Weather.changeText(prev, cur);
+          if (text) this.hud.announce('Väderomslag: ' + text + '.');
+        }
+      });
       // Verktygsraden visar elnätets och vattennätets läge just nu
       sim.on('day', () => {
         this.citizens.refresh();
@@ -199,7 +210,7 @@
       this.hud.hideInfo();
       this.sound.stopWater();
       this.renderer.canvas.focus({ preventScroll: true });
-      this.hud.announce('Staden ' + sim.cityName + ' är laddad. ' + sim.dateLabel() + '.');
+      this.hud.announce('Staden ' + sim.cityName + ' är laddad. ' + sim.dateLong() + '.');
     }
 
     stop() {
@@ -242,6 +253,7 @@
       // Årstid, väder och fordon (fordonen interpoleras mellan de fasta logiska stegen)
       this.renderer.setSeasonState(BM.Weather.visual(sim));
       this.renderer.weather = sim.weather;
+      this._lastWx = sim.weather.current;
       const alpha = sim.paused ? 1 : BM.clamp(this.acc / step, 0, 1);
       this.renderer.render(dt, { traffic: this.traffic, fleet: sim.fleet, events: sim.events, alpha: alpha, paused: sim.paused, speed: sim.speed });
 
@@ -310,6 +322,31 @@
           const btn = document.querySelector('#categories [data-cat="' + cat + '"]');
           if (btn) btn.focus();
         }
+      }
+    }
+
+    /** Väljer verktyget Köp mark (genväg L, knapp i milstolpepopupen och felmeddelanden). */
+    openBuyLand() {
+      this.hud.activeCat = 'land';
+      if (this.tools.tool !== 'buyland') this.tools.select('buyland');
+      else {
+        this.tools.refreshBuyState();
+        this.refreshToolbar();
+      }
+      if (!BM.Milestones.landLeft(this.sim)) {
+        const nm = BM.Milestones.nextLandMilestone(this.sim);
+        if (nm) this.hud.announce('All mark som milstolpen tillåter är köpt. Mer mark vid milstolpen ' + nm.name + '.');
+      }
+    }
+
+    /** Felmeddelande vid byggförsök. Saknas mark erbjuds en genväg till Köp mark. */
+    failToast(reason) {
+      if (reason === 'Marken är inte köpt') {
+        this.hud.toast('Marken är inte köpt.', { label: 'Köp mark (L)', onClick: () => this.openBuyLand() });
+        this.hud.announce('Marken är inte köpt. Tryck L för att köpa mark.', true);
+      } else {
+        this.hud.toast(reason);
+        this.hud.announce(reason, true);
       }
     }
 
@@ -488,7 +525,7 @@
       const sim = this.sim;
       if (!sim) return;
       const s = sim.stats;
-      const parts = [sim.dateLabel() + '.', 'Väder: ' + BM.Weather.label(sim.weather) + '.'];
+      const parts = [sim.dateLong() + '.', 'Väder: ' + BM.Weather.label(sim.weather) + '.'];
       parts.push('Kassa ' + BM.formatMoney(sim.cash) + ', ' + BM.formatNumber(s.population) + ' invånare' + (s.population ? ', trivsel ' + Math.round(s.happiness) + ' procent' : '') + '.');
       if (s.snow && s.snow.snowy) parts.push(Math.round(s.snow.share * 100) + ' procent av vägarna har oplogad snö.');
       if (s.power.shortage) parts.push('Elbrist i elnätet.');
@@ -582,7 +619,8 @@
       html += '<p class="ms-reached-lead">' + BM.iconImg('star', '', 3) + '<span>' + esc(sim.cityName) + ' har nått milstolpen <strong>' + esc(m.name) + '</strong>!</span></p>';
       html += '<ul class="ms-perks">';
       html += '<li>' + BM.iconImg('money') + '<span>Statsbidrag <strong class="gold">' + BM.formatMoney(m.grant) + '</strong> har betalats ut.</span></li>';
-      html += '<li>' + BM.iconImg('land') + '<span>Du får nu äga upp till <strong>' + m.sectors + '</strong> marksektorer.</span></li>';
+      const owned = sim.world.ownedCount();
+      html += '<li>' + BM.iconImg('land') + '<span>Du får nu äga upp till <strong>' + m.sectors + '</strong> marksektorer – du äger ' + owned + '.' + (owned < m.sectors ? ' <strong class="gold">' + (m.sectors - owned) + ' ny' + (m.sectors - owned > 1 ? 'a' : '') + ' sektor' + (m.sectors - owned > 1 ? 'er' : '') + ' kan köpas!</strong>' : '') + '</span></li>';
       html += '</ul>';
       const sc = BM.MILESTONE_SCENARIOS[m.id] || [];
       if (sc.length) {
@@ -607,11 +645,15 @@
           wide: true,
           actions: [
             { label: 'Visa alla milstolpar', value: 'all' },
+            ...(owned < m.sectors ? [{ label: 'Köp mark', value: 'land' }] : []),
             { label: 'Fortsätt spela', kind: 'primary', value: 'play' }
           ]
         })
         .then((res) => {
-          if (res === 'play' && !wasPaused && sim === this.sim && sim.paused) this.togglePause();
+          if (res === 'land' && sim === this.sim) {
+            if (!wasPaused && sim.paused) this.togglePause();
+            this.openBuyLand();
+          } else if (res === 'play' && !wasPaused && sim === this.sim && sim.paused) this.togglePause();
           else if (res === 'all') this.openMilestones();
           else if (sim === this.sim) this.hud.announce('Spelet är fortfarande pausat. Tryck mellanslag för att fortsätta.');
         });

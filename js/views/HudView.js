@@ -178,7 +178,8 @@
         lv.pop2 = pop;
       }
       const date = sim.dateLabel();
-      if (lv.date !== date) {
+      const dateChanged = lv.date !== date;
+      if (dateChanged) {
         $('date-val').textContent = date;
         lv.date = date;
       }
@@ -188,13 +189,13 @@
       const tr = Math.round(wx.temp);
       const temp = (tr > 0 ? '+' : tr < 0 ? '−' : '') + Math.abs(tr) + ' °C';
       const wtxt = wt.name + ' ' + temp + (wx.snowDepth > 0.5 ? ' · ' + Math.round(wx.snowDepth) + ' cm snö' : '');
+      if (dateChanged || lv.weather !== wtxt) $('stat-date').setAttribute('aria-label', 'Datum och väder: ' + sim.dateLong() + '. ' + BM.Weather.label(wx));
       if (lv.weather !== wtxt) {
         $('weather-text').textContent = wtxt;
         if (lv.wicon !== wt.icon) {
           $('weather-icon').src = BM.iconURL(wt.icon, 2);
           lv.wicon = wt.icon;
         }
-        $('stat-date').setAttribute('aria-label', 'Datum och väder: ' + date + '. ' + BM.Weather.label(wx));
         $('weather-val').title = BM.Weather.label(wx);
         lv.weather = wtxt;
       }
@@ -337,8 +338,10 @@
           b.setAttribute('aria-expanded', String(this.activeCat === cat.id));
           b.setAttribute('aria-controls', 'subtools');
         } else b.setAttribute('aria-pressed', String(activeTool === cat.tools[0]));
-        b.setAttribute('aria-label', cat.label + (cat.direct ? ' (X)' : ''));
-        b.innerHTML = '<img class="tool-img" src="' + this.sp.toolIcon(cat.icon) + '" alt="" aria-hidden="true"><span class="tool-label">' + esc(cat.label) + '</span>';
+        const landLeft = cat.id === 'land' && sim ? BM.Milestones.landLeft(sim) : 0;
+        b.setAttribute('aria-label', cat.label + (cat.direct ? ' (X)' : '') + (landLeft ? ', ' + landLeft + ' marksektor' + (landLeft > 1 ? 'er' : '') + ' kan köpas (L)' : ''));
+        b.innerHTML = '<img class="tool-img" src="' + this.sp.toolIcon(cat.icon) + '" alt="" aria-hidden="true"><span class="tool-label">' + esc(cat.label) + '</span>' + (landLeft ? '<span class="cat-badge" aria-hidden="true">+' + landLeft + '</span>' : '');
+        if (landLeft) b.title = landLeft + ' ny' + (landLeft > 1 ? 'a' : '') + ' marksektor' + (landLeft > 1 ? 'er' : '') + ' kan köpas (L)';
         b.addEventListener('click', () => this.h.onCategory(cat.id));
         cats.appendChild(b);
       }
@@ -487,9 +490,22 @@
     }
 
     /* ---------------- Toast, skärmläsare, markörtips ---------------- */
-    toast(text) {
+    /** Kort meddelande. action: { label, onClick } ger en knapp i meddelandet. */
+    toast(text, action) {
       const el = $('toast');
       el.textContent = text;
+      if (action) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn small toast-action';
+        b.textContent = action.label;
+        b.addEventListener('click', () => {
+          el.hidden = true;
+          action.onClick();
+        });
+        el.appendChild(b);
+      }
+      el.classList.toggle('has-action', !!action);
       el.hidden = false;
       el.classList.remove('show');
       void el.offsetWidth;
@@ -497,7 +513,7 @@
       clearTimeout(this._toastTimer);
       this._toastTimer = setTimeout(() => {
         el.hidden = true;
-      }, 2600);
+      }, action ? 5000 : 2600);
     }
 
     announce(text, assertive) {

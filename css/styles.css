@@ -2269,3 +2269,51 @@ body.hc .cz-meter .bad {
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
+
+/* Mark: märke på kategorin och knapp i meddelanden */
+.cat-btn {
+  position: relative;
+}
+.cat-badge {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  min-width: 22px;
+  padding: 1px 5px;
+  border-radius: 9px;
+  background: var(--gold);
+  color: #1d150c;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 16px;
+  text-align: center;
+  box-shadow: 0 0 0 2px #15110e;
+  animation: badgePulse 1.6s ease-in-out 3;
+}
+@keyframes badgePulse {
+  50% {
+    transform: scale(1.2);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cat-badge {
+    animation: none;
+  }
+}
+.toast.has-action:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.toast-action {
+  flex: none;
+}
+body.rm .cat-badge {
+  animation: none;
+}
+
+
+/* Datum: siffrorna tar lika stor plats så att toppraden inte hoppar */
+#date-val {
+  font-variant-numeric: tabular-nums;
+}

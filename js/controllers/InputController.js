@@ -234,6 +234,9 @@
         case 'KeyM':
           g.toggleMute();
           break;
+        case 'KeyL':
+          g.openBuyLand();
+          break;
         case 'KeyN':
           g.toggleNotifications();
           break;

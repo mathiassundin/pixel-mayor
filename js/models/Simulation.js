@@ -94,8 +94,13 @@
     get season() {
       return BM.seasonOf(this.date.month);
     }
+    /** Kort datum för toppraden, t.ex. "12 mar, År 1 (Vår)". */
     dateLabel() {
-      return C.MONTHS[this.date.month] + ', År ' + this.date.year + ' (' + this.season.name + ')';
+      return this.date.day + ' ' + C.MONTHS[this.date.month].toLowerCase() + ', År ' + this.date.year + ' (' + this.season.name + ')';
+    }
+    /** Utskrivet datum för skärmläsare, t.ex. "12 mars år 1, vår". */
+    dateLong() {
+      return this.date.day + ' ' + C.MONTHS_LONG[this.date.month] + ' år ' + this.date.year + ', ' + this.season.name.toLowerCase();
     }
     shortDate() {
       return this.date.day + ' ' + C.MONTHS[this.date.month] + ' År ' + this.date.year;
