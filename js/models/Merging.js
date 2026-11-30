@@ -93,7 +93,7 @@
         occ: occ,
         happy: mix('happy'),
         edu: mix('edu'),
-        constr: 5,
+        constr: BM.GROWTH.merge,
         variant: a.variant,
         age: Math.max(a.age, b.age)
       };

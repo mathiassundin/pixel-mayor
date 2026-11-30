@@ -40,6 +40,8 @@
       this.loans = BM.Loans.normalize(meta.loans);
       this.onboarding = BM.Onboarding.normalize(meta.onboarding);
       this.people = BM.Population.normalize(meta.people) || BM.Population.create();
+      // Nya städer börjar med några nybyggare som väntar på de första husen
+      this.growth = meta.growth || meta.tick ? BM.Growth.normalize(meta.growth) : BM.Growth.create();
       this.history = meta.history || [];
       this.notifications = new BM.NotificationLog();
       if (meta.notifications) this.notifications.load(meta.notifications);
@@ -709,6 +711,7 @@
       let comJobs = 0;
       let offJobs = 0;
       let indJobs = 0;
+      let jobs = 0;
       let happySum = 0;
       let eduSum = 0;
       for (const b of this.world.buildings.values()) {
@@ -720,12 +723,14 @@
           pop += b.occ;
           happySum += b.happy * b.occ;
           eduSum += (b.edu || 0) * b.occ;
-        } else if (b.constr > 0) continue;
-        else if (def.kind === 'com') comJobs += cap;
-        else if (def.kind === 'off') offJobs += cap;
-        else if (def.kind === 'ind') indJobs += cap;
+        } else {
+          // Efterfrågan räknar även med det som byggs. Jobben finns först när bygget är klart.
+          jobs += BM.Growth.usableCap(b);
+          if (def.kind === 'com') comJobs += cap;
+          else if (def.kind === 'off') offJobs += cap;
+          else if (def.kind === 'ind') indJobs += cap;
+        }
       }
-      const jobs = comJobs + offJobs + indJobs;
       const workers = pop * 0.6;
       const s = this.stats;
       s.population = pop;
@@ -809,6 +814,8 @@
       const feeMood = this.feeMood();
       // Ingen brottslighet innan polisstationer går att bygga
       const crimeOn = BM.Milestones.isUnlocked(this, 'police_s');
+      const G = BM.GROWTH;
+      const day = BM.Growth.beginDay(this);
       let mayorExists = false;
       for (const b of w.buildings.values()) {
         const def = BM.BUILDINGS[b.type];
@@ -833,7 +840,7 @@
         // Utbildning och brottslighet (bostäder)
         if (def.kind === 'res') {
           const target = BM.Services.eduTarget(b);
-          b.edu = b.edu < target ? Math.min(target, b.edu + 0.02) : Math.max(target, b.edu - 0.01);
+          b.edu = b.edu < target ? Math.min(target, b.edu + G.eduUp) : Math.max(target, b.edu - G.eduDown);
           const base = 0.05 + b.level * 0.03 + s.unemployment * 0.3 + (prof === 'dense' ? 0.04 : 0);
           b.crime = crimeOn ? base * (1 - 0.85 * (cov.police || 0)) : 0;
         }
@@ -853,26 +860,33 @@
         const dem = s.demand[def.kind];
         const maxLv = this.maxLevel(b);
         const speed = prof === 'dense' ? 1.5 : 1;
-        // Utveckling (nivåhöjning) enligt stadsdelens regler
-        if (b.level < maxLv) {
+        // Utveckling (nivåhöjning) enligt stadsdelens regler och stadens växttakt
+        if (b.level < maxLv && BM.Growth.canStart(day, b)) {
+          const chance = G.levelChance[b.level];
+          const start = () => {
+            if (rnd() >= (chance[0] + dem * chance[1]) * speed) return;
+            const capBefore = BM.levelStats(b).cap;
+            this.levelUp(b);
+            BM.Growth.started(day, b, capBefore);
+          };
+          const ripe = b.levelAge > G.levelAge[b.level];
           if (b.level === 0) {
             const eduOk = def.kind !== 'off' || s.education >= 0.1;
             // Butiker, kontor och industri byggs först när någon har flyttat in i staden
             const popOk = def.kind === 'res' || s.population > 0;
-            if (b.powered && dem > 0 && eduOk && popOk && rnd() < (0.05 + dem * 0.12) * speed) this.levelUp(b);
+            if (b.powered && dem > 0 && eduOk && popOk) start();
           } else if (b.level === 1) {
             const popReq = def.kind === 'res' ? 0 : def.kind === 'com' ? 120 : def.kind === 'off' ? 600 : 80;
-            if (b.powered && b.watered && b.happy >= 55 && dem > 0.05 && b.levelAge > 25 && s.population >= popReq && rnd() < (0.015 + dem * 0.04) * speed) this.levelUp(b);
+            if (b.powered && b.watered && b.happy >= 55 && dem > 0.05 && ripe && s.population >= popReq) start();
           } else if (b.level === 2) {
             const popReq = def.kind === 'res' ? 250 : def.kind === 'com' ? 600 : def.kind === 'off' ? 1500 : 450;
-            let ok = b.powered && b.watered && b.happy >= 68 && dem > 0.15 && b.levelAge > 45 && s.population >= popReq;
+            let ok = b.powered && b.watered && b.happy >= 68 && dem > 0.15 && ripe && s.population >= popReq;
             if (def.kind === 'res') ok = ok && b.edu >= 0.15;
             if (def.kind === 'off') ok = ok && s.education >= 0.35;
             if (prof === 'green' && def.kind === 'res') ok = ok && pol < 0.15 && (w.greenery(b.x, b.y, 3) >= 3 || (cov.park || 0) > 0.5);
-            if (ok && rnd() < (0.008 + dem * 0.025) * speed) this.levelUp(b);
+            if (ok) start();
           } else if (b.level === 3 && def.kind === 'res') {
-            const ok = b.powered && b.watered && b.happy >= 74 && dem > 0.1 && b.levelAge > 60 && s.population >= 1500 && b.edu >= 0.35;
-            if (ok && rnd() < (0.006 + dem * 0.02) * speed) this.levelUp(b);
+            if (b.powered && b.watered && b.happy >= 74 && dem > 0.1 && ripe && s.population >= 1500 && b.edu >= 0.35) start();
           }
         }
 
@@ -881,20 +895,36 @@
           let cap = BM.levelStats(b).cap;
           if (def.kind === 'res') {
             let desired = cap;
-            if (!b.powered) desired *= 0.25;
-            if (!b.watered && b.level >= 2) desired *= 0.7;
-            if (b.happy < 35) desired *= 0.6;
-            if (dem < -0.4) desired *= 0.85;
+            // Vid ett avbrott bor invånarna kvar en tid. De som sedan flyttar ut kommer tillbaka när felet är löst.
+            const outage = !b.powered || (!b.watered && b.level >= 2);
+            b.outDays = outage ? (b.outDays || 0) + 1 : Math.max(0, Math.min(G.outageDays, b.outDays || 0) - 1);
+            if (outage && b.outDays > G.outageDays) {
+              if (!b.powered) desired *= 0.25;
+              if (!b.watered && b.level >= 2) desired *= 0.7;
+            }
+            const livable = Math.round(desired);
+            // Missnöjet under ett avbrott och strax efter får ingen att flytta för gott
+            if (!b.outDays) {
+              if (b.happy < 35) desired *= 0.6;
+              if (dem < -0.4) desired *= 0.85;
+            }
             desired = Math.round(desired);
-            if (b.occ < desired) {
+            if (b.occ < desired && !outage) {
               const before = b.occ;
-              b.occ = Math.min(desired, b.occ + 1 + rnd.int(Math.ceil(cap * 0.15)));
+              b.occ += BM.Growth.moveIn(this, day, Math.min(desired - b.occ, 1 + rnd.int(Math.ceil(cap * 0.15))));
               if (before === 0 && b.occ > 0 && !this.flags.firstResident) {
                 this.flags.firstResident = true;
                 this.notify('milestone', 'De första invånarna har flyttat in i ' + this.cityName + '!', b.x, b.y);
               }
             } else if (b.occ > desired) {
-              b.occ = Math.max(desired, b.occ - 1 - rnd.int(Math.ceil(cap * 0.08)));
+              if (b.occ > livable) {
+                // Avbrott: hushållen lämnar huset ett i taget och väntar på att få komma tillbaka
+                if (rnd() < G.outageMove) {
+                  const left = Math.min(1, b.occ - livable);
+                  this.growth.waiting += left;
+                  b.occ -= left;
+                }
+              } else b.occ = Math.max(desired, b.occ - 1 - rnd.int(Math.ceil(cap * 0.08)));
             }
           } else {
             // Kontor arbetar med lägre kapacitet om staden saknar utbildning
@@ -906,6 +936,7 @@
           }
         }
       }
+      BM.Growth.endDay(this, day);
       this.mayorHouse.built = mayorExists;
       this.updateDemand();
       // Befolkningsnotiser
@@ -932,7 +963,7 @@
       if (b.level >= def.levels.length - 1) return;
       b.level++;
       b.levelAge = 0;
-      b.constr = b.level === 1 ? 3 : 5;
+      b.constr = BM.GROWTH.constr[b.level];
       this.netDirty = true;
       this.emit('levelup', b);
     }
@@ -971,11 +1002,14 @@
         upBuild: 0, upService: 0, upTransit: 0, upLeisure: 0, upRoads: 0, upBridges: 0, upLines: 0, upPipes: 0,
         loanAmort: 0, loanInterest: 0
       };
+      // Hur stor del av underlaget som betalar varje månad, per avgift och taxa
+      const use = {};
+      for (const k of BM.FEE_KEYS.concat(BM.UTILITY_KEYS)) use[k.key] = k.use || 1;
       const feeMap = { school: 'feeSchool', health: 'feeHealth', rescue: 'feeRescue', depot: 'feeDepot', culture: 'feeCulture', sport: 'feeSport' };
       for (const b of w.buildings.values()) {
         const def = BM.BUILDINGS[b.type];
         if (def.growable) {
-          if (b.constr > 0 || b.level === 0) continue;
+          if (b.level === 0) continue;
           if (def.kind === 'res') B.incRes += BM.taxYield(b, this.taxFor(b, 'residential'));
           else if (def.kind === 'com') B.incCom += BM.taxYield(b, this.taxFor(b, 'commercial'));
           else if (def.kind === 'off') B.incOff += BM.taxYield(b, this.taxFor(b, 'office'));
@@ -984,20 +1018,20 @@
         }
         const levelMult = def.maxLevel ? 1 + 0.5 * ((b.level || 1) - 1) : 1;
         if (def.kind === 'service' || def.kind === 'edu') B.upService += (def.upkeep || 0) * levelMult;
-        else if (def.kind === 'transit') B.upTransit += (def.upkeep || 0) + (b.line ? b.line.buses * 35 : 0);
+        else if (def.kind === 'transit') B.upTransit += (def.upkeep || 0) + (b.line ? b.line.buses * BM.BUS_UPKEEP : 0);
         else if (def.kind === 'leisure') B.upLeisure += def.upkeep || 0;
         else B.upBuild += def.upkeep || 0;
         if (def.service && b.constr === 0) {
           const svc = def.service;
-          if (svc.key === 'garbage') B.utilGarbage += (b.served || 0) * tx.utilities.garbage;
+          if (svc.key === 'garbage') B.utilGarbage += (b.served || 0) * tx.utilities.garbage * use.garbage;
           else if (svc.key === 'transit') continue;
-          else if (svc.fee && feeMap[svc.fee]) B[feeMap[svc.fee]] += (b.served || 0) * tx.fees[svc.fee] * (svc.key === 'sport' ? 0.25 : 1);
+          else if (svc.fee && feeMap[svc.fee]) B[feeMap[svc.fee]] += (b.served || 0) * tx.fees[svc.fee] * use[svc.fee];
         }
       }
       B.incTransit = ((this.stats.transit && this.stats.transit.riders) || 0) * tx.fees.transit;
-      B.utilPower = (this.stats.power.served || 0) * tx.utilities.power;
-      B.utilWater = (this.stats.water.served || 0) * tx.utilities.water;
-      B.utilSewage = (this.stats.water.treated || 0) * tx.utilities.sewage;
+      B.utilPower = (this.stats.power.served || 0) * tx.utilities.power * use.power;
+      B.utilWater = (this.stats.water.served || 0) * tx.utilities.water * use.water;
+      B.utilSewage = (this.stats.water.treated || 0) * tx.utilities.sewage * use.sewage;
       const I = BM.INFRA;
       let roads = 0;
       for (let i = 0; i < w.n; i++) {
@@ -1157,6 +1191,7 @@
           onboarding: Object.assign({}, this.onboarding),
           loans: BM.Loans.serialize(this.loans),
           people: BM.Population.serialize(this.people),
+          growth: BM.Growth.serialize(this.growth),
           stats: { population: Math.round(this.stats.population), happiness: Math.round(this.stats.happiness), education: Math.round(this.stats.education * 100) },
           tick: this.tick,
           grid: {
@@ -1263,6 +1298,7 @@
         onboarding: data.onboarding || BM.Onboarding.inferFromSave(data),
         loans: data.loans,
         people: data.people,
+        growth: data.growth || {},
         tick: data.tick
       });
       // Zoner utan stadsdel (från äldre sparfiler) rensas

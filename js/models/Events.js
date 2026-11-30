@@ -399,6 +399,7 @@
       const name = BM.buildingName(b);
       // Andra händelser i byggnaden upphör
       for (const e of sim.events.filter((x) => x.bid === b.id || x.prod === b.id)) this.remove(sim, e);
+      BM.Growth.displace(sim, b);
       w.removeBuilding(b.id);
       const ruin = w.addBuilding('ruin', b.x, b.y, { w: b.w, h: b.h, constr: 0, was: name });
       sim.netDirty = true;

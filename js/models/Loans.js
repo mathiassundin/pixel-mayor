@@ -9,9 +9,9 @@
    * Varje lånetyp kan vara aktiv en gång åt gången, alltså högst tre aktiva lån.
    */
   BM.LOANS = [
-    { id: 'crisis', name: 'Litet krislån', amount: 20000, months: 24, rate: 0.12, milestone: 0, desc: 'En snabb livlina som täcker de närmaste månadernas drift.' },
-    { id: 'municipal', name: 'Mellanstort kommunlån', amount: 60000, months: 36, rate: 0.09, milestone: 2, desc: 'Räcker till ett nytt kraftverk eller flera servicebyggnader.' },
-    { id: 'development', name: 'Stort utvecklingslån', amount: 200000, months: 48, rate: 0.06, milestone: 4, desc: 'För stora satsningar som universitet, kärnkraft och nya stadsdelar.' }
+    { id: 'crisis', name: 'Litet krislån', amount: 20000, months: 48, rate: 0.12, milestone: 0, desc: 'En snabb livlina som täcker de närmaste månadernas drift.' },
+    { id: 'municipal', name: 'Mellanstort kommunlån', amount: 60000, months: 72, rate: 0.09, milestone: 2, desc: 'Räcker till ett nytt kraftverk eller flera servicebyggnader.' },
+    { id: 'development', name: 'Stort utvecklingslån', amount: 200000, months: 96, rate: 0.06, milestone: 4, desc: 'För stora satsningar som universitet, kärnkraft och nya stadsdelar.' }
   ];
 
   BM.Loans = {

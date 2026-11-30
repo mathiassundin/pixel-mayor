@@ -626,6 +626,7 @@
           if (b && !removed.has(b.id)) {
             removed.add(b.id);
             refund += BM.refundOf(b);
+            BM.Growth.displace(sim, b);
             w.removeBuilding(b.id);
             this.r.spawnDust(b.x, b.y, b.w, b.h);
             if (this.g.selectedId === b.id) this.g.clearSelection();
@@ -677,6 +678,7 @@
       if (!b) return;
       const refund = BM.refundOf(b);
       const name = BM.buildingName(b);
+      BM.Growth.displace(this.sim, b);
       this.world.removeBuilding(id);
       this.sim.cash += refund;
       this.sim.markNetworksDirty();

@@ -82,6 +82,13 @@
         '<div class="cz-tile">' + BM.iconImg('coin') + '<span class="cz-k">Arbetslöshet</span><span class="cz-v">' + pct(d.unemployment) + ' <small class="' + um.cls + '">' + (d.unemployment < 0.05 ? 'Låg' : d.unemployment < 0.15 ? 'Måttlig' : 'Hög') + '</small></span></div>';
       h += '</div>';
 
+      // Inflyttning och vad som bromsar den
+      const mv = d.moving;
+      h +=
+        '<div class="cz-move ' + mv.cls + '">' + BM.iconImg('people', '', 3) + '<div><strong>Inflyttning: upp till ' + BM.formatNumber(mv.perMonth) + ' nya invånare i månaden</strong>' +
+        '<span class="cz-move-facts">' + BM.formatNumber(mv.free) + ' lediga bostadsplatser, även i hus som byggs' + (mv.waiting ? ' · ' + BM.formatNumber(mv.waiting) + ' väntar på bostad' : '') + '</span>' +
+        '<span>' + esc(mv.text) + '</span></div></div>';
+
       if (!d.population) {
         h += '<p class="cz-empty">' + BM.iconImg('info') + ' Ingen bor i staden ännu. Bygg vägar, el och vatten och zona bostäder – sedan flyttar de första invånarna in och berättar vad de tycker.</p>';
       } else {

@@ -21,7 +21,7 @@
 
     // Simulering
     TICKS_PER_SEC: 10,
-    TICKS_PER_DAY: 12, // 1,2 s per speldag vid 1x
+    TICKS_PER_DAY: 20, // 2 s per speldag vid 1x, alltså en minut per månad
     DAYS_PER_MONTH: 30,
     START_CASH: 50000, // räcker till vägar, el, vatten och de första kvarteren – sedan får skatterna bära staden
     AUTOSAVE_MS: 60000,

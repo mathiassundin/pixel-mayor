@@ -31,6 +31,9 @@
         icon: 'district',
         html:
           '<p>Husen växer av sig själva när de har el, vatten, god trivsel och det finns efterfrågan. För de högsta nivåerna krävs även skolor. Obebyggda tomter kan bytas till en annan zon eller ersättas av en servicebyggnad.</p>' +
+          '<h4>Inflyttning</h4>' +
+          '<p>Nya invånare flyttar in i jämn takt. Takten ökar när folk trivs, det finns jobb och staden växer. Nya bostadshus byggs först när de färdiga börjar fyllas, så fler tomter än staden behöver gör inte att den växer snabbare. Planera hellre kvarteren i lugn och ro.</p>' +
+          '<ul><li>Klicka på <strong>Invånare</strong> i toppraden för att se takten, lediga bostäder och vad som bromsar inflyttningen.</li><li>De som förlorar sin bostad vid en brand, en rivning eller ett långt avbrott väntar på en ny och flyttar in före alla andra. Dröjer det länge ger några upp. Du kan alltså bygga om utan att tappa dem direkt.</li></ul>' +
           '<h4>Sammanslagning</h4>' +
           '<p>Två likadana hus intill varandra kan slås samman till en större byggnad på två rutor. Den rymmer ' + more + ' % fler än två enskilda hus och ger högre skatt per person. Husen behöver:</p>' +
           '<ul><li>samma typ och nivå, minst nivå ' + M.minLevel + ', och ligga i samma stadsdel</li><li>el, vatten och minst ' + M.minHappy + ' % trivsel</li><li>efterfrågan på fler bostäder, butiker, kontor eller industrier</li></ul>' +
@@ -66,6 +69,7 @@
         icon: 'coin',
         html:
           '<p>Varje månad får staden skatter, avgifter och taxor, och betalar drift för allt du har byggt. Prognosen bredvid kassan visar om du går plus (▲) eller minus (▼). Detaljerna finns i budgeten (B).</p>' +
+          '<p>Nästan alla byggnader kostar pengar varje månad, och service betalar sig sällan själv. Bygg det som behövs mest först, placera det så att många nås och spara till de stora byggnaderna. En byggnads driftskostnad visas när du klickar på den. Du kan bygga även när spelet är pausat (mellanslag).</p>' +
           '<h4>Skattejustering</h4><p>Reglagen för skatter, avgifter och taxor låses upp vid milstolpen ' + BM.Milestones.featureMilestone('taxes').name + '. Höga skatter ger mer pengar på kort sikt, men sänker trivseln och bromsar inflyttningen. Höga avgifter minskar servicebyggnadernas räckvidd.</p>' +
           '<h4>Kommunala lån</h4><p>Lån är låsta tills kassan når 0 kr första gången. Upplåsta lån förblir upplåsta och kan tas igen när de är betalda. Du kan ha ett av varje typ, alltså högst ' + BM.Loans.MAX_ACTIVE + ' samtidigt:</p><ul>' + loans + '</ul>' +
           '<p>Amortering och ränta dras automatiskt varje månad. Du kan när som helst betala av resten och slippa framtida ränta.</p>'

@@ -158,6 +158,7 @@
 
       return {
         people: BM.Population.summary(sim),
+        moving: BM.Growth.status(sim),
         population: s.population,
         happiness: s.population ? s.happiness / 100 : 0,
         education: s.education || 0,

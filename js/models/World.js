@@ -194,7 +194,7 @@
         level: o.level != null ? o.level : def.growable ? 0 : 1,
         occ: o.occ || 0,
         happy: o.happy != null ? o.happy : 60,
-        constr: o.constr != null ? o.constr : def.growable ? 0 : 4,
+        constr: o.constr != null ? o.constr : def.growable ? 0 : BM.Growth.siteDays(def),
         variant: o.variant != null ? o.variant : Math.floor(BM.hash2(x, y, 77) * (def.variants || 1)),
         age: o.age || 0,
         levelAge: o.levelAge || 0,

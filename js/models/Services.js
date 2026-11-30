@@ -175,11 +175,11 @@
         const fullCap = BM.serviceCapacity(def, p.level);
         // Trivseln bland elevernas hushåll avgör om kommunen bygger ut
         const localHappy = p.happyN ? p.happySum / p.happyN : 0;
-        if (p.demand >= fullCap * 0.85 && p.level < def.maxLevel) p.pressureDays = Math.min(30, (p.pressureDays || 0) + dayStep);
+        if (p.demand >= fullCap * 0.85 && p.level < def.maxLevel) p.pressureDays = Math.min(BM.GROWTH.schoolPressure, (p.pressureDays || 0) + dayStep);
         else p.pressureDays = Math.max(0, (p.pressureDays || 0) - dayStep);
-        if ((p.pressureDays || 0) >= 30 && localHappy >= 45 && sim.cash >= 0) {
+        if ((p.pressureDays || 0) >= BM.GROWTH.schoolPressure && localHappy >= 45 && sim.cash >= 0) {
           p.level++;
-          p.constr = 5;
+          p.constr = BM.GROWTH.schoolFloor;
           p.pressureDays = 0;
           sim.netDirty = true;
           sim.notify('school', def.name + ' har byggts ut till ' + p.level + ' våningar och tar nu emot ' + BM.formatNumber(BM.serviceCapacity(def, p.level)) + ' ' + def.service.unit + '.', p.x, p.y);

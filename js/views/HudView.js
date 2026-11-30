@@ -642,7 +642,7 @@
       if (near >= 1) row('Ruin i närheten', '<span class="bad">−' + Math.round(near) + ' trivsel</span>');
       constr();
       if (b.level === 0) {
-        row('Status', !b.powered ? '<span class="bad">Väntar på el</span>' : def.kind !== 'res' && sim.stats.population <= 0 ? '<span class="warn">Väntar på att de första invånarna flyttar in</span>' : 'Väntar på efterfrågan');
+        row('Status', !b.powered ? '<span class="bad">Väntar på el</span>' : def.kind !== 'res' && sim.stats.population <= 0 ? '<span class="warn">Väntar på att de första invånarna flyttar in</span>' : sim.stats.demand[def.kind] <= 0 ? 'Väntar på efterfrågan' : def.kind === 'res' && BM.Growth.freeHomes(sim) >= BM.Growth.freeLimit(sim) ? 'Byggs när de färdiga husen börjar fyllas' : 'Byggs snart');
       } else {
         const cap = lv.cap;
         if (def.kind === 'res') row('Invånare', Math.round(b.occ) + '/' + cap);
@@ -673,6 +673,9 @@
         if (!b.watered) tips.push('vatten');
         if (b.happy < (b.level === 1 ? 55 : b.level === 2 ? 68 : 74)) tips.push('högre trivsel');
         if (def.kind === 'res' && b.level >= 2 && (b.edu || 0) < (b.level === 2 ? 0.15 : 0.35)) tips.push('skolor');
+        const wait = BM.GROWTH.levelAge[b.level] - b.levelAge;
+        if (!tips.length && wait > 0) tips.push('tid, ca ' + wait + ' dagar till');
+        if (!tips.length && def.kind === 'res' && BM.Growth.freeHomes(sim) >= BM.Growth.freeLimit(sim)) tips.push('färre lediga bostäder i staden');
         if (tips.length) row('För att växa', '<span class="muted">behövs ' + tips.join(', ') + '</span>');
       } else if (b.level >= maxLv && b.level > 0 && maxLv < def.levels.length - 1) {
         row('Höjdgräns', '<span class="muted">Stadsdelens regler tillåter max nivå ' + maxLv + '</span>');
@@ -693,7 +696,7 @@
       const tr = sim.stats.transit || {};
       row('Resenärer i staden', BM.formatNumber(tr.riders || 0) + ' resor/mån');
       if (def.powerUse) row('El', b.powered ? yes : no + ' <span class="muted">(färre bussar)</span>');
-      row('Driftskostnad', '<span class="bad">' + BM.formatMoney(def.upkeep + (line ? line.buses * 35 : 0)) + '/mån</span>');
+      row('Driftskostnad', '<span class="bad">' + BM.formatMoney(def.upkeep + (line ? line.buses * BM.BUS_UPKEEP : 0)) + '/mån</span>');
     } else if (def.kind === 'service' || def.kind === 'edu' || def.kind === 'leisure' || def.kind === 'transit') {
       const svc = def.service;
       constr();
@@ -722,7 +725,7 @@
       if (def.water) row('Vatten', b.watered ? yes : no);
       knowledge();
       if (b.eff != null && b.eff < 0.99 && b.constr === 0) row('Effektivitet', '<span class="warn">' + Math.round(b.eff * 100) + ' %</span>');
-      if (def.kind === 'edu' && b.level < def.maxLevel) row('Utbyggnad', b.pressureDays > 0 ? '<span class="ok">Elevtrycket ökar (' + Math.min(30, b.pressureDays) + '/30 dagar)</span>' : '<span class="muted">Byggs ut på höjden vid fullt elevunderlag</span>');
+      if (def.kind === 'edu' && b.level < def.maxLevel) row('Utbyggnad', b.pressureDays > 0 ? '<span class="ok">Elevtrycket ökar (' + Math.min(BM.GROWTH.schoolPressure, b.pressureDays) + '/' + BM.GROWTH.schoolPressure + ' dagar)</span>' : '<span class="muted">Byggs ut på höjden vid fullt elevunderlag</span>');
       const up = (def.upkeep || 0) * (def.maxLevel ? 1 + 0.5 * ((b.level || 1) - 1) : 1);
       row('Driftskostnad', up ? '<span class="bad">' + BM.formatMoney(up) + '/mån</span>' : '<span class="ok">0 kr</span>');
     } else if (def.kind === 'treatment') {

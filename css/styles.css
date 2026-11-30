@@ -1584,7 +1584,7 @@ table.eco tr.sum td {
 }
 .slider-row {
   display: grid;
-  grid-template-columns: minmax(150px, 1.2fr) minmax(120px, 2fr) 84px;
+  grid-template-columns: minmax(150px, 1.2fr) minmax(100px, 2fr) 148px;
   grid-template-areas: 'l s o' '. h h';
   align-items: center;
   column-gap: 10px;
@@ -1711,7 +1711,7 @@ table.eco tr.sum td {
 }
 @media (max-width: 600px) {
   .slider-row {
-    grid-template-columns: 1fr 70px;
+    grid-template-columns: 1fr 140px;
     grid-template-areas: 'l o' 's s' 'h h';
   }
   .district-picker {
@@ -2377,6 +2377,45 @@ body.rm .cat-badge {
 }
 .citizens .cz-tiles {
   grid-template-columns: repeat(auto-fit, minmax(116px, 1fr));
+}
+.cz-move {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid #59504a;
+  border-left: 4px solid #59504a;
+  color: var(--ink);
+  font-size: 14px;
+}
+.citizens .cz-tile .cz-k {
+  letter-spacing: -0.3px;
+}
+.cz-move > div {
+  display: grid;
+  gap: 2px;
+}
+div.cz-move.good {
+  color: var(--ink);
+  border-left-color: var(--ok);
+}
+div.cz-move.mid {
+  color: var(--ink);
+  border-left-color: var(--warn);
+}
+div.cz-move.bad {
+  color: var(--ink);
+  border-left-color: var(--bad);
+}
+.cz-move-facts {
+  color: var(--muted, #b9ab98);
+  font-size: 13px;
+}
+body.hc .cz-move {
+  background: #000;
+  border-color: #fff;
 }
 
 /* ================= Pil och markering i byggmenyn ================= */

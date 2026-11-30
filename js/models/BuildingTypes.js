@@ -58,78 +58,78 @@
     },
 
     /* ---------------- El ---------------- */
-    wind: { id: 'wind', name: 'Vindkraftverk', cat: 'power', kind: 'power', w: 1, h: 1, cost: 2000, upkeep: 40, produce: 6, unlock: 0, noRoad: true, noFlip: true, desc: 'Ren el. Producerar mer på blåsiga kustkartor. Kräver ingen väg intill.' },
-    solar: { id: 'solar', name: 'Solcellspark', cat: 'power', kind: 'power', w: 2, h: 2, cost: 4500, upkeep: 60, produce: 14, unlock: 0, cluster: true, noFlip: true, desc: 'Ren och tyst el från solpaneler. Placera flera intill varandra så växer de ihop till en stor park – det räcker att en av dem ligger vid en väg.' },
-    coal: { id: 'coal', name: 'Kolkraftverk', cat: 'power', kind: 'power', w: 3, h: 3, cost: 9000, upkeep: 220, produce: 60, pollution: 2.2, pollutionRadius: 9, unlock: 0, desc: 'Mycket el till lågt pris – men förorenar luften kraftigt.' },
-    hydro: { id: 'hydro', name: 'Vattenkraftverk', cat: 'power', kind: 'power', w: 2, h: 2, cost: 8000, upkeep: 150, produce: 32, needsShore: true, unlock: 2, desc: 'Ren el från strömmande vatten. Måste byggas intill vatten.' },
-    nuclear: { id: 'nuclear', name: 'Kärnkraftverk', cat: 'power', kind: 'power', w: 3, h: 3, cost: 35000, upkeep: 700, produce: 170, eduReq: 0.6, unlock: 4, desc: 'Enorm elproduktion. Kräver hög utbildningsnivå för full effekt.' },
+    wind: { id: 'wind', name: 'Vindkraftverk', cat: 'power', kind: 'power', w: 1, h: 1, cost: 2000, upkeep: 75, produce: 6, unlock: 0, noRoad: true, noFlip: true, desc: 'Ren el. Producerar mer på blåsiga kustkartor. Kräver ingen väg intill.' },
+    solar: { id: 'solar', name: 'Solcellspark', cat: 'power', kind: 'power', w: 2, h: 2, cost: 4500, upkeep: 130, produce: 14, unlock: 0, cluster: true, noFlip: true, desc: 'Ren och tyst el från solpaneler. Placera flera intill varandra så växer de ihop till en stor park – det räcker att en av dem ligger vid en väg.' },
+    coal: { id: 'coal', name: 'Kolkraftverk', cat: 'power', kind: 'power', w: 3, h: 3, cost: 9000, upkeep: 400, produce: 60, pollution: 2.2, pollutionRadius: 9, unlock: 0, desc: 'Mycket el till lågt pris – men förorenar luften kraftigt.' },
+    hydro: { id: 'hydro', name: 'Vattenkraftverk', cat: 'power', kind: 'power', w: 2, h: 2, cost: 11000, upkeep: 320, produce: 32, needsShore: true, unlock: 2, desc: 'Ren el från strömmande vatten. Måste byggas intill vatten.' },
+    nuclear: { id: 'nuclear', name: 'Kärnkraftverk', cat: 'power', kind: 'power', w: 3, h: 3, cost: 80000, upkeep: 1800, produce: 170, eduReq: 0.6, unlock: 4, desc: 'Enorm elproduktion. Kräver hög utbildningsnivå för full effekt.' },
 
     /* ---------------- Vatten ---------------- */
-    pump: { id: 'pump', name: 'Vattenpump', cat: 'water', kind: 'water', w: 1, h: 1, cost: 1200, upkeep: 45, waterOut: 240, needsShore: true, unlock: 0, desc: 'Pumpar vatten ur sjö eller flod. Måste placeras intill vatten och anslutas till vattenrör.' },
-    tower: { id: 'tower', name: 'Vattentorn', cat: 'water', kind: 'water', w: 1, h: 1, cost: 2500, upkeep: 70, waterOut: 420, needsPower: true, powerUse: 1.5, unlock: 0, noRoad: true, desc: 'Höjer vattentrycket i rörnätet. Kräver el men ingen väg intill.' },
+    pump: { id: 'pump', name: 'Vattenpump', cat: 'water', kind: 'water', w: 1, h: 1, cost: 1200, upkeep: 70, waterOut: 240, needsShore: true, unlock: 0, desc: 'Pumpar vatten ur sjö eller flod. Måste placeras intill vatten och anslutas till vattenrör.' },
+    tower: { id: 'tower', name: 'Vattentorn', cat: 'water', kind: 'water', w: 1, h: 1, cost: 2500, upkeep: 130, waterOut: 420, needsPower: true, powerUse: 1.5, unlock: 0, noRoad: true, desc: 'Höjer vattentrycket i rörnätet. Kräver el men ingen väg intill.' },
     sewage: {
-      id: 'sewage', name: 'Reningsverk', cat: 'water', kind: 'treatment', w: 2, h: 2, cost: 6000, upkeep: 220, needsPower: true, powerUse: 3, unlock: 2, eduReq: 0.3,
+      id: 'sewage', name: 'Reningsverk', cat: 'water', kind: 'treatment', w: 2, h: 2, cost: 8000, upkeep: 420, needsPower: true, powerUse: 3, unlock: 2, eduReq: 0.3,
       treat: 900, cleanRadius: 10,
       desc: 'Ansluts till rörnätet. Renar avloppsvatten och minskar mark- och vattenföroreningar i omgivningen.'
     },
 
     /* ---------------- Service ---------------- */
-    fire_s: { id: 'fire_s', name: 'Liten brandstation', cat: 'service', kind: 'service', w: 1, h: 1, cost: 2500, upkeep: 120, powerUse: 0.5, water: 6, unlock: 1, service: { key: 'fire', radius: 14, capacity: 1500, unit: 'invånare', fee: 'rescue', vehicles: [{ label: 'Brandbilar', count: 1 }] }, desc: 'Skyddar mot bränder i närområdet.' },
-    fire_l: { id: 'fire_l', name: 'Stor brandstation', cat: 'service', kind: 'service', w: 2, h: 2, cost: 7000, upkeep: 300, powerUse: 1.2, water: 15, unlock: 3, service: { key: 'fire', radius: 24, capacity: 5000, unit: 'invånare', fee: 'rescue', vehicles: [{ label: 'Brandbilar', count: 3 }] }, desc: 'Större räckvidd och fler brandbilar.' },
-    police_s: { id: 'police_s', name: 'Liten polisstation', cat: 'service', kind: 'service', w: 1, h: 1, cost: 2500, upkeep: 120, powerUse: 0.5, water: 3, unlock: 1, service: { key: 'police', radius: 14, capacity: 1500, unit: 'invånare', fee: 'rescue', vehicles: [{ label: 'Polisbilar', count: 1 }] }, desc: 'Minskar brottsligheten i närområdet.' },
-    police_l: { id: 'police_l', name: 'Stor polisstation', cat: 'service', kind: 'service', w: 2, h: 2, cost: 7000, upkeep: 300, powerUse: 1.2, water: 8, unlock: 3, service: { key: 'police', radius: 24, capacity: 5000, unit: 'invånare', fee: 'rescue', vehicles: [{ label: 'Polisbilar', count: 3 }] }, desc: 'Större räckvidd och fler polisbilar.' },
-    clinic: { id: 'clinic', name: 'Vårdcentral', cat: 'service', kind: 'service', w: 1, h: 1, cost: 3000, upkeep: 150, powerUse: 0.6, water: 8, unlock: 1, service: { key: 'health', radius: 14, capacity: 1500, unit: 'patienter', fee: 'health', vehicles: [{ label: 'Ambulanser', count: 1 }] }, desc: 'Grundläggande sjukvård för närområdet.' },
-    hospital: { id: 'hospital', name: 'Sjukhus', cat: 'service', kind: 'service', w: 3, h: 3, cost: 12000, upkeep: 500, powerUse: 3, water: 40, eduReq: 0.35, unlock: 3, service: { key: 'health', radius: 30, capacity: 6000, unit: 'patienter', fee: 'health', vehicles: [{ label: 'Ambulanser', count: 4 }] }, desc: 'Stor sjukvårdskapacitet. Kräver utbildad personal för full effekt.' },
-    elderly: { id: 'elderly', name: 'Äldreboende', cat: 'service', kind: 'service', w: 1, h: 1, cost: 4000, upkeep: 180, powerUse: 0.8, water: 10, unlock: 2, service: { key: 'elderly', radius: 14, capacity: 140, unit: 'äldre', fee: 'health', vehicles: [] }, desc: 'Avlastar sjukvården och höjer tryggheten för äldre invånare.' },
-    depot: { id: 'depot', name: 'Kommunal driftdepå', cat: 'service', kind: 'service', w: 2, h: 2, cost: 5000, upkeep: 200, powerUse: 1, water: 6, unlock: 0, service: { key: 'depot', radius: 22, capacity: 600, unit: 'vägrutor', fee: 'depot', vehicles: [{ label: 'Servicebilar', count: 2 }, { label: 'Plogbilar', count: 2 }] }, desc: 'Underhåller vägar, plogar snö och lagar vattenläckor och el-fel. Underhållna vägar ger snabbare trafik.' },
-    garbage: { id: 'garbage', name: 'Sopstation & återvinning', cat: 'service', kind: 'service', w: 2, h: 2, cost: 4000, upkeep: 160, powerUse: 1, water: 4, unlock: 1, service: { key: 'garbage', radius: 18, capacity: 2500, unit: 'invånare', fee: null, vehicles: [{ label: 'Sopbilar', count: 2 }] }, desc: 'Hämtar sopor. Utebliven sophämtning sänker trivseln och ökar föroreningarna.' },
-    church: { id: 'church', name: 'Kyrka', cat: 'service', kind: 'service', w: 1, h: 1, cost: 3000, upkeep: 60, powerUse: 0.3, water: 2, unlock: 1, service: { key: 'culture', radius: 12, capacity: 2000, unit: 'besökare', fee: 'culture', vehicles: [] }, desc: 'Kulturell samlingsplats som höjer trivseln.' },
-    cemetery: { id: 'cemetery', name: 'Kyrkogård', cat: 'service', kind: 'service', w: 2, h: 2, cost: 2500, upkeep: 50, unlock: 2, noFire: true, service: { key: 'cemetery', radius: 22, capacity: 3000, unit: 'invånare', fee: 'culture', vehicles: [] }, desc: 'Stillhet och plats för stadens livscykel. Behövs när staden växer.' },
+    fire_s: { id: 'fire_s', name: 'Liten brandstation', cat: 'service', kind: 'service', w: 1, h: 1, cost: 2500, upkeep: 200, powerUse: 0.5, water: 6, unlock: 1, service: { key: 'fire', radius: 14, capacity: 1500, unit: 'invånare', fee: 'rescue', vehicles: [{ label: 'Brandbilar', count: 1 }] }, desc: 'Skyddar mot bränder i närområdet.' },
+    fire_l: { id: 'fire_l', name: 'Stor brandstation', cat: 'service', kind: 'service', w: 2, h: 2, cost: 14000, upkeep: 750, powerUse: 1.2, water: 15, unlock: 3, service: { key: 'fire', radius: 24, capacity: 5000, unit: 'invånare', fee: 'rescue', vehicles: [{ label: 'Brandbilar', count: 3 }] }, desc: 'Större räckvidd och fler brandbilar.' },
+    police_s: { id: 'police_s', name: 'Liten polisstation', cat: 'service', kind: 'service', w: 1, h: 1, cost: 2500, upkeep: 200, powerUse: 0.5, water: 3, unlock: 1, service: { key: 'police', radius: 14, capacity: 1500, unit: 'invånare', fee: 'rescue', vehicles: [{ label: 'Polisbilar', count: 1 }] }, desc: 'Minskar brottsligheten i närområdet.' },
+    police_l: { id: 'police_l', name: 'Stor polisstation', cat: 'service', kind: 'service', w: 2, h: 2, cost: 14000, upkeep: 750, powerUse: 1.2, water: 8, unlock: 3, service: { key: 'police', radius: 24, capacity: 5000, unit: 'invånare', fee: 'rescue', vehicles: [{ label: 'Polisbilar', count: 3 }] }, desc: 'Större räckvidd och fler polisbilar.' },
+    clinic: { id: 'clinic', name: 'Vårdcentral', cat: 'service', kind: 'service', w: 1, h: 1, cost: 3000, upkeep: 300, powerUse: 0.6, water: 8, unlock: 1, service: { key: 'health', radius: 14, capacity: 1500, unit: 'patienter', fee: 'health', vehicles: [{ label: 'Ambulanser', count: 1 }] }, desc: 'Grundläggande sjukvård för närområdet.' },
+    hospital: { id: 'hospital', name: 'Sjukhus', cat: 'service', kind: 'service', w: 3, h: 3, cost: 24000, upkeep: 1250, powerUse: 3, water: 40, eduReq: 0.35, unlock: 3, service: { key: 'health', radius: 30, capacity: 6000, unit: 'patienter', fee: 'health', vehicles: [{ label: 'Ambulanser', count: 4 }] }, desc: 'Stor sjukvårdskapacitet. Kräver utbildad personal för full effekt.' },
+    elderly: { id: 'elderly', name: 'Äldreboende', cat: 'service', kind: 'service', w: 1, h: 1, cost: 4000, upkeep: 420, powerUse: 0.8, water: 10, unlock: 2, service: { key: 'elderly', radius: 14, capacity: 140, unit: 'äldre', fee: 'health', vehicles: [] }, desc: 'Avlastar sjukvården och höjer tryggheten för äldre invånare.' },
+    depot: { id: 'depot', name: 'Kommunal driftdepå', cat: 'service', kind: 'service', w: 2, h: 2, cost: 5000, upkeep: 320, powerUse: 1, water: 6, unlock: 0, service: { key: 'depot', radius: 22, capacity: 600, unit: 'vägrutor', fee: 'depot', vehicles: [{ label: 'Servicebilar', count: 2 }, { label: 'Plogbilar', count: 2 }] }, desc: 'Underhåller vägar, plogar snö och lagar vattenläckor och el-fel. Underhållna vägar ger snabbare trafik.' },
+    garbage: { id: 'garbage', name: 'Sopstation & återvinning', cat: 'service', kind: 'service', w: 2, h: 2, cost: 4000, upkeep: 320, powerUse: 1, water: 4, unlock: 1, service: { key: 'garbage', radius: 18, capacity: 2500, unit: 'invånare', fee: null, vehicles: [{ label: 'Sopbilar', count: 2 }] }, desc: 'Hämtar sopor. Utebliven sophämtning sänker trivseln och ökar föroreningarna.' },
+    church: { id: 'church', name: 'Kyrka', cat: 'service', kind: 'service', w: 1, h: 1, cost: 3000, upkeep: 120, powerUse: 0.3, water: 2, unlock: 1, service: { key: 'culture', radius: 12, capacity: 2000, unit: 'besökare', fee: 'culture', vehicles: [] }, desc: 'Kulturell samlingsplats som höjer trivseln.' },
+    cemetery: { id: 'cemetery', name: 'Kyrkogård', cat: 'service', kind: 'service', w: 2, h: 2, cost: 2500, upkeep: 100, unlock: 2, noFire: true, service: { key: 'cemetery', radius: 22, capacity: 3000, unit: 'invånare', fee: 'culture', vehicles: [] }, desc: 'Stillhet och plats för stadens livscykel. Behövs när staden växer.' },
     mayor: { id: 'mayor', name: 'Borgmästarens hus', cat: 'service', kind: 'service', w: 2, h: 2, cost: 0, upkeep: 0, unique: true, unlock: 1, service: { key: 'mayor', radius: 11, capacity: 0, unit: 'hushåll', fee: null, vehicles: [] }, desc: 'Unik belöning. Ger en tydlig trivselbonus till bostäderna runt omkring. Max ett per stad.' },
 
     /* ---------------- Utbildning (växer på höjden) ---------------- */
-    preschool: { id: 'preschool', name: 'Förskola', cat: 'edu', kind: 'edu', w: 1, h: 1, cost: 2000, upkeep: 90, powerUse: 0.3, water: 4, maxLevel: 3, unlock: 1, service: { key: 'preschool', radius: 10, capacity: [40, 80, 120], unit: 'barn', fee: 'school', share: 0.06, vehicles: [] }, desc: 'Barnomsorg för de yngsta. Byggs ut på höjden när fler barn behöver plats.' },
-    primary: { id: 'primary', name: 'Låg- & mellanstadium', cat: 'edu', kind: 'edu', w: 2, h: 2, cost: 5000, upkeep: 200, powerUse: 1, water: 10, maxLevel: 3, unlock: 1, service: { key: 'primary', radius: 14, capacity: [150, 300, 450], unit: 'elever', fee: 'school', share: 0.1, vehicles: [] }, desc: 'Grundskolans första år i en gemensam byggnad.' },
-    secondary: { id: 'secondary', name: 'Högstadium', cat: 'edu', kind: 'edu', w: 2, h: 2, cost: 6000, upkeep: 230, powerUse: 1, water: 10, maxLevel: 3, unlock: 2, service: { key: 'secondary', radius: 16, capacity: [120, 240, 360], unit: 'elever', fee: 'school', share: 0.05, vehicles: [] }, desc: 'Grundskolans sista år.' },
-    upper: { id: 'upper', name: 'Gymnasium', cat: 'edu', kind: 'edu', w: 2, h: 2, cost: 8000, upkeep: 300, powerUse: 1.4, water: 12, maxLevel: 3, unlock: 3, service: { key: 'upper', radius: 20, capacity: [150, 300, 450], unit: 'elever', fee: 'school', share: 0.05, vehicles: [] }, desc: 'Gymnasieutbildning som höjer stadens kunskapsnivå.' },
-    university: { id: 'university', name: 'Universitet', cat: 'edu', kind: 'edu', w: 3, h: 3, cost: 20000, upkeep: 650, powerUse: 3, water: 25, maxLevel: 3, unlock: 4, service: { key: 'university', radius: 34, capacity: [400, 800, 1200], unit: 'studenter', fee: 'school', share: 0.06, vehicles: [] }, desc: 'Högre utbildning för hela regionen.' },
-    library: { id: 'library', name: 'Bibliotek', cat: 'edu', kind: 'edu', w: 1, h: 1, cost: 3000, upkeep: 110, powerUse: 0.5, water: 3, maxLevel: 2, unlock: 2, service: { key: 'library', radius: 14, capacity: [500, 1000], unit: 'besökare', fee: 'culture', share: 0.25, vehicles: [] }, desc: 'Höjer utbildningsnivån och den kulturella trivseln.' },
+    preschool: { id: 'preschool', name: 'Förskola', cat: 'edu', kind: 'edu', w: 1, h: 1, cost: 2000, upkeep: 150, powerUse: 0.3, water: 4, maxLevel: 3, unlock: 1, service: { key: 'preschool', radius: 10, capacity: [40, 80, 120], unit: 'barn', fee: 'school', share: 0.06, vehicles: [] }, desc: 'Barnomsorg för de yngsta. Byggs ut på höjden när fler barn behöver plats.' },
+    primary: { id: 'primary', name: 'Låg- & mellanstadium', cat: 'edu', kind: 'edu', w: 2, h: 2, cost: 5000, upkeep: 360, powerUse: 1, water: 10, maxLevel: 3, unlock: 1, service: { key: 'primary', radius: 14, capacity: [150, 300, 450], unit: 'elever', fee: 'school', share: 0.1, vehicles: [] }, desc: 'Grundskolans första år i en gemensam byggnad.' },
+    secondary: { id: 'secondary', name: 'Högstadium', cat: 'edu', kind: 'edu', w: 2, h: 2, cost: 8000, upkeep: 560, powerUse: 1, water: 10, maxLevel: 3, unlock: 2, service: { key: 'secondary', radius: 16, capacity: [120, 240, 360], unit: 'elever', fee: 'school', share: 0.05, vehicles: [] }, desc: 'Grundskolans sista år.' },
+    upper: { id: 'upper', name: 'Gymnasium', cat: 'edu', kind: 'edu', w: 2, h: 2, cost: 12000, upkeep: 750, powerUse: 1.4, water: 12, maxLevel: 3, unlock: 3, service: { key: 'upper', radius: 20, capacity: [150, 300, 450], unit: 'elever', fee: 'school', share: 0.05, vehicles: [] }, desc: 'Gymnasieutbildning som höjer stadens kunskapsnivå.' },
+    university: { id: 'university', name: 'Universitet', cat: 'edu', kind: 'edu', w: 3, h: 3, cost: 40000, upkeep: 1700, powerUse: 3, water: 25, maxLevel: 3, unlock: 4, service: { key: 'university', radius: 34, capacity: [400, 800, 1200], unit: 'studenter', fee: 'school', share: 0.06, vehicles: [] }, desc: 'Högre utbildning för hela regionen.' },
+    library: { id: 'library', name: 'Bibliotek', cat: 'edu', kind: 'edu', w: 1, h: 1, cost: 3000, upkeep: 220, powerUse: 0.5, water: 3, maxLevel: 2, unlock: 2, service: { key: 'library', radius: 14, capacity: [500, 1000], unit: 'besökare', fee: 'culture', share: 0.25, vehicles: [] }, desc: 'Höjer utbildningsnivån och den kulturella trivseln.' },
 
     /* ---------------- Kollektivtrafik ---------------- */
     busdepot: {
-      id: 'busdepot', name: 'Bussdepå', cat: 'transit', kind: 'transit', w: 2, h: 2, cost: 6000, upkeep: 220, powerUse: 1, water: 4, unlock: 1, buses: 4, lineRadius: 40,
+      id: 'busdepot', name: 'Bussdepå', cat: 'transit', kind: 'transit', w: 2, h: 2, cost: 6000, upkeep: 440, powerUse: 1, water: 4, unlock: 1, buses: 4, lineRadius: 40,
       desc: 'Utgångspunkt för stadens bussar. Bussarna trafikerar busshållplatser som nås via vägnätet (minst två hållplatser per linje).'
     },
     busstop: {
-      id: 'busstop', name: 'Busshållplats', cat: 'transit', kind: 'transit', w: 1, h: 1, cost: 300, upkeep: 10, unlock: 1, noFire: true,
+      id: 'busstop', name: 'Busshållplats', cat: 'transit', kind: 'transit', w: 1, h: 1, cost: 300, upkeep: 20, unlock: 1, noFire: true,
       service: { key: 'transit', radius: 6, capacity: 450, unit: 'resenärer', fee: 'transit', vehicles: [] },
       desc: 'Placeras längs vägnätet. Minskar biltrafik och utsläpp, ger biljettintäkter och längre räckvidd till jobb och skolor.'
     },
 
     /* ---------------- Parker & sportarenor ---------------- */
-    park_s: { id: 'park_s', name: 'Liten stadspark', cat: 'leisure', kind: 'leisure', w: 1, h: 1, cost: 600, upkeep: 20, unlock: 0, green: true, noFire: true, service: { key: 'park', radius: 6, capacity: 600, unit: 'besökare', fee: null, vehicles: [] }, desc: 'Gräsmatta, gångar och bänkar. Höjer trivseln och räknas som grönska i gröna zoner.' },
-    park_l: { id: 'park_l', name: 'Stor fontänpark', cat: 'leisure', kind: 'leisure', w: 2, h: 2, cost: 3000, upkeep: 70, powerUse: 0.2, water: 6, unlock: 1, green: true, noFire: true, service: { key: 'park', radius: 10, capacity: 2000, unit: 'besökare', fee: null, vehicles: [] }, desc: 'Stor park med fontän, planteringar och lekplats. Fontänen stängs av under vintern.' },
-    football: { id: 'football', name: 'Fotbollsarena', cat: 'leisure', kind: 'leisure', w: 3, h: 3, cost: 15000, upkeep: 400, powerUse: 1.5, water: 10, unlock: 2, service: { key: 'sport', radius: 22, capacity: 4000, unit: 'åskådare', fee: 'sport', vehicles: [] }, desc: 'Gräsplan med läktare och strålkastare – med matchspel på planen.' },
-    hockey: { id: 'hockey', name: 'Ishockeyarena', cat: 'leisure', kind: 'leisure', w: 3, h: 3, cost: 18000, upkeep: 520, powerUse: 3, water: 12, unlock: 3, service: { key: 'sport', radius: 22, capacity: 3500, unit: 'åskådare', fee: 'sport', vehicles: [] }, desc: 'Inomhushall med konstfrusen is – matcher året runt.' },
-    lekplats: { id: 'lekplats', name: 'Lekplats', cat: 'leisure', kind: 'leisure', w: 1, h: 1, cost: 400, upkeep: 15, unlock: 0, noFire: true, service: { key: 'park', radius: 5, capacity: 300, unit: 'barn', fee: null, vehicles: [] }, desc: 'Gungor, rutschkana och sandlåda. Barnfamiljerna i kvarteret blir gladare.' },
-    koloni: { id: 'koloni', name: 'Koloniområde', cat: 'leisure', kind: 'leisure', w: 2, h: 2, cost: 1800, upkeep: 30, water: 4, unlock: 1, green: true, service: { key: 'park', radius: 8, capacity: 800, unit: 'odlare', fee: null, vehicles: [] }, desc: 'Kolonistugor med odlingslotter som följer årstiderna – skörd på hösten. Räknas som grönska.' },
-    skatepark: { id: 'skatepark', name: 'Skatepark', cat: 'leisure', kind: 'leisure', w: 2, h: 2, cost: 2500, upkeep: 60, powerUse: 0.2, unlock: 1, noFire: true, service: { key: 'sport', radius: 12, capacity: 900, unit: 'besökare', fee: 'sport', vehicles: [] }, desc: 'Betongskål, ramper och rails för stadens skejtare.' },
-    strandbad: { id: 'strandbad', name: 'Strandbad', cat: 'leisure', kind: 'leisure', w: 2, h: 2, cost: 3500, upkeep: 80, water: 4, needsShore: true, seasonal: 'summer', noFire: true, unlock: 1, service: { key: 'park', radius: 16, capacity: 2500, unit: 'badgäster', fee: null, vehicles: [] }, desc: 'Sandstrand med brygga, kiosk och livräddartorn. Måste ligga vid vatten. Fullt av badgäster på sommaren, nästan tomt på vintern.' },
-    simhall: { id: 'simhall', name: 'Simhall', cat: 'leisure', kind: 'leisure', w: 2, h: 2, cost: 9000, upkeep: 260, powerUse: 1.5, water: 30, unlock: 2, service: { key: 'sport', radius: 20, capacity: 3000, unit: 'besökare', fee: 'sport', vehicles: [] }, desc: 'Inomhusbad med 25-metersbassäng och vattenrutschbana – öppet året runt.' },
-    scen: { id: 'scen', name: 'Friluftsscen', cat: 'leisure', kind: 'leisure', w: 2, h: 2, cost: 7000, upkeep: 180, powerUse: 1, water: 4, unlock: 3, service: { key: 'culture', radius: 20, capacity: 4000, unit: 'besökare', fee: 'culture', vehicles: [] }, desc: 'Konserter och teater under bar himmel från vår till höst. Höjer stadens kulturliv.' },
-    isbana: { id: 'isbana', name: 'Skridskobana', cat: 'leisure', kind: 'leisure', w: 2, h: 2, cost: 3000, upkeep: 70, powerUse: 0.3, seasonal: 'winter', noFire: true, unlock: 1, service: { key: 'park', radius: 16, capacity: 2500, unit: 'skridskoåkare', fee: null, vehicles: [] }, desc: 'Spolad isbana med sarg och belysning. Öppen december–februari, stängd och tömd resten av året – vinterns motsvarighet till strandbadet.' },
+    park_s: { id: 'park_s', name: 'Liten stadspark', cat: 'leisure', kind: 'leisure', w: 1, h: 1, cost: 600, upkeep: 40, unlock: 0, green: true, noFire: true, service: { key: 'park', radius: 6, capacity: 600, unit: 'besökare', fee: null, vehicles: [] }, desc: 'Gräsmatta, gångar och bänkar. Höjer trivseln och räknas som grönska i gröna zoner.' },
+    park_l: { id: 'park_l', name: 'Stor fontänpark', cat: 'leisure', kind: 'leisure', w: 2, h: 2, cost: 3000, upkeep: 140, powerUse: 0.2, water: 6, unlock: 1, green: true, noFire: true, service: { key: 'park', radius: 10, capacity: 2000, unit: 'besökare', fee: null, vehicles: [] }, desc: 'Stor park med fontän, planteringar och lekplats. Fontänen stängs av under vintern.' },
+    football: { id: 'football', name: 'Fotbollsarena', cat: 'leisure', kind: 'leisure', w: 3, h: 3, cost: 30000, upkeep: 1000, powerUse: 1.5, water: 10, unlock: 2, service: { key: 'sport', radius: 22, capacity: 4000, unit: 'åskådare', fee: 'sport', vehicles: [] }, desc: 'Gräsplan med läktare och strålkastare – med matchspel på planen.' },
+    hockey: { id: 'hockey', name: 'Ishockeyarena', cat: 'leisure', kind: 'leisure', w: 3, h: 3, cost: 36000, upkeep: 1300, powerUse: 3, water: 12, unlock: 3, service: { key: 'sport', radius: 22, capacity: 3500, unit: 'åskådare', fee: 'sport', vehicles: [] }, desc: 'Inomhushall med konstfrusen is – matcher året runt.' },
+    lekplats: { id: 'lekplats', name: 'Lekplats', cat: 'leisure', kind: 'leisure', w: 1, h: 1, cost: 400, upkeep: 30, unlock: 0, noFire: true, service: { key: 'park', radius: 5, capacity: 300, unit: 'barn', fee: null, vehicles: [] }, desc: 'Gungor, rutschkana och sandlåda. Barnfamiljerna i kvarteret blir gladare.' },
+    koloni: { id: 'koloni', name: 'Koloniområde', cat: 'leisure', kind: 'leisure', w: 2, h: 2, cost: 1800, upkeep: 60, water: 4, unlock: 1, green: true, service: { key: 'park', radius: 8, capacity: 800, unit: 'odlare', fee: null, vehicles: [] }, desc: 'Kolonistugor med odlingslotter som följer årstiderna – skörd på hösten. Räknas som grönska.' },
+    skatepark: { id: 'skatepark', name: 'Skatepark', cat: 'leisure', kind: 'leisure', w: 2, h: 2, cost: 2500, upkeep: 120, powerUse: 0.2, unlock: 1, noFire: true, service: { key: 'sport', radius: 12, capacity: 900, unit: 'besökare', fee: 'sport', vehicles: [] }, desc: 'Betongskål, ramper och rails för stadens skejtare.' },
+    strandbad: { id: 'strandbad', name: 'Strandbad', cat: 'leisure', kind: 'leisure', w: 2, h: 2, cost: 3500, upkeep: 160, water: 4, needsShore: true, seasonal: 'summer', noFire: true, unlock: 1, service: { key: 'park', radius: 16, capacity: 2500, unit: 'badgäster', fee: null, vehicles: [] }, desc: 'Sandstrand med brygga, kiosk och livräddartorn. Måste ligga vid vatten. Fullt av badgäster på sommaren, nästan tomt på vintern.' },
+    simhall: { id: 'simhall', name: 'Simhall', cat: 'leisure', kind: 'leisure', w: 2, h: 2, cost: 16000, upkeep: 650, powerUse: 1.5, water: 30, unlock: 2, service: { key: 'sport', radius: 20, capacity: 3000, unit: 'besökare', fee: 'sport', vehicles: [] }, desc: 'Inomhusbad med 25-metersbassäng och vattenrutschbana – öppet året runt.' },
+    scen: { id: 'scen', name: 'Friluftsscen', cat: 'leisure', kind: 'leisure', w: 2, h: 2, cost: 12000, upkeep: 450, powerUse: 1, water: 4, unlock: 3, service: { key: 'culture', radius: 20, capacity: 4000, unit: 'besökare', fee: 'culture', vehicles: [] }, desc: 'Konserter och teater under bar himmel från vår till höst. Höjer stadens kulturliv.' },
+    isbana: { id: 'isbana', name: 'Skridskobana', cat: 'leisure', kind: 'leisure', w: 2, h: 2, cost: 3000, upkeep: 140, powerUse: 0.3, seasonal: 'winter', noFire: true, unlock: 1, service: { key: 'park', radius: 16, capacity: 2500, unit: 'skridskoåkare', fee: null, vehicles: [] }, desc: 'Spolad isbana med sarg och belysning. Öppen december–februari, stängd och tömd resten av året – vinterns motsvarighet till strandbadet.' },
 
     /* ---------------- Dekorationer & statyer ---------------- */
-    blomster: { id: 'blomster', name: 'Blomsterplantering', menu: 'Blomster\u00ADplantering', cat: 'deco', kind: 'leisure', w: 1, h: 1, cost: 250, upkeep: 8, unlock: 0, green: true, noFire: true, service: { key: 'deco', radius: 4, capacity: 250, unit: 'invånare', fee: null, vehicles: [] }, desc: 'Prunkande rabatter som följer årstiderna. Räknas som grönska.' },
-    bankhorna: { id: 'bankhorna', name: 'Allé- & bänkhörna', cat: 'deco', kind: 'leisure', w: 1, h: 1, cost: 450, upkeep: 12, unlock: 0, green: true, noFire: true, service: { key: 'deco', radius: 5, capacity: 400, unit: 'invånare', fee: null, vehicles: [] }, desc: 'Några träd, bänkar och en lykta att vila vid. Räknas som grönska.' },
-    kungastaty: { id: 'kungastaty', name: 'Kungastaty', cat: 'deco', kind: 'leisure', w: 1, h: 1, cost: 1800, upkeep: 15, unlock: 1, noFire: true, service: { key: 'deco', radius: 8, capacity: 900, unit: 'invånare', fee: null, vehicles: [] }, desc: 'En kung i patinerad brons på sockel. Ger kvarteret värdighet.' },
-    borgstaty: { id: 'borgstaty', name: 'Borgmästarstaty', menu: 'Borgmästar\u00ADstaty', cat: 'deco', kind: 'leisure', w: 1, h: 1, cost: 2500, upkeep: 15, unlock: 1, noFire: true, service: { key: 'deco', radius: 9, capacity: 1100, unit: 'invånare', fee: null, vehicles: [] }, desc: 'Stadens borgmästare, förgylld och i full ämbetskedja. Blygsamt är det inte.' },
-    stadstorg: { id: 'stadstorg', name: 'Stadstorg med staty', cat: 'deco', kind: 'leisure', w: 2, h: 2, cost: 5000, upkeep: 60, powerUse: 0.2, unlock: 2, noFire: true, service: { key: 'deco', radius: 12, capacity: 2600, unit: 'invånare', fee: null, vehicles: [] }, desc: 'Stenlagt torg med staty, bänkar, lyktor och planteringar. Stadens nya mötesplats.' },
+    blomster: { id: 'blomster', name: 'Blomsterplantering', menu: 'Blomster\u00ADplantering', cat: 'deco', kind: 'leisure', w: 1, h: 1, cost: 250, upkeep: 16, unlock: 0, green: true, noFire: true, service: { key: 'deco', radius: 4, capacity: 250, unit: 'invånare', fee: null, vehicles: [] }, desc: 'Prunkande rabatter som följer årstiderna. Räknas som grönska.' },
+    bankhorna: { id: 'bankhorna', name: 'Allé- & bänkhörna', cat: 'deco', kind: 'leisure', w: 1, h: 1, cost: 450, upkeep: 24, unlock: 0, green: true, noFire: true, service: { key: 'deco', radius: 5, capacity: 400, unit: 'invånare', fee: null, vehicles: [] }, desc: 'Några träd, bänkar och en lykta att vila vid. Räknas som grönska.' },
+    kungastaty: { id: 'kungastaty', name: 'Kungastaty', cat: 'deco', kind: 'leisure', w: 1, h: 1, cost: 1800, upkeep: 30, unlock: 1, noFire: true, service: { key: 'deco', radius: 8, capacity: 900, unit: 'invånare', fee: null, vehicles: [] }, desc: 'En kung i patinerad brons på sockel. Ger kvarteret värdighet.' },
+    borgstaty: { id: 'borgstaty', name: 'Borgmästarstaty', menu: 'Borgmästar\u00ADstaty', cat: 'deco', kind: 'leisure', w: 1, h: 1, cost: 2500, upkeep: 30, unlock: 1, noFire: true, service: { key: 'deco', radius: 9, capacity: 1100, unit: 'invånare', fee: null, vehicles: [] }, desc: 'Stadens borgmästare, förgylld och i full ämbetskedja. Blygsamt är det inte.' },
+    stadstorg: { id: 'stadstorg', name: 'Stadstorg med staty', cat: 'deco', kind: 'leisure', w: 2, h: 2, cost: 8000, upkeep: 150, powerUse: 0.2, unlock: 2, noFire: true, service: { key: 'deco', radius: 12, capacity: 2600, unit: 'invånare', fee: null, vehicles: [] }, desc: 'Stenlagt torg med staty, bänkar, lyktor och planteringar. Stadens nya mötesplats.' },
 
     /* ---------------- Ruin efter en brand ---------------- */
     ruin: { id: 'ruin', name: 'Förkolnad ruin', cat: 'none', kind: 'ruin', w: 1, h: 1, cost: 0, upkeep: 0, unlock: 0, hidden: true, noFire: true, noFlip: true, variants: 2, radius: 5, desc: 'Resterna av en nedbrunnen byggnad. Sänker trivseln i närheten tills den röjs med bulldozern.' },
 
-    tennis: { id: 'tennis', name: 'Tennis- & friidrottsarena', cat: 'leisure', kind: 'leisure', w: 3, h: 3, cost: 12000, upkeep: 320, powerUse: 1, water: 6, unlock: 2, service: { key: 'sport', radius: 18, capacity: 2500, unit: 'besökare', fee: 'sport', vehicles: [] }, desc: 'Löparbanor, hopp- och kastgrenar samt tennisbanor.' }
+    tennis: { id: 'tennis', name: 'Tennis- & friidrottsarena', cat: 'leisure', kind: 'leisure', w: 3, h: 3, cost: 24000, upkeep: 800, powerUse: 1, water: 6, unlock: 2, service: { key: 'sport', radius: 18, capacity: 2500, unit: 'besökare', fee: 'sport', vehicles: [] }, desc: 'Löparbanor, hopp- och kastgrenar samt tennisbanor.' }
   };
 
   /** Fordonsrubriker i servicebyggnadernas definitioner -> fordonstyp i BM.Fleet. */
@@ -140,12 +140,12 @@
 
   /** Linjebaserad infrastruktur. */
   BM.INFRA = {
-    road_gravel: { name: 'Grusväg', road: 1, cost: 8, upkeep: 0.2, desc: 'Billig väg med låg kapacitet.' },
-    road_asphalt: { name: 'Asfaltsväg', road: 2, cost: 20, upkeep: 0.5, desc: 'Standardgata med trottoarer.' },
-    road_avenue: { name: 'Trädallé', road: 3, cost: 35, upkeep: 0.8, desc: 'Trädkantad gata som dämpar buller och höjer trivseln.' },
-    bridge: { name: 'Bro', cost: 140, upkeep: 3, desc: 'Byggs automatiskt när en väg dras över vatten.' },
-    powerline: { name: 'Kraftledning', cost: 6, upkeep: 0.15, desc: 'Leder el över längre avstånd.' },
-    pipe: { name: 'Vattenrör', cost: 5, upkeep: 0.15, desc: 'Underjordiska vattenledningar. Ger vatten till byggnader inom 2 rutor.' }
+    road_gravel: { name: 'Grusväg', road: 1, cost: 8, upkeep: 0.4, desc: 'Billig väg med låg kapacitet.' },
+    road_asphalt: { name: 'Asfaltsväg', road: 2, cost: 20, upkeep: 1, desc: 'Standardgata med trottoarer.' },
+    road_avenue: { name: 'Trädallé', road: 3, cost: 35, upkeep: 1.6, desc: 'Trädkantad gata som dämpar buller och höjer trivseln.' },
+    bridge: { name: 'Bro', cost: 140, upkeep: 6, desc: 'Byggs automatiskt när en väg dras över vatten.' },
+    powerline: { name: 'Kraftledning', cost: 6, upkeep: 0.25, desc: 'Leder el över längre avstånd.' },
+    pipe: { name: 'Vattenrör', cost: 5, upkeep: 0.25, desc: 'Underjordiska vattenledningar. Ger vatten till byggnader inom 2 rutor.' }
   };
 
   BM.ROAD_INFO = {
@@ -155,6 +155,8 @@
   };
 
   BM.REFUND = 0.25;
+  /** Driftskostnad per buss i trafik och månad. */
+  BM.BUS_UPKEEP = 70;
 
   /* ---------------- Skatter, serviceavgifter och kommunala taxor ---------------- */
   BM.TAX_KEYS = [
@@ -163,20 +165,22 @@
     { key: 'office', name: 'Kontor', std: 9, max: 20 },
     { key: 'industry', name: 'Tung industri', std: 9, max: 20 }
   ];
+  // use: andel av underlaget som betalar varje månad (kvartalsavgifter betalas in med en tredjedel i månaden)
+  const QUARTER = 1 / 3;
   BM.FEE_KEYS = [
     { key: 'school', name: 'Skola & förskola', std: 1, max: 5, step: 0.5, unit: 'kr/elev' },
-    { key: 'health', name: 'Vård & omsorg', std: 1, max: 5, step: 0.5, unit: 'kr/patient' },
-    { key: 'rescue', name: 'Räddningstjänst & polis', std: 1, max: 5, step: 0.5, unit: 'kr/inv' },
-    { key: 'depot', name: 'Kommunal driftdepå', std: 1, max: 5, step: 0.5, unit: 'kr/vägruta' },
-    { key: 'culture', name: 'Kultur', std: 0.5, max: 3, step: 0.5, unit: 'kr/besök' },
+    { key: 'health', name: 'Vård & omsorg', std: 1, max: 5, step: 0.5, unit: 'kr/patient/kvartal', use: QUARTER },
+    { key: 'rescue', name: 'Räddningstjänst & polis', std: 1, max: 5, step: 0.5, unit: 'kr/inv/kvartal', use: QUARTER },
+    { key: 'depot', name: 'Kommunal driftdepå', std: 1, max: 5, step: 0.5, unit: 'kr/vägruta/kvartal', use: QUARTER },
+    { key: 'culture', name: 'Kultur', std: 0.5, max: 3, step: 0.5, unit: 'kr/besök', use: 0.25 },
     { key: 'transit', name: 'Busstaxa (kollektivtrafik)', std: 2, max: 6, step: 0.5, unit: 'kr/resa' },
-    { key: 'sport', name: 'Entré sportarenor', std: 2, max: 8, step: 0.5, unit: 'kr/besök' }
+    { key: 'sport', name: 'Entré sportarenor', std: 2, max: 8, step: 0.5, unit: 'kr/besök', use: 0.25 }
   ];
   BM.UTILITY_KEYS = [
-    { key: 'power', name: 'Eltaxa', std: 30, max: 80, step: 5, unit: 'kr/MW' },
-    { key: 'water', name: 'Vattentaxa', std: 1, max: 4, step: 0.25, unit: 'kr/m³' },
-    { key: 'sewage', name: 'Avloppstaxa (reningsverk)', std: 0.8, max: 3, step: 0.2, unit: 'kr/m³' },
-    { key: 'garbage', name: 'Sophämtningsavgift', std: 1, max: 4, step: 0.25, unit: 'kr/inv' }
+    { key: 'power', name: 'Eltaxa', std: 30, max: 80, step: 5, unit: 'kr/MW/kvartal', use: QUARTER },
+    { key: 'water', name: 'Vattentaxa', std: 1, max: 4, step: 0.25, unit: 'kr/m³/kvartal', use: QUARTER },
+    { key: 'sewage', name: 'Avloppstaxa (reningsverk)', std: 0.8, max: 3, step: 0.2, unit: 'kr/m³/kvartal', use: QUARTER },
+    { key: 'garbage', name: 'Sophämtningsavgift', std: 1, max: 4, step: 0.25, unit: 'kr/inv/kvartal', use: QUARTER }
   ];
 
   BM.defaultTaxes = function () {
@@ -195,7 +199,7 @@
 
   /** Kostnad för att köpa en marksektor baserat på antal ägda sektorer. */
   BM.sectorPrice = function (ownedCount) {
-    return Math.round((10000 + 10000 * Math.pow(ownedCount, 1.3)) / 500) * 500;
+    return Math.round((10000 + 10000 * Math.pow(ownedCount, 1.45)) / 500) * 500;
   };
 
   /* ---------------- Verktyg ---------------- */
@@ -256,7 +260,7 @@
    * Sammanslagna byggnader (två likadana hus på två rutor).
    * cap/use/tax: faktorer mot ett enskilt hus på samma nivå – två hus var för sig ger 2,0.
    */
-  BM.MERGE = { minLevel: 2, minHappy: 65, minAge: 20, chance: 0.05, cap: 2.5, use: 2.1, pollution: 1.6, tax: 1.1 };
+  BM.MERGE = { minLevel: 2, minHappy: 65, minAge: 90, chance: 0.015, cap: 2.5, use: 2.1, pollution: 1.6, tax: 1.1 };
 
   const mergedStats = {};
   /** Nivådata för en växande byggnad, med hänsyn till om den är sammanslagen. */
@@ -288,7 +292,7 @@
     return Math.round(BM.BUILDINGS[b.type].cost * (b.merged ? 2 : 1) * BM.REFUND);
   };
 
-  const TAX_YIELD = { res: 0.6, com: 0.75, off: 0.95, ind: 0.85 };
+  const TAX_YIELD = { res: 0.24, com: 0.31, off: 0.38, ind: 0.34 };
   /** Månatlig skatteintäkt från en växande byggnad vid en viss skattesats. */
   BM.taxYield = function (b, rate) {
     return b.occ * rate * TAX_YIELD[BM.BUILDINGS[b.type].kind] * (b.merged ? BM.MERGE.tax : 1);
