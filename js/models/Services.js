@@ -3,7 +3,7 @@
   'use strict';
   const BM = (window.BM = window.BM || {});
 
-  const COVER_KEYS = ['fire', 'police', 'health', 'elderly', 'garbage', 'culture', 'cemetery', 'mayor', 'preschool', 'primary', 'secondary', 'upper', 'university', 'library', 'park', 'sport', 'transit'];
+  const COVER_KEYS = ['fire', 'police', 'health', 'elderly', 'garbage', 'culture', 'cemetery', 'mayor', 'preschool', 'primary', 'secondary', 'upper', 'university', 'library', 'park', 'sport', 'transit', 'deco'];
   const EDU_KEYS = { preschool: 1, primary: 1, secondary: 1, upper: 1, university: 1, library: 1 };
 
   BM.Services = {
@@ -24,9 +24,10 @@
       return p > 0 ? 1 - 0.38 * p : 1 + 0.06 * Math.min(1, -p);
     },
 
-    /** Hur mycket ett säsongsberoende fritidsområde (strandbad) används just nu. */
-    seasonFactor(sim) {
-      return { summer: 1, spring: 0.45, autumn: 0.3, winter: 0.1 }[sim.season.id] || 1;
+    /** Hur mycket ett säsongsberoende fritidsområde används just nu (strandbad respektive skridskobana). */
+    seasonFactor(sim, def) {
+      if (def.seasonal === 'winter') return sim.season.id === 'winter' ? 1 : 0;
+      return { summer: 1, spring: 0.45, autumn: 0.3, winter: 0.1 }[sim.season.id];
     },
 
     providerEff(sim, b) {
@@ -36,7 +37,7 @@
       let e = this.knowledgeEff(sim, def);
       if (def.powerUse && !b.powered) e *= 0.25;
       if (def.water && !b.watered) e *= 0.75;
-      if (def.seasonal) e *= BM.Services.seasonFactor(sim);
+      if (def.seasonal) e *= this.seasonFactor(sim, def);
       return e;
     },
 
@@ -56,6 +57,7 @@
         case 'cemetery':
         case 'park':
         case 'sport':
+        case 'deco':
           return res ? occ : 0;
         case 'transit':
           return res ? occ : occ * 0.5;
@@ -102,7 +104,7 @@
         const cand = [];
         const edu = EDU_KEYS[svc.key];
         for (const c of consumers) {
-          let d = Math.hypot(c.x + 0.5 - cx, c.y + 0.5 - cy);
+          let d = Math.hypot(c.x + c.w / 2 - cx, c.y + c.h / 2 - cy);
           // Bussen tar eleverna längre: täckta hushåll räknas som närmare skolan
           if (edu && c.cov.transit) d *= 1 - 0.3 * Math.min(1, c.cov.transit);
           if (d <= r) cand.push([d, c]);

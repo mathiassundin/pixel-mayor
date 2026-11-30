@@ -188,8 +188,9 @@
         type: type,
         x: x,
         y: y,
-        w: def.w,
-        h: def.h,
+        // Sammanslagna hus och ruiner har ett eget fotavtryck
+        w: o.w || def.w,
+        h: o.h || def.h,
         level: o.level != null ? o.level : def.growable ? 0 : 1,
         occ: o.occ || 0,
         happy: o.happy != null ? o.happy : 60,
@@ -206,9 +207,14 @@
         pressureDays: o.pressureDays || 0,
         fault: false,
         flip: false,
-        cmask: 0
+        cmask: 0,
+        merged: !!o.merged,
+        front: o.front != null ? o.front : -1, // sammanslagen byggnad: sidan med huvudentrén (0 = +x, 1 = +y, 2 = -x, 3 = -y)
+        was: o.was || '' // ruin: vad som stod här före branden
       };
-      b.flip = o.flip != null ? !!o.flip : this.facingFlip(def, x, y);
+      // Bilderna av avlånga byggnader är ritade längs x-axeln och speglas när de ligger längs y-axeln
+      if (b.w !== b.h) b.flip = b.h > b.w;
+      else b.flip = o.flip != null ? !!o.flip : this.facingFlip(def, x, y);
       if (b.id >= this.nextId) this.nextId = b.id + 1;
       this.buildings.set(b.id, b);
       for (let j = 0; j < b.h; j++) {
@@ -327,6 +333,25 @@
       if (side(x + w, y, h, 0, 1)) return true; // +x (fram höger)
       if (side(x, y - 1, w, 1, 0)) return true; // -y (bak höger)
       return false;
+    }
+
+    /** Vägrutor längs en sida av ett fotavtryck. dir: 0 = +x, 1 = +y, 2 = -x, 3 = -y. */
+    roadsOnSide(x, y, w, h, dir) {
+      const out = [];
+      const n = dir === 0 || dir === 2 ? h : w;
+      for (let i = 0; i < n; i++) {
+        const rx = dir === 0 ? x + w : dir === 2 ? x - 1 : x + i;
+        const ry = dir === 1 ? y + h : dir === 3 ? y - 1 : y + i;
+        if (this.hasRoad(rx, ry)) out.push(this.idx(rx, ry));
+      }
+      return out;
+    }
+
+    /** Ligger rutan på eller direkt intill (4-grannar) en väg? */
+    onOrByRoad(k) {
+      const x = k % this.size;
+      const y = (k / this.size) | 0;
+      return this.road[k] > 0 || this.roadAdjacent(x, y, 1, 1);
     }
 
     /** Finns det väg direkt intill (4-grannar) byggnadens fotavtryck? */

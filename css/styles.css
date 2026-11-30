@@ -2317,3 +2317,337 @@ body.rm .cat-badge {
 #date-val {
   font-variant-numeric: tabular-nums;
 }
+
+/* ================= Toppraden: knapparna till höger ska alltid synas ================= */
+.stat-icon {
+  display: none;
+}
+#stat-date {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+#date-val {
+  flex: none;
+}
+#stat-date .weather {
+  min-width: 0;
+  overflow: hidden;
+}
+#stat-date .weather .px-icon {
+  flex: none;
+}
+#weather-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 1800px) {
+  .brand,
+  .topbar .stat-label {
+    display: none;
+  }
+  .stat-icon {
+    display: inline-block;
+    width: 20px;
+    height: 20px;
+  }
+  .stat {
+    padding: 6px 9px;
+    font-size: 15px;
+  }
+}
+@media (max-width: 1340px) {
+  .topbar {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+  /* Radbrytning: hastighet och menyknappar hamnar alltid på en egen rad */
+  .topbar::before {
+    content: '';
+    order: 1;
+    flex-basis: 100%;
+  }
+  .time-controls,
+  .top-actions {
+    order: 2;
+  }
+}
+.tool-label {
+  hyphens: manual;
+}
+.citizens .cz-tiles {
+  grid-template-columns: repeat(auto-fit, minmax(116px, 1fr));
+}
+
+/* ================= Pil och markering i byggmenyn ================= */
+.guide-arrow {
+  position: fixed;
+  z-index: 30;
+  width: 0;
+  height: 0;
+  margin: -34px 0 0 -16px;
+  border: 16px solid transparent;
+  border-top: 22px solid var(--gold);
+  border-bottom: 0;
+  filter: drop-shadow(0 2px 0 #000) drop-shadow(0 0 4px rgba(0, 0, 0, 0.8));
+  pointer-events: none;
+  animation: guideBob 0.9s ease-in-out infinite;
+}
+@keyframes guideBob {
+  50% {
+    transform: translateY(-9px);
+  }
+}
+.tool-btn.guide-target,
+.loan.guide-target {
+  outline: 3px solid var(--gold);
+  outline-offset: 1px;
+  box-shadow: 0 0 14px rgba(255, 210, 63, 0.75);
+}
+.loan.guide-target .loan-head::before {
+  content: '➜';
+  color: var(--gold);
+  font-size: 22px;
+  line-height: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .guide-arrow {
+    animation: none;
+  }
+}
+body.rm .guide-arrow {
+  animation: none;
+}
+
+/* ================= Onboarding ================= */
+.ob-lead {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  font-size: 16px;
+}
+.ob-lead .px-icon {
+  flex: none;
+  width: 56px;
+  height: 56px;
+}
+.ob-lead p {
+  margin: 0 0 8px;
+}
+.ob-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.ob-step {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 92px;
+  min-height: 66px;
+  padding: 6px 10px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid #59504a;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+.ob-step img {
+  width: 40px;
+  height: 40px;
+  image-rendering: pixelated;
+}
+.ob-path .ob-step:last-child {
+  border: 2px solid var(--gold);
+}
+.ob-arrow {
+  color: var(--gold);
+  font-size: 22px;
+}
+
+/* ================= Kommunala lån ================= */
+.loan-list {
+  list-style: none;
+  margin: 0;
+  padding: 3px;
+  display: grid;
+  gap: 10px;
+}
+.loan {
+  display: flow-root;
+  padding: 10px 12px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid #59504a;
+  border-left: 4px solid #8fb4e8;
+  border-radius: 4px;
+}
+.loan.active {
+  border-left-color: var(--warn);
+}
+.loan.locked {
+  border-left-color: #59504a;
+}
+.loan.locked > p {
+  opacity: 0.85;
+}
+.loan-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.loan-head h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.loan-state {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border: 1px solid #8b7f6c;
+  border-radius: 10px;
+}
+.loan > p {
+  margin: 6px 0;
+}
+.btn[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ================= Invånarpanelen: ålder och utbildning ================= */
+.cz-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 0 24px;
+}
+.cz-pop {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 7px;
+}
+.cz-pop li {
+  display: grid;
+  grid-template-columns: 1fr 54px 44px;
+  align-items: center;
+  gap: 3px 8px;
+  font-size: 14px;
+}
+.cz-pop .cz-l {
+  grid-column: 1 / -1;
+}
+.cz-n {
+  text-align: right;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.cz-meter.cz-bar > span {
+  background: #5ab0f0;
+}
+.cz-bar-note {
+  grid-column: 1 / -1;
+  font-size: 13px;
+}
+body.hc .cz-meter.cz-bar > span {
+  background: #fff;
+}
+
+/* ================= Spelguide ================= */
+.guide [role='tab'] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.guide [role='tab'] .px-icon {
+  width: 16px;
+  height: 16px;
+}
+.guide-panel {
+  display: block;
+  min-height: 300px;
+  line-height: 1.5;
+}
+.guide-panel h3 {
+  margin: 0 0 8px;
+  color: var(--gold);
+  font-size: 18px;
+}
+.guide-panel h4 {
+  margin: 14px 0 4px;
+  font-size: 15px;
+  color: #fff1c4;
+}
+.guide-panel p {
+  margin: 0 0 8px;
+}
+.guide-panel ul,
+.guide-panel ol {
+  margin: 0 0 8px;
+  padding-left: 22px;
+}
+.guide-panel li {
+  margin-bottom: 5px;
+}
+.gd-path {
+  color: var(--gold);
+  font-weight: 700;
+}
+.gd-tip {
+  padding: 8px 10px;
+  border-left: 3px solid var(--gold);
+  background: rgba(255, 210, 63, 0.08);
+}
+.gd-keys {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 4px 20px;
+  margin: 0;
+}
+.gd-keys div {
+  display: flex;
+  gap: 8px;
+}
+.gd-keys dt {
+  flex: 0 0 118px;
+  font-weight: 700;
+  color: #fff1c4;
+}
+.gd-keys dd {
+  margin: 0;
+}
+.guide-foot {
+  margin: 10px 0 0;
+}
+
+/* ================= Dekor & öppen notisflik ================= */
+.tool-btn.cat-deco {
+  background: linear-gradient(180deg, #8a6bb0, #5d4480);
+}
+.notif-list {
+  max-height: min(42vh, 340px);
+}
+/* Detaljpanelen får plats bredvid den öppna notisfliken, och ovanpå den på små skärmar */
+.notif-panel:not([hidden]) ~ .info-panel:not(.net-panel) {
+  right: min(424px, calc(100vw - 308px));
+}
+@media (max-width: 900px) {
+  .notif-panel:not([hidden]) ~ .info-panel:not(.net-panel) {
+    right: 8px;
+    z-index: 13;
+  }
+}
+body.hc .tool-btn.cat-deco {
+  background: #000;
+}
+@media (max-width: 600px) {
+  .notif-list {
+    max-height: 22vh;
+  }
+}

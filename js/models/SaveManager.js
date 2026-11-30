@@ -170,8 +170,14 @@
       }
       for (const b of obj.buildings) {
         if (!b || !BM.BUILDINGS[b.type]) return fail('Sparfilen innehåller en okänd byggnadstyp.');
+        // Sammanslagna hus och ruiner har ett eget fotavtryck i sparfilen
         const def = BM.BUILDINGS[b.type];
-        if (b.x < 0 || b.y < 0 || b.x + def.w > city.size || b.y + def.h > city.size) return fail('En byggnad ligger utanför kartan.');
+        const own = (def.growable && b.merged) || def.id === 'ruin';
+        const bw = own ? b.w : def.w;
+        const bh = own ? b.h : def.h;
+        const size = (v) => Number.isInteger(v) && v >= 1 && v <= 3;
+        if (!size(bw) || !size(bh) || (b.merged && bw * bh !== 2)) return fail('En byggnad i sparfilen har en ogiltig storlek.');
+        if (!(b.x >= 0 && b.y >= 0) || b.x + bw > city.size || b.y + bh > city.size) return fail('En byggnad ligger utanför kartan.');
       }
       return { ok: true };
     },

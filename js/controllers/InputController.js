@@ -202,8 +202,14 @@
       }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       // WCAG 2.1.4: kortkommandon med en tangent kan begränsas till när kartan har fokus
-      const single = /^Key[A-Z]$/.test(code) || /^Digit[0-9]$/.test(code) || code === 'Space';
+      const single = /^Key[A-Z]$/.test(code) || /^Digit[0-9]$/.test(code) || code === 'Space' || e.key === '?';
       if (single && !onMap && g.settings.data.singleKeys === false) return;
+      // Frågetecknet sitter på olika tangenter i olika tangentbordslayouter
+      if (e.key === '?') {
+        e.preventDefault();
+        g.openGuide();
+        return;
+      }
 
       if (PAN_KEYS[code]) {
         // Piltangenter på knappar används för navigering i menyerna
@@ -257,6 +263,9 @@
           break;
         case 'KeyI':
           g.announceStatus();
+          break;
+        case 'KeyH':
+          g.openGuide();
           break;
         case 'KeyX':
         case 'Delete':

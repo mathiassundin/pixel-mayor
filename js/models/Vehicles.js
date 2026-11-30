@@ -45,9 +45,13 @@
       }
     }
 
-    /** Vägrutor direkt intill en byggnads fotavtryck. */
+    /** Vägrutor direkt intill en byggnads fotavtryck. Sammanslagna hus nås från vägen vid huvudentrén. */
     entrances(b) {
       const w = this.sim.world;
+      if (b.merged && b.front >= 0) {
+        const front = w.roadsOnSide(b.x, b.y, b.w, b.h, b.front);
+        if (front.length) return front;
+      }
       const out = [];
       const add = (x, y) => {
         if (w.hasRoad(x, y)) out.push(w.idx(x, y));
@@ -457,7 +461,7 @@
       for (const b of w.buildings.values()) {
         const def = BM.BUILDINGS[b.type];
         if (def.kind !== 'res' || b.level === 0 || b.constr > 0 || !b.cov || !b.cov.garbage) continue;
-        if (Math.hypot(b.x + 0.5 - cx, b.y + 0.5 - cy) <= r) cand.push(b);
+        if (Math.hypot(b.x + b.w / 2 - cx, b.y + b.h / 2 - cy) <= r) cand.push(b);
       }
       if (!cand.length) return;
       const targets = [];

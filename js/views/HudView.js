@@ -37,6 +37,10 @@
       $('btn-districtview').addEventListener('click', () => this.h.onDistrictView());
       $('btn-settings').innerHTML = BM.iconImg('gear');
       $('btn-exit').innerHTML = BM.iconImg('exit');
+      $('btn-help').innerHTML = BM.iconImg('help');
+      $('cash-icon').src = BM.iconURL('money', 2);
+      $('pop-icon').src = BM.iconURL('people', 2);
+      window.addEventListener('resize', () => this._placePointer());
       $('toolbar-toggle').innerHTML = BM.iconImg('chevron_down');
       $('pipeview-icon').innerHTML = BM.iconImg('layers');
       $('powerview-icon').innerHTML = BM.iconImg('bolt');
@@ -64,6 +68,7 @@
       $('btn-sound').addEventListener('click', () => this.h.onMute());
       $('btn-settings').addEventListener('click', () => this.h.onSettings());
       $('btn-exit').addEventListener('click', () => this.h.onExit());
+      $('btn-help').addEventListener('click', () => this.h.onHelp());
       $('btn-pipeview').addEventListener('click', () => this.h.onPipeView());
       $('btn-powerview').addEventListener('click', () => this.h.onPowerView());
       $('stat-cash').addEventListener('click', () => this.h.onCash());
@@ -103,6 +108,7 @@
       this.root.hidden = true;
       this.hideInfo();
       this.toggleNotifPanel(false);
+      this.clearPointer();
       $('net-panel').hidden = true;
       this.hideCursorTip();
     }
@@ -114,6 +120,7 @@
     /* ---------------- Toppanel ---------------- */
     update(sim) {
       const lv = this.lastValues;
+      this._placePointer();
       const cash = BM.formatMoney(sim.cash);
       // Månadens prognos: går staden plus eller minus?
       const fc = sim.stats.forecast;
@@ -259,6 +266,51 @@
       if (icon) icon.innerHTML = locked ? BM.iconImg('lock') : BM.iconImg('district');
     }
 
+    /* ---------------- Pil som visar vägen i byggmenyn ---------------- */
+    /** Fäller ut byggmenyn, öppnar rätt kategori och pekar ut en byggnad. Menyn måste ritas om efteråt. */
+    pointAtTool(toolId) {
+      const cat = BM.CATEGORIES.find((c) => c.tools.indexOf(toolId) >= 0);
+      if (!cat) return;
+      this.toggleToolbar(true);
+      this.activeCat = cat.id;
+      this.pointTool = toolId;
+      clearTimeout(this._pointTimer);
+      this._pointTimer = setTimeout(() => this.clearPointer(), 30000);
+    }
+
+    /** Flyttar fokus till den utpekade byggnaden och visar pilen. */
+    focusPointer() {
+      const el = this._pointTarget();
+      if (!el) return;
+      el.scrollIntoView({ block: 'nearest', inline: 'center' });
+      el.focus({ preventScroll: true });
+      this._placePointer();
+    }
+
+    _pointTarget() {
+      return this.pointTool ? document.querySelector('#subtools [data-tool="' + this.pointTool + '"]') : null;
+    }
+
+    _placePointer() {
+      const arrow = $('guide-arrow');
+      const el = this._pointTarget();
+      const r = el && el.getBoundingClientRect();
+      arrow.hidden = !r || !r.width;
+      if (arrow.hidden) return;
+      arrow.style.left = Math.round(r.left + r.width / 2) + 'px';
+      arrow.style.top = Math.round(r.top) + 'px';
+    }
+
+    clearPointer() {
+      clearTimeout(this._pointTimer);
+      const el = this._pointTarget();
+      if (el) el.classList.remove('guide-target');
+      $('guide-arrow').hidden = true;
+      if (!this.pointTool) return;
+      this.pointTool = null;
+      this.h.onPointerCleared();
+    }
+
     setMilestoneBadge(on) {
       $('ms-badge').hidden = !on;
       $('btn-milestones').setAttribute('aria-label', 'Milstolpar (K)' + (on ? ', ny milstolpe uppnådd' : ''));
@@ -296,7 +348,7 @@
       if (lock && !(def && def.unique && sim && sim.mayorHouse.built)) costTxt = 'Låst';
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'tool-btn' + (active ? ' active' : '') + (toolId === 'bulldozer' ? ' danger' : '') + (lock ? ' locked' : '');
+      b.className = 'tool-btn' + (active ? ' active' : '') + (toolId === 'bulldozer' ? ' danger' : '') + (lock ? ' locked' : '') + (toolId === this.pointTool ? ' guide-target' : '');
       b.dataset.tool = toolId;
       b.setAttribute('aria-pressed', String(!!active));
       if (lock) b.setAttribute('aria-disabled', 'true');
@@ -305,7 +357,7 @@
       const facts = def ? BM.buildingFacts(t.building, sim) : [];
       b.setAttribute('aria-label', t.label + (costTxt ? ', ' + costTxt.replace('kr/ruta', 'kronor per ruta') : '') + shortcut + (lock ? '. ' + lock : '') + (facts.length ? '. ' + facts.slice(0, 2).join('. ') : ''));
       b.innerHTML =
-        '<img class="tool-img" src="' + this.sp.toolIcon(toolId) + '" alt="" aria-hidden="true"><span class="tool-label">' + esc(t.label) + '</span>' +
+        '<img class="tool-img" src="' + this.sp.toolIcon(toolId) + '" alt="" aria-hidden="true"><span class="tool-label">' + esc((def && def.menu) || t.label) + '</span>' +
         (costTxt ? '<span class="tool-cost">' + esc(costTxt) + '</span>' : '') +
         (lock ? '<img class="lock-badge px-icon" src="' + BM.iconURL('lock', 2) + '" alt="" aria-hidden="true">' : '');
       b.title = t.label + (costTxt ? ' – ' + costTxt : '') + (facts.length ? '\n' + facts.join('\n') : '') + (lock ? '\n' + lock : '');
@@ -413,6 +465,7 @@
     toggleNotifPanel(open) {
       const p = $('notif-panel');
       p.hidden = !open;
+      if (open) $('warning-ticker').hidden = true;
       $('btn-notif').setAttribute('aria-expanded', String(open));
     }
     get notifOpen() {
@@ -574,12 +627,19 @@
     };
     const pct = (v) => Math.round((v || 0) * 100) + ' %';
     if (def.growable) {
-      const lv = def.levels[b.level];
+      const lv = BM.levelStats(b);
       title = lv.name;
       const maxLv = sim.maxLevel(b);
       row('Typ', esc(def.name) + (b.level > 0 ? ' – nivå ' + b.level + '/' + maxLv : ''));
       const dist = sim.districtAt(b.x, b.y);
       if (BM.Milestones.featureUnlocked(sim, 'districts')) row('Stadsdel', dist ? '<span class="dp-swatch" style="background:' + dist.color + '"></span> ' + esc(dist.name) + ' <span class="muted">(' + esc(BM.profileById(dist.profile).name) + ')</span>' : '<span class="muted">Ingen (fri utveckling)</span>');
+      if (b.merged) {
+        row('Sammanslagen', '<span class="ok">Två hus i ett – rymmer fler</span>');
+        // +x och +y vetter mot betraktaren (nedåt på skärmen), -x och -y bort från den
+        row('Huvudentré', ['mot vägen till höger på framsidan', 'mot vägen till vänster på framsidan', 'mot vägen till vänster på baksidan', 'mot vägen till höger på baksidan'][b.front] || 'saknar väg');
+      }
+      const near = def.kind === 'res' && b.level > 0 ? sim.ruinPenalty(b) : 0;
+      if (near >= 1) row('Ruin i närheten', '<span class="bad">−' + Math.round(near) + ' trivsel</span>');
       constr();
       if (b.level === 0) {
         row('Status', !b.powered ? '<span class="bad">Väntar på el</span>' : def.kind !== 'res' && sim.stats.population <= 0 ? '<span class="warn">Väntar på att de första invånarna flyttar in</span>' : 'Väntar på efterfrågan');
@@ -605,8 +665,7 @@
       }
       if (def.eduReq && b.level > 0) knowledge();
       if (b.level > 0) {
-        const mult = def.kind === 'res' ? 0.6 : def.kind === 'com' ? 0.75 : def.kind === 'off' ? 0.95 : 0.85;
-        row('Skatt ' + taxRate + ' %', '<span class="ok">+' + BM.formatMoney(b.occ * taxRate * mult) + '/mån</span>');
+        row('Skatt ' + taxRate + ' %', '<span class="ok">+' + BM.formatMoney(BM.taxYield(b, taxRate)) + '/mån</span>');
       }
       if (b.level > 0 && b.level < maxLv && b.constr === 0) {
         const tips = [];
@@ -618,6 +677,11 @@
       } else if (b.level >= maxLv && b.level > 0 && maxLv < def.levels.length - 1) {
         row('Höjdgräns', '<span class="muted">Stadsdelens regler tillåter max nivå ' + maxLv + '</span>');
       }
+    } else if (def.kind === 'ruin') {
+      if (b.was) row('Tidigare', esc(b.was));
+      row('Status', '<span class="bad">Nedbrunnen</span>');
+      row('Påverkan', '<span class="bad">Sänker trivseln inom ' + def.radius + ' rutor</span>');
+      row('Åtgärd', 'Röj med bulldozern så att rutan kan bebyggas igen');
     } else if (def.kind === 'transit' && !def.service) {
       // Bussdepå
       constr();
@@ -647,8 +711,9 @@
       }
       vehicleRows(svc);
       if (def.seasonal) {
-        const sf = BM.Services.seasonFactor(sim);
-        row('Säsong', sf >= 1 ? '<span class="ok">Högsäsong – fullt med badgäster</span>' : '<span class="muted">' + (sim.season.id === 'winter' ? 'Vinterstängt' : 'Lågsäsong') + ' (' + Math.round(sf * 100) + ' %)</span>');
+        const sf = BM.Services.seasonFactor(sim, def);
+        const ice = def.seasonal === 'winter';
+        row('Säsong', sf >= 1 ? '<span class="ok">' + (ice ? 'Öppet – isen är spolad' : 'Högsäsong – fullt med badgäster') + '</span>' : '<span class="muted">' + (ice ? 'Stängt – öppnar i december' : (sim.season.id === 'winter' ? 'Vinterstängt' : 'Lågsäsong') + ' (' + Math.round(sf * 100) + ' %)') + '</span>');
       }
       if (b.type === 'park_l') row('Fontän', b.powered && sim.season.id !== 'winter' ? '<span class="ok">Igång</span>' : '<span class="muted">Avstängd' + (sim.season.id === 'winter' ? ' under vintern' : ' (ingen el)') + '</span>');
       if (def.green) row('Grönska', '<span class="ok">Räknas som park i gröna zoner</span>');
@@ -693,8 +758,8 @@
       row('Vattentryck', Math.round(wt.pressure * 100) + ' %');
       row('Driftskostnad', '<span class="bad">' + BM.formatMoney(def.upkeep) + '/mån</span>');
     }
-    const refund = Math.round(def.cost * BM.REFUND);
-    rows.push('<button type="button" class="btn btn-danger small info-demolish" data-action="demolish" data-id="' + b.id + '">Riv' + (refund > 0 ? ' (+' + BM.formatMoney(refund) + ')' : '') + '</button>');
+    const refund = BM.refundOf(b);
+    rows.push('<button type="button" class="btn btn-danger small info-demolish" data-action="demolish" data-id="' + b.id + '">' + (def.kind === 'ruin' ? 'Röj ruinen' : 'Riv') + (refund > 0 ? ' (+' + BM.formatMoney(refund) + ')' : '') + '</button>');
     return { title: title, html: rows.join('') };
   };
 

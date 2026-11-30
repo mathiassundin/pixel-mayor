@@ -125,6 +125,7 @@
         '<dt>Z</dt><dd>Visa stadsdelar</dd>' +
         '<dt>I</dt><dd>Statusrapport (stad, väder och händelser) för skärmläsare</dd>' +
         '<dt>L</dt><dd>Köp mark</dd>' +
+        '<dt>H eller ?</dt><dd>Spelguide</dd>' +
         '<dt>M</dt><dd>Ljud av/på</dd>' +
         '<dt>+ / −, scrollhjul, nyp</dt><dd>Zooma</dd>' +
         '<dt>Högerklick / Esc</dt><dd>Avmarkera</dd>' +

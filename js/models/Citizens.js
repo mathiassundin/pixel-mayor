@@ -20,7 +20,8 @@
     { id: 'garbage', label: 'Sophämtning', icon: 'trash', unlock: 'garbage', wish: ['Soporna luktar i hela kvarteret.', 'Bygg en sopstation & återvinning.'], praise: 'Sopbilen kommer som en klocka.' },
     { id: 'school', label: 'Skolor', icon: 'school', unlock: 'preschool', wish: ['Barnen har ingen skola att gå till.', 'Bygg förskolor och skolor nära bostäderna.'], praise: 'Bra skolor för barnen!' },
     { id: 'culture', label: 'Kultur', icon: 'star', unlock: 'church', wish: ['Det händer aldrig något här på kvällarna.', 'Bygg en kyrka, ett bibliotek eller en friluftsscen.'], praise: 'Mycket kultur i stan.' },
-    { id: 'park', label: 'Parker & grönska', icon: 'leaf', wish: ['Vi saknar gröna platser att promenera i.', 'Bygg parker, lekplatser eller ett koloniområde nära bostäderna.'], praise: 'Så skönt med parken runt hörnet!' },
+    { id: 'park', label: 'Parker & grönska', icon: 'leaf', wish: ['Vi saknar gröna platser att promenera i.', 'Bygg parker, lekplatser, ett koloniområde eller en skridskobana nära bostäderna.'], praise: 'Så skönt med parken runt hörnet!' },
+    { id: 'deco', label: 'Vackra kvarter', icon: 'cat_deco', wish: ['Det är så grått här i kvarteret.', 'Pryd kvarteren med planteringar, bänkar och statyer under Dekor & statyer.'], praise: 'Vilka fina statyer och planteringar!' },
     { id: 'sport', label: 'Sport & evenemang', icon: 'cat_leisure', unlock: 'football', wish: ['Vi vill se på fotboll!', 'Satsa på en skatepark, en fotbollsarena eller en simhall.'], praise: 'Matcherna på arenan är höjdpunkten i veckan!' },
     { id: 'transit', label: 'Kollektivtrafik', icon: 'cat_transit', unlock: 'busstop', wish: ['En buss skulle spara mig så mycket tid.', 'Bygg en bussdepå och busshållplatser längs vägarna.'], praise: 'Bussarna går precis när man behöver dem.' },
     { id: 'elderly', label: 'Äldreomsorg', icon: 'people', unlock: 'elderly', minPop: 300, wish: ['Mormor behöver någonstans att bo.', 'Bygg ett äldreboende.'], praise: 'Våra äldre har det bra.' },
@@ -104,6 +105,7 @@
         culture: Math.min(1, (cov.culture || 0) + 0.5 * (cov.library || 0)),
         park: cov.park || 0,
         sport: cov.sport || 0,
+        deco: cov.deco || 0,
         transit: cov.transit || 0,
         elderly: cov.elderly || 0,
         snow: s.snow ? 1 - (s.snow.share || 0) : 1
@@ -155,6 +157,7 @@
       });
 
       return {
+        people: BM.Population.summary(sim),
         population: s.population,
         happiness: s.population ? s.happiness / 100 : 0,
         education: s.education || 0,

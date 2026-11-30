@@ -808,6 +808,7 @@
       add('constr_3x3', S.construction(3, 3));
       BM.ServiceSprites.build(add);
       BM.ExtraSprites.build(add);
+      BM.CitySprites.build(add);
     },
 
     /** Färgad rutmarkering för en stadsdel (cachas per färg). */
@@ -838,12 +839,25 @@
       for (const n of ['crime', 'health', 'trash', 'leak', 'fire']) this.s['icon_' + n] = BM.renderIcon(n, 1);
     },
 
+    /** Var huvudentrén syns på ett sammanslaget hus: långsidan (L), kortsidan (R) eller på baksidan (N). */
+    _doorSide(b) {
+      if (b.front === 1) return b.w > b.h ? 'L' : 'R';
+      if (b.front === 0) return b.w > b.h ? 'R' : 'L';
+      return 'N';
+    },
+
     /** Väljer sprite för en byggnad. */
     buildingSprite(b) {
       const def = BM.BUILDINGS[b.type];
-      if (b.constr > 0) return this.b['constr_' + b.w + 'x' + b.h];
+      // Avlånga byggnader är ritade längs x-axeln och speglas av kartvyn
+      const foot = Math.max(b.w, b.h) + 'x' + Math.min(b.w, b.h);
+      if (b.constr > 0) return this.b['constr_' + foot];
+      if (def.kind === 'ruin') return this.b['ruin_' + foot + '_' + (b.variant % 2)];
+      // Skridskobanan följer kalendern: isen ligger bara december–februari
+      if (def.seasonal === 'winter' && this.seasonId !== 'winter') return this.b[b.type + '_closed'];
       if (def.growable) {
         if (b.level === 0) return this.b['lot_' + def.kind];
+        if (b.merged) return this.b[b.type + '_m' + b.level + this._doorSide(b) + '_' + (b.variant % 2)];
         // Radhus i villaförorter
         if (b.type === 'res' && b.level === 2 && b.prof === 'suburb' && b.variant % 2 === 0) return this.b['res_2_r' + ((b.variant >> 1) % 2)];
         const nv = def.variants || 1;
@@ -1003,7 +1017,11 @@
           break;
         case 'cat_transit':
         case 'cat_leisure':
+        case 'cat_deco':
           cv = BM.renderIcon(toolId, 3);
+          break;
+        case 'feature_taxes':
+          cv = BM.renderIcon('coin', 3);
           break;
         case 'district_erase':
           cv = BM.renderIcon('eraser', 3);

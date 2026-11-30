@@ -594,6 +594,9 @@
     cat_leisure: ['....kkkk....', '..kkggggkk..', '.kgggGgggGk.', 'kggGggggggGk', 'kgggggGggggk', 'kGggggggggGk', '.kGggggggGk.', '..kkkNNkkk..', '.....NN.....', '.....NN.....', '...kkNNkk...', '..kkkkkkkk..'],
     health: ['............', '....kkkk....', '....krrk....', '....krrk....', '.kkkkrrkkkk.', '.krrrrrrrrk.', '.krrrrrrrrk.', '.kkkkrrkkkk.', '....krrk....', '....krrk....', '....kkkk....', '............'],
     check: ['............', '..........kk', '.........kgk', '........kggk', '.kk....kggk.', 'kggk..kggk..', 'kgggkkggk...', '.kgggggk....', '..kgggk.....', '...kgk......', '....k.......', '............'],
+    help: ['....kkkk....', '..kkyyyykk..', '.kyyykkyyyk.', '.kyyk..kyyk.', '..kk..kyyyk.', '.....kyyyk..', '....kyyyk...', '....kyyk....', '.....kk.....', '....kyyk....', '....kyyk....', '.....kk.....'],
+    candle: ['......k.....', '.....kok....', '.....kyk....', '.....kyk....', '......k.....', '....kkkkk...', '....kWWlk...', '....kWWlk...', '....kWWlk...', '....kWWlk...', '..kkkkkkkkk.', '..kYYYYYYYk.'],
+    cat_deco: ['.....kk.....', '....kyyk....', '....kyyk....', '...kkYYkk...', '..kyyYYyyk..', '...kkYYkk...', '....kYYk....', '....kYYk....', '..kkkkkkkk..', '..klWWWWlk..', '.kllWWWWllk.', '.kkkkkkkkkk.'],
     keyboard: ['............', '............', 'kkkkkkkkkkkk', 'kWkWkWkWkWWk', 'kkkkkkkkkkkk', 'kWWkWkWkWWWk', 'kkkkkkkkkkkk', 'kWWkWWWWkWWk', 'kkkkkkkkkkkk', '............', '............', '............']
   };
 

@@ -22,6 +22,9 @@
     school: { icon: 'school', severity: 'good', label: 'Skola' },
     economy: { icon: 'coin', severity: 'warn', label: 'Ekonomi' },
     milestone: { icon: 'star', severity: 'good', label: 'Milstolpe' },
+    loan: { icon: 'money', severity: 'info', label: 'Lån' },
+    merge: { icon: 'layers', severity: 'good', label: 'Sammanslagning' },
+    death: { icon: 'candle', severity: 'info', label: 'Dödsfall' },
     land: { icon: 'land', severity: 'good', label: 'Mark' },
     info: { icon: 'info', severity: 'info', label: 'Info' }
   };

@@ -19,8 +19,7 @@
   const MAX_EVENTS = 7;
 
   function bname(b) {
-    const def = BM.BUILDINGS[b.type];
-    return def.growable ? def.levels[b.level].name.toLowerCase() : def.name.toLowerCase();
+    return BM.buildingName(b).toLowerCase();
   }
 
   BM.Events = {
@@ -33,6 +32,8 @@
       let id = 1;
       for (const e of list) {
         if (!e || !BM.EVENT_TYPES[e.type] || !world.inB(e.x, e.y)) continue;
+        // Äldre sparfiler kan ha läckor och el-fel ute i terrängen dit ingen servicebil når
+        if ((e.type === 'leak' || e.type === 'powerfault') && !this._reachable(world, e)) continue;
         const ev = { id: e.id || id, type: e.type, x: e.x | 0, y: e.y | 0, bid: e.bid || 0, k: e.k != null ? e.k : world.idx(e.x, e.y), age: +e.age || 0, state: 'waiting', retry: 0, prod: e.prod || 0 };
         id = Math.max(id, ev.id + 1);
         if (ev.type === 'leak') world.leak[ev.k] = 1;
@@ -62,6 +63,15 @@
       return sim.events.find((e) => e.bid === bid) || null;
     },
 
+    /** Ligger läckan eller el-felet (ruta eller kraftverk) på eller intill en väg? */
+    _reachable(world, e) {
+      if (e.prod) {
+        const b = world.buildings.get(e.prod);
+        return !!b && world.roadAdjacent(b.x, b.y, b.w, b.h);
+      }
+      return world.onOrByRoad(e.k != null ? e.k : world.idx(e.x, e.y));
+    },
+
     /* ======================= Generering (en gång per dag) ======================= */
     daily(sim) {
       const w = sim.world;
@@ -80,6 +90,7 @@
       for (const b of w.buildings.values()) {
         const def = BM.BUILDINGS[b.type];
         if (b.constr > 0 || this.activeAt(sim, b.id)) continue;
+        if (def.noFire) continue;
         if (def.growable ? b.level > 0 : def.service || def.kind === 'power' || def.kind === 'transit') dev.push(b);
       }
       const pick = (list, weight) => {
@@ -134,10 +145,10 @@
         if (wet >= 25) {
           const p = Math.min(0.012, wet * 0.000014 * (season === 'winter' ? 1.5 : 1));
           if (rnd() < p) {
-            const k = this._randomTile(sim, (i) => w.pipeWet[i]);
+            const k = this._serviceTile(sim, (i) => w.pipeWet[i]);
             if (k >= 0) {
-              this.create(sim, 'leak', k % w.size, (k / w.size) | 0, null, k);
               cd.leak = 20;
+              this.create(sim, 'leak', k % w.size, (k / w.size) | 0, null, k);
             }
           }
         }
@@ -146,29 +157,48 @@
       if (!cd.fault && !sim.events.some((e) => e.type === 'powerfault')) {
         let live = 0;
         for (let i = 0; i < w.n; i++) if (w.lineLive[i]) live++;
-        const prods = dev.filter((b) => BM.BUILDINGS[b.type].kind === 'power' && b.powered);
+        // Kraftverk utan väg intill kan inte nås av servicebilen och får därför inga el-fel
+        const prods = dev.filter((b) => BM.BUILDINGS[b.type].kind === 'power' && b.powered && w.roadAdjacent(b.x, b.y, b.w, b.h));
         if (live + prods.length * 6 >= 20) {
           const t = BM.Weather.type(sim.weather);
           const p = Math.min(0.01, (live * 0.000028 + prods.length * 0.0011) * (t.wind >= 0.9 || t.precip === 'snow' ? 2 : 1));
           if (rnd() < p) {
-            if (live > 0 && (rnd() < 0.7 || !prods.length)) {
-              const k = this._randomTile(sim, (i) => w.lineLive[i]);
-              if (k >= 0) this.create(sim, 'powerfault', k % w.size, (k / w.size) | 0, null, k);
-            } else if (prods.length) {
+            cd.fault = 25;
+            const k = live > 0 && (rnd() < 0.7 || !prods.length) ? this._serviceTile(sim, (i) => w.lineLive[i]) : -1;
+            if (k >= 0) this.create(sim, 'powerfault', k % w.size, (k / w.size) | 0, null, k);
+            else if (prods.length) {
               const b = prods[Math.floor(rnd() * prods.length)];
               this.create(sim, 'powerfault', b.x, b.y, b, null, b.id);
             }
-            cd.fault = 25;
           }
         }
       }
     },
 
-    _randomTile(sim, pred) {
+    /**
+     * Slumpar en ledningsruta som servicebilen kan köra fram till: på en väg eller direkt intill en.
+     * Finns det en driftdepå väljs i första hand rutor vid vägar som hänger ihop med den.
+     */
+    _serviceTile(sim, pred) {
       const w = sim.world;
-      const list = [];
-      for (let i = 0; i < w.n; i++) if (pred(i)) list.push(i);
-      return list.length ? list[Math.floor(sim.rnd() * list.length)] : -1;
+      const byRoad = [];
+      for (let i = 0; i < w.n; i++) if (pred(i) && w.onOrByRoad(i)) byRoad.push(i);
+      if (!byRoad.length) return -1;
+      const comp = BM.Transit.roadComponents(w);
+      const nets = new Set();
+      for (const b of w.buildings.values()) if (b.type === 'depot' && b.constr === 0) for (const k of sim.fleet.entrances(b)) nets.add(comp[k]);
+      const linked = nets.size ? byRoad.filter((i) => this._roadsBy(w, i).some((k) => nets.has(comp[k]))) : [];
+      const list = linked.length ? linked : byRoad;
+      return list[Math.floor(sim.rnd() * list.length)];
+    },
+
+    /** Vägrutan på platsen samt vägrutorna direkt intill. */
+    _roadsBy(w, k) {
+      const x = k % w.size;
+      const y = (k / w.size) | 0;
+      const out = w.road[k] ? [k] : [];
+      for (let d = 0; d < 4; d++) out.push(...w.roadsOnSide(x, y, 1, 1, d));
+      return out;
     },
 
     /** Skapar en händelse, försöker skicka fordon och loggar en notis. */
@@ -191,6 +221,9 @@
       const v = this.dispatch(sim, ev);
       sim.notify(T.notif, this.describe(sim, ev, b, v), x, y);
       sim.emit('event', { ev: ev, vehicle: v });
+      // Första gången den här sortens händelse inträffar förklaras den för spelaren
+      const ob = BM.ONBOARDING_EVENT[type];
+      if (ob) sim.triggerOnboarding(ob, { x: x, y: y });
       return ev;
     },
 
@@ -200,7 +233,7 @@
       const kind = v ? BM.VEHICLE_KINDS[v.kind].name : '';
       switch (ev.type) {
         case 'fire':
-          return 'Brand i ' + bname(b) + '! ' + (v ? kind + ' på väg' + fromTxt + '.' : 'Ingen brandstation når platsen – bygg en brandstation i närheten innan huset brinner ned.');
+          return 'Brand i ' + bname(b) + '! ' + (v ? kind + ' på väg' + fromTxt + '.' : 'Ingen brandstation når platsen – bygg en brandstation i närheten innan byggnaden brinner ned till en ruin.');
         case 'crime':
           return 'Inbrott anmält vid ' + bname(b) + '. ' + (v ? kind + ' på väg' + fromTxt + '.' : 'Ingen polis i närheten – brottslingen kan komma undan.');
         case 'garbage':
@@ -228,7 +261,9 @@
         // Byggnader utan väg intill (t.ex. vindkraftverk) nås från närmaste väg
         return e.length ? e : fleet.roadsNear(w.idx(b.x, b.y), 10);
       }
-      return fleet.roadsNear(ev.k, 3);
+      // Läckor och el-fel ligger på eller intill en väg (har vägen rivits söks den närmaste)
+      const by = this._roadsBy(w, ev.k);
+      return by.length ? by : fleet.roadsNear(ev.k, 3);
     },
 
     /** Närmaste lediga fordon från en byggnad vars radie täcker platsen. */
@@ -358,6 +393,20 @@
         }
     },
 
+    /** Byggnaden brinner ned helt och blir en förkolnad ruin med samma fotavtryck. */
+    burnDown(sim, b) {
+      const w = sim.world;
+      const name = BM.buildingName(b);
+      // Andra händelser i byggnaden upphör
+      for (const e of sim.events.filter((x) => x.bid === b.id || x.prod === b.id)) this.remove(sim, e);
+      w.removeBuilding(b.id);
+      const ruin = w.addBuilding('ruin', b.x, b.y, { w: b.w, h: b.h, constr: 0, was: name });
+      sim.netDirty = true;
+      sim.notify('fire', name + ' brann ned till grunden. Ruinen sänker trivseln i närheten tills du röjer den med bulldozern (X).', b.x, b.y);
+      sim.emit('burned', { b: b, ruin: ruin });
+      return ruin;
+    },
+
     /** Ingen hjälp kom i tid. */
     timeout(sim, ev) {
       const w = sim.world;
@@ -365,21 +414,7 @@
       this.remove(sim, ev);
       switch (ev.type) {
         case 'fire':
-          if (!b) break;
-          if (BM.BUILDINGS[b.type].growable) {
-            const was = bname(b);
-            b.level = 0;
-            b.occ = 0;
-            b.levelAge = 0;
-            b.happy = 40;
-            sim.netDirty = true;
-            sim.notify('fire', 'Branden hann sprida sig – ' + was + ' brann ned till grunden. Tomten kan bebyggas på nytt.', ev.x, ev.y);
-          } else {
-            b.constr = 8;
-            sim.netDirty = true;
-            sim.notify('fire', BM.BUILDINGS[b.type].name + ' skadades svårt av branden och repareras under några dagar.', ev.x, ev.y);
-          }
-          sim.emit('burned', { ev: ev, b: b });
+          if (b) this.burnDown(sim, b);
           break;
         case 'crime':
           for (const nb of w.buildings.values()) if (BM.BUILDINGS[nb.type].kind === 'res' && Math.abs(nb.x - ev.x) <= 3 && Math.abs(nb.y - ev.y) <= 3) nb.happy = Math.max(0, nb.happy - 8);

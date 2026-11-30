@@ -700,6 +700,7 @@
     },
     flameFrames: flameFrames,
     trashBags: trashBags,
-    tree: tree
+    tree: tree,
+    parts: { tree, path, bench, lamp, flowerBed }
   };
 })();

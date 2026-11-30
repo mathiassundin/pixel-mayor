@@ -25,7 +25,7 @@
       ></canvas>
       <p id="map-help" class="sr-only">
         Panorera kartan med W, A, S, D eller piltangenterna. Flytta markören en ruta i taget med Skift plus piltangenterna. Enter bygger med valt verktyg eller visar
-        information om rutan. Escape eller högerklick avmarkerar. Mellanslag pausar, 1 till 3 väljer hastighet, V växlar underjordisk vy, E växlar el-vy, N öppnar notiser, B öppnar budgeten, K visar milstolpar, Z visar stadsdelar, L väljer Köp mark, I läser upp en
+        information om rutan. Escape eller högerklick avmarkerar. Mellanslag pausar, 1 till 3 väljer hastighet, V växlar underjordisk vy, E växlar el-vy, N öppnar notiser, B öppnar budgeten, K visar milstolpar, Z visar stadsdelar, L väljer Köp mark, H eller frågetecken öppnar spelguiden, I läser upp en
         statusrapport om staden, vädret och pågående händelser, M slår av eller på ljudet och X väljer bulldozern.
       </p>
 
@@ -82,11 +82,11 @@
             <span class="sr-only" id="hud-city-name">Borgmästaren</span>
           </div>
           <button id="stat-cash" class="stat stat-btn" type="button" aria-label="Kassa – öppna ekonomiöversikt">
-            <span class="stat-label">Kassa:</span> <span id="cash-val" class="gold">0 kr</span>
+            <img id="cash-icon" class="px-icon stat-icon" alt="" aria-hidden="true" /><span class="stat-label">Kassa:</span> <span id="cash-val" class="gold">0 kr</span>
             <span id="cash-trend" class="cash-trend" aria-hidden="true"></span>
           </button>
           <button id="stat-pop" class="stat stat-btn" type="button" aria-label="Invånare – öppna invånaröversikt">
-            <span class="stat-label">Invånare:</span> <span id="pop-val">0</span>
+            <img id="pop-icon" class="px-icon stat-icon" alt="" aria-hidden="true" /><span class="stat-label">Invånare:</span> <span id="pop-val">0</span>
             <span class="happy">(<img id="happy-icon" class="px-icon" alt="" aria-hidden="true" /> <span id="happy-val">–</span>)</span>
             <span class="edu-stat" title="Utbildningsnivå"><img id="edu-icon" class="px-icon" alt="" aria-hidden="true" /> <span id="edu-val">0%</span></span>
           </button>
@@ -112,6 +112,7 @@
             <button id="btn-export" class="tbtn" type="button" aria-label="Exportera sparfil (.json)" title="Exportera sparfil (.json)"></button>
             <button id="btn-sound" class="tbtn" type="button" aria-pressed="true" aria-label="Ljud på – slå av (M)" title="Ljud av/på (M)"></button>
             <button id="btn-settings" class="tbtn" type="button" aria-label="Inställningar" title="Inställningar"></button>
+            <button id="btn-help" class="tbtn" type="button" aria-label="Spelguide (H)" title="Spelguide (H eller ?)"></button>
             <button id="btn-exit" class="tbtn danger" type="button" aria-label="Avsluta till huvudmenyn" title="Avsluta till huvudmenyn"></button>
           </div>
         </header>
@@ -167,6 +168,7 @@
           </div>
         </nav>
 
+        <div id="guide-arrow" class="guide-arrow" hidden aria-hidden="true"></div>
         <div id="cursor-tip" class="cursor-tip" hidden aria-hidden="true"></div>
       </div>
 
@@ -204,6 +206,10 @@
     <script src="js/models/Transit.js"></script>
     <script src="js/models/Vehicles.js"></script>
     <script src="js/models/Events.js"></script>
+    <script src="js/models/Merging.js"></script>
+    <script src="js/models/Population.js"></script>
+    <script src="js/models/Loans.js"></script>
+    <script src="js/models/Onboarding.js"></script>
     <script src="js/models/Simulation.js"></script>
     <script src="js/models/Citizens.js"></script>
     <script src="js/models/Traffic.js"></script>
@@ -215,6 +221,7 @@
     <script src="js/views/BuildingSprites.js"></script>
     <script src="js/views/ServiceSprites.js"></script>
     <script src="js/views/ExtraSprites.js"></script>
+    <script src="js/views/CitySprites.js"></script>
     <script src="js/views/SpriteCache.js"></script>
     <script src="js/views/SoundView.js"></script>
     <script src="js/views/MapRenderer.js"></script>
@@ -222,6 +229,7 @@
     <script src="js/views/HudView.js"></script>
     <script src="js/views/BudgetView.js"></script>
     <script src="js/views/CitizensView.js"></script>
+    <script src="js/views/GuideView.js"></script>
     <script src="js/views/MenuView.js"></script>
     <!-- Controller -->
     <script src="js/controllers/InputController.js"></script>

@@ -229,6 +229,7 @@
     { id: 'overview', label: 'Översikt' },
     { id: 'economy', label: 'Intäkter & kostnader' },
     { id: 'taxes', label: 'Skatter & avgifter' },
+    { id: 'loans', label: 'Lån' },
     { id: 'districts', label: 'Stadsdelar' },
     { id: 'services', label: 'Service' }
   ];
@@ -244,8 +245,10 @@
       return this.g.sim;
     }
 
-    open(tab) {
+    /** opts.point: peka ut det första lånet som går att ta (från onboardingen). */
+    open(tab, opts) {
       if (tab) this.tab = tab;
+      this.pointLoan = !!(opts && opts.point);
       const node = document.createElement('div');
       node.className = 'budget';
       node.innerHTML =
@@ -349,7 +352,8 @@
         row('Eltaxa', b.utilPower, 'ok') + row('Vattentaxa', b.utilWater, 'ok') + row('Avloppstaxa', b.utilSewage, 'ok') + row('Sophämtning', b.utilGarbage, 'ok') +
         '<tr class="sum"><th scope="row">Summa</th><td class="ok">' + BM.formatMoney(est.income) + '</td></tr></table></section>' +
         '<section><h3>Kostnader (prognos)</h3><table class="eco">' +
-        row('Kraftverk & vattenverk', b.upBuild, 'bad') + row('Service & skolor', b.upService, 'bad') + row('Kollektivtrafik', b.upTransit, 'bad') + row('Parker & sportarenor', b.upLeisure, 'bad') + row('Vägar', b.upRoads, 'bad') + row('Broar', b.upBridges, 'bad') + row('Kraftledningar', b.upLines, 'bad') + row('Vattenrör', b.upPipes, 'bad') +
+        row('Kraftverk & vattenverk', b.upBuild, 'bad') + row('Service & skolor', b.upService, 'bad') + row('Kollektivtrafik', b.upTransit, 'bad') + row('Parker, sport & dekor', b.upLeisure, 'bad') + row('Vägar', b.upRoads, 'bad') + row('Broar', b.upBridges, 'bad') + row('Kraftledningar', b.upLines, 'bad') + row('Vattenrör', b.upPipes, 'bad') +
+        row('Amortering på lån', b.loanAmort, 'bad') + row('Ränta på lån', b.loanInterest, 'bad') +
         '<tr class="sum"><th scope="row">Summa</th><td class="bad">' + BM.formatMoney(est.expense) + '</td></tr>' +
         '<tr class="sum"><th scope="row">Netto</th><td class="' + (est.income - est.expense >= 0 ? 'ok' : 'bad') + '">' + BM.formatMoney(est.income - est.expense) + '</td></tr></table></section></div>';
     }
@@ -375,7 +379,16 @@
       return '<span class="muted">Standard ' + String(def.std).replace('.', ',') + '</span>';
     }
 
+    /** Ruta som förklarar varför en flik är låst. */
+    _locked(icon, title, text, desc) {
+      return '<div class="district-locked"><img src="' + icon + '" alt="" aria-hidden="true"><div><h3>' + esc(title) + '</h3><p>' + esc(text) + '</p><p class="muted">' + esc(desc) + '</p></div></div>';
+    }
+
     render_taxes(p) {
+      if (!BM.Milestones.featureUnlocked(this.sim, 'taxes')) {
+        p.innerHTML = this._locked(this.g.app.sprites.toolIcon('feature_taxes'), 'Skattejusteringen är låst', BM.Milestones.featureLockText('taxes'), 'Fram till dess gäller standardnivån för alla skatter, avgifter och taxor.');
+        return;
+      }
       const t = this.sim.taxes;
       const h = (v, d) => this._hint(v, d);
       p.innerHTML =
@@ -405,11 +418,78 @@
       upd();
     }
 
+    /* ---------------- Kommunala lån ---------------- */
+    render_loans(p) {
+      const sim = this.sim;
+      const Ln = BM.Loans;
+      const money = BM.formatMoney;
+      if (!Ln.isOpen(sim)) {
+        p.innerHTML = this._locked(BM.iconURL('lock', 4), 'Lånen är låsta', 'Kommunala lån är en livlina. De låses upp första gången stadskassan når 0 kr.', 'Just nu finns ' + money(sim.cash) + ' i kassan.');
+        return;
+      }
+      const cost = Ln.monthlyCost(sim);
+      const debt = sim.loans.active.reduce((s, l) => s + l.remaining, 0);
+      const tile = (k, v, cls) => '<div class="stat-tile"><span class="st-label">' + k + '</span><span class="st-value ' + (cls || '') + '">' + v + '</span></div>';
+      let html =
+        '<p class="muted">Lånen betalas av automatiskt varje månad med amortering och ränta. Du kan ha ett lån av varje typ, högst ' + Ln.MAX_ACTIVE + ' samtidigt. När ett lån är betalt kan du ta det igen.</p>' +
+        '<div class="tiles">' + tile('Aktiva lån', sim.loans.active.length + ' av ' + Ln.MAX_ACTIVE) + tile('Kvarvarande skuld', money(debt), debt ? 'bad' : '') + tile('Nästa amortering', money(cost.amort)) + tile('Nästa ränta', money(cost.interest)) + tile('Kassa', money(sim.cash), sim.cash < 0 ? 'bad' : '') + '</div>' +
+        '<ul class="loan-list">';
+      const target = this.pointLoan ? BM.LOANS.find((l) => !Ln.blocked(sim, l.id)) : null;
+      for (const def of BM.LOANS) {
+        const open = Ln.isUnlocked(sim, def.id);
+        const loan = Ln.active(sim, def.id);
+        const q = Ln.quote(def);
+        const state = loan ? 'Aktivt' : open ? 'Kan tas' : 'Låst';
+        html += '<li class="loan ' + (loan ? 'active' : open ? '' : 'locked') + (target === def ? ' guide-target' : '') + '"><div class="loan-head">' + BM.iconImg(open ? 'money' : 'lock') + '<h3>' + esc(def.name) + '</h3><span class="loan-state">' + state + '</span></div>';
+        if (loan) {
+          const pay = Ln.payment(loan);
+          const done = Math.round((1 - loan.remaining / def.amount) * 100);
+          const left = Ln.monthsLeft(loan);
+          html +=
+            '<p><strong>' + money(loan.remaining) + '</strong> kvar av ' + money(def.amount) + ' · ' + left + (left === 1 ? ' månad' : ' månader') + ' kvar</p>' +
+            '<span class="meter wide" role="meter" aria-label="Avbetalat" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + done + '"><span class="good" style="width:' + done + '%"></span></span> <span>' + done + ' % avbetalat</span>' +
+            '<p class="muted">Nästa månad: ' + money(pay.amort) + ' i amortering och ' + money(pay.interest) + ' i ränta (' + Math.round(def.rate * 100) + ' % per år). Betald ränta hittills: ' + money(loan.interest) + '.</p>' +
+            '<button type="button" class="btn" data-pay="' + def.id + '"' + (sim.cash < loan.remaining ? ' aria-disabled="true"' : '') + '>Betala av resterande skuld (' + money(loan.remaining) + ')</button>' +
+            (sim.cash < loan.remaining ? '<p class="muted small">Kassan räcker inte för att lösa lånet just nu.</p>' : '');
+        } else {
+          html +=
+            '<p>' + esc(def.desc) + '</p><p><strong>' + money(def.amount) + '</strong> på ' + def.months + ' månader · ' + Math.round(def.rate * 100) + ' % ränta per år</p>' +
+            '<p class="muted">Första månaden: ' + money(q.first) + '. Total ränta om lånet löper hela tiden: ' + money(q.interest) + '.</p>' +
+            (open ? '<button type="button" class="btn btn-primary" data-take="' + def.id + '">Ta lånet</button>' : '<p class="warn">Låses upp vid milstolpen ' + esc(BM.MILESTONES[def.milestone - 1].name) + '.</p>');
+        }
+        html += '</li>';
+      }
+      p.innerHTML = html + '</ul>';
+      p.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-take], [data-pay]');
+        if (!b) return;
+        const take = b.dataset.take;
+        const id = take || b.dataset.pay;
+        const name = Ln.byId(id).name;
+        if (take ? Ln.take(sim, id) : Ln.payOff(sim, id)) {
+          this.g.sound.coin();
+          this.g.hud.announce(take ? name + ' har betalats ut till kassan.' : name + ' är slutbetalt.');
+          this.pointLoan = false;
+          this.g.refreshHud();
+          this.show('loans', false);
+          const next = this.node.querySelector(take ? '[data-pay="' + id + '"]' : '[data-take="' + id + '"]');
+          if (next) next.focus();
+        } else {
+          this.g.sound.error();
+          const why = take ? Ln.blocked(sim, id) : 'Kassan räcker inte för att lösa lånet.';
+          this.g.hud.toast(why);
+          this.g.hud.announce(why, true);
+        }
+      });
+      const el = p.querySelector('.guide-target');
+      if (el) requestAnimationFrame(() => el.scrollIntoView({ block: 'nearest' }));
+    }
+
     /* ---------------- Stadsdelar ---------------- */
     render_districts(p) {
       const sim = this.sim;
       if (!BM.Milestones.featureUnlocked(sim, 'districts')) {
-        p.innerHTML = '<div class="district-locked"><img src="' + this.g.app.sprites.toolIcon('feature_districts') + '" alt="" aria-hidden="true"><div><h3>Stadsdelar är låsta</h3><p>' + esc(BM.Milestones.featureLockText('districts')) + '</p><p class="muted">' + esc(BM.FEATURES.districts.desc) + '</p></div></div>';
+        p.innerHTML = this._locked(this.g.app.sprites.toolIcon('feature_districts'), 'Stadsdelar är låsta', BM.Milestones.featureLockText('districts'), BM.FEATURES.districts.desc);
         return;
       }
       let html = '<p class="muted">Måla stadsdelar med verktyget <strong>Stadsdel</strong> under Zoner. Varje stadsdel har en egen planeringsinriktning och kan ha egna skattesatser.</p>';
@@ -489,9 +569,9 @@
       const cov = s.coverage || {};
       const load = s.serviceLoad || {};
       const items = [
-        ['fire', 'Brandskydd'], ['police', 'Polis'], ['health', 'Sjukvård'], ['elderly', 'Äldreomsorg'], ['garbage', 'Sophämtning'], ['culture', 'Kultur (kyrka)'], ['cemetery', 'Kyrkogård'],
+        ['fire', 'Brandskydd'], ['police', 'Polis'], ['health', 'Sjukvård'], ['elderly', 'Äldreomsorg'], ['garbage', 'Sophämtning'], ['culture', 'Kultur'], ['cemetery', 'Kyrkogård'],
         ['preschool', 'Förskola'], ['primary', 'Låg- & mellanstadium'], ['secondary', 'Högstadium'], ['upper', 'Gymnasium'], ['university', 'Universitet'], ['library', 'Bibliotek'],
-        ['park', 'Parker'], ['sport', 'Sport & fritid'], ['transit', 'Kollektivtrafik']
+        ['park', 'Parker'], ['sport', 'Sport & fritid'], ['transit', 'Kollektivtrafik'], ['deco', 'Dekor & statyer']
       ];
       const meter = (v) => {
         const pct = Math.round((v || 0) * 100);

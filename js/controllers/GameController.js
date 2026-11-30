@@ -28,6 +28,7 @@
       this.districtView = false;
       this.budget = new BM.BudgetView(this);
       this.citizens = new BM.CitizensView(this);
+      this.guide = new BM.GuideView(this);
     }
 
     init() {
@@ -44,6 +45,10 @@
         onMute: () => this.toggleMute(),
         onSettings: () => this.app.openSettings(),
         onExit: () => this.exitPrompt(),
+        onHelp: () => this.openGuide(),
+        onPointerCleared: () => {
+          if (this.active) this.hud.setToolInfo(this.tools.toolInfoHTML());
+        },
         onPipeView: () => this.toggleView('pipes'),
         onPowerView: () => this.toggleView('power'),
         onCash: () => this.openEconomy(),
@@ -135,6 +140,8 @@
       r.showCursor = false;
       r.cursor = null;
       r.districtSource = sim;
+      r.focusService = null;
+      r.setCalendarSeason(sim.season.id);
       this.districtView = false;
       r.showDistricts = false;
       this.hud.setDistrictView(false);
@@ -157,6 +164,11 @@
         this.refreshToolbar();
         this.showMilestoneReached(m);
       });
+      sim.on('onboarding', (o) => this.showOnboarding(o));
+      sim.on('merged', (b) => {
+        this.renderer.spawnSparkle(b.x + b.w / 2, b.y + b.h / 2);
+        if (this.selectedId != null && !sim.world.buildings.get(this.selectedId)) this.clearSelection();
+      });
       // Utryckningar: sirener och skärmläsarutrop
       sim.on('event', (e) => {
         const v = e.vehicle;
@@ -168,7 +180,11 @@
         const quiet = { crime: 'Polisen har gripit gärningspersonen.', garbage: 'Sopbilen har tömt de överfulla soptunnorna.', medical: 'Ambulansen har tagit hand om den sjuka invånaren.' };
         if (quiet[e.ev.type]) this.hud.announce(quiet[e.ev.type]);
       });
-      sim.on('burned', () => this.sound.demolish());
+      sim.on('burned', (e) => {
+        this.sound.demolish();
+        this.renderer.spawnDust(e.b.x, e.b.y, e.b.w, e.b.h);
+        if (this.selectedId === e.b.id) this.clearSelection();
+      });
       sim.on('weather', () => {
         this.refreshHud();
         // Skärmläsare får veta när vädret slår om
@@ -202,7 +218,9 @@
       this.hud.setSpeed(sim.speed);
       this.hud.setViewMode('normal');
       this.hud.setToolInfo(this.tools.toolInfoHTML());
+      // Notisfliken är öppen från början så att välkomstnotisen och nya händelser syns direkt
       this.hud.renderNotifications(sim.notifications);
+      this.hud.toggleNotifPanel(true);
       this.hud.lastValues = {};
       this.refreshToolbar();
       this.refreshHud();
@@ -211,6 +229,8 @@
       this.sound.stopWater();
       this.renderer.canvas.focus({ preventScroll: true });
       this.hud.announce('Staden ' + sim.cityName + ' är laddad. ' + sim.dateLong() + '.');
+      // Städer från äldre versioner kan redan ha slut på pengar
+      BM.Loans.checkCash(sim);
     }
 
     stop() {
@@ -222,6 +242,7 @@
       this.renderer.preview = null;
       this.renderer.mode = 'normal';
       this.renderer.weather = null;
+      this.renderer.focusService = null;
       this.renderer.setSeasonState(null);
       document.body.classList.remove('view-pipes');
     }
@@ -234,7 +255,8 @@
       if (!sim.paused) {
         this.acc += dt * sim.speed;
         let n = 0;
-        while (this.acc >= step && n < 40) {
+        // En popup kan pausa spelet mitt i bildrutan
+        while (this.acc >= step && n < 40 && !sim.paused) {
           sim.step();
           this.acc -= step;
           n++;
@@ -252,6 +274,7 @@
       this.traffic.update(gameDt, dt, sim.world, sim.stats.population, (sim.stats.coverage && sim.stats.coverage.transit) || 0);
       // Årstid, väder och fordon (fordonen interpoleras mellan de fasta logiska stegen)
       this.renderer.setSeasonState(BM.Weather.visual(sim));
+      this.renderer.setCalendarSeason(sim.season.id);
       this.renderer.weather = sim.weather;
       this._lastWx = sim.weather.current;
       const alpha = sim.paused ? 1 : BM.clamp(this.acc / step, 0, 1);
@@ -309,6 +332,7 @@
     onCategory(cat) {
       const c = BM.CATEGORIES.find((x) => x.id === cat);
       if (!c) return;
+      this.hud.clearPointer();
       if (c.direct) {
         this.hud.activeCat = null;
         this.tools.select(c.tools[0]);
@@ -443,10 +467,14 @@
     confirmDemolish(id) {
       const b = this.sim.world.buildings.get(id);
       if (!b) return;
-      const def = BM.BUILDINGS[b.type];
-      const refund = Math.round(def.cost * BM.REFUND);
+      const ruin = b.type === 'ruin';
       this.dialog
-        .confirm('Riv byggnad', 'Vill du riva ' + (def.growable ? def.levels[b.level].name.toLowerCase() : def.name.toLowerCase()) + '? Du får tillbaka ' + BM.formatMoney(refund) + '.', 'Riv', 'danger')
+        .confirm(
+          ruin ? 'Röj ruinen' : 'Riv byggnad',
+          ruin ? 'Vill du röja ruinen så att marken kan bebyggas igen? Det kostar inget.' : 'Vill du riva ' + BM.buildingName(b).toLowerCase() + '? Du får tillbaka ' + BM.formatMoney(BM.refundOf(b)) + '.',
+          ruin ? 'Röj' : 'Riv',
+          'danger'
+        )
         .then((ok) => {
           if (ok) this.tools.demolishBuilding(id);
         });
@@ -506,8 +534,7 @@
       const b = w.buildingAt(t.x, t.y);
       const ter = w.terrain[k];
       if (b) {
-        const def = BM.BUILDINGS[b.type];
-        parts.push(def.growable ? def.levels[b.level].name : def.name);
+        parts.push(BM.buildingName(b));
       } else if (w.road[k]) {
         parts.push(ter === C.TERRAIN.WATER ? 'bro' : BM.ROAD_INFO[w.road[k]].name.toLowerCase());
         if (w.roadSnow[k]) parts.push('oplogad snö');
@@ -561,7 +588,8 @@
     onNotify(item) {
       const sev = (BM.NOTIF_TYPES[item.type] || BM.NOTIF_TYPES.info).severity;
       if (sev === 'warn') {
-        this.hud.showTicker(item.text, item.icon);
+        // Är notisfliken öppen syns varningen redan överst i den
+        if (!this.hud.notifOpen) this.hud.showTicker(item.text, item.icon);
         this.sound.warn();
         this.hud.announce('Varning: ' + item.text, true);
       } else {
@@ -604,16 +632,96 @@
       this.refreshHud();
     }
 
+    /* ======================= Autopaus, spelguide och onboarding ======================= */
+    /** Pausar spelet inför en popup. Returnerar om det redan var pausat. */
+    _autoPause() {
+      const was = this.sim.paused;
+      if (!was) {
+        this.sim.paused = true;
+        this.hud.setPaused(true);
+        this.sound.toggle(false);
+      }
+      return was;
+    }
+
+    openGuide() {
+      const sim = this.sim;
+      const wasPaused = this._autoPause();
+      this.hud.announce('Spelguiden är öppen. Spelet är pausat.');
+      this.guide.open().then(() => {
+        if (!wasPaused && sim === this.sim && sim.paused) this.togglePause();
+      });
+    }
+
+    /**
+     * Första gången en händelse inträffar: spelet pausas och en popup förklarar den
+     * och visar var rätt byggnad (eller lånen) finns. Spelaren väljer själv om den ska byggas.
+     */
+    showOnboarding(o) {
+      const sim = this.sim;
+      const O = BM.ONBOARDING[o.key];
+      const esc = BM.esc;
+      const wasPaused = this._autoPause();
+      if (o.x != null) this.renderer.centerOnTile(o.x, o.y, true);
+      let html = '<div class="ms-reached onboarding"><div class="ob-lead">' + BM.iconImg(O.icon, '', 4) + '<div>' + O.text.map((t) => '<p>' + esc(t) + '</p>').join('') + '</div></div>';
+      const arrow = '<span class="ob-arrow" aria-hidden="true">➜</span>';
+      if (O.tool) {
+        const def = BM.BUILDINGS[O.tool];
+        const cat = BM.CATEGORIES.find((c) => c.tools.indexOf(O.tool) >= 0);
+        const step = (icon, label) => '<span class="ob-step"><img src="' + this.app.sprites.toolIcon(icon) + '" alt="" aria-hidden="true"><span>' + esc(label) + '</span></span>';
+        const key = BM.serviceFocusKey(O.tool);
+        let have = 0;
+        for (const b of sim.world.buildings.values()) if (BM.serviceFocusKey(b.type) === key) have++;
+        html += '<h3 class="ms-sub">Här hittar du ' + esc(O.label) + '</h3><div class="ob-path"><span class="ob-step text">Byggmenyn</span>' + arrow + step(cat.icon, cat.label) + arrow + step(O.tool, def.name) + '</div>';
+        html += have
+          ? '<p class="ok">' + BM.iconImg('check') + ' Staden har redan ' + (have === 1 ? 'en sådan byggnad' : have + ' sådana byggnader') + '. Kontrollera att räckvidden når hela staden.</p>'
+          : '<p>Staden saknar en sådan byggnad. ' + esc(def.name) + ' kostar ' + BM.formatMoney(def.cost) + '. Du bestämmer själv om och när du vill bygga.</p>';
+      } else {
+        html += '<h3 class="ms-sub">Här hittar du lånen</h3><div class="ob-path"><span class="ob-step text">Budget (B)</span>' + arrow + '<span class="ob-step text">Fliken Lån</span></div>';
+        html += '<p>Upplåst nu: ' + BM.LOANS.filter((l) => BM.Loans.isUnlocked(sim, l.id)).map((l) => '<strong>' + esc(l.name) + '</strong> (' + BM.formatMoney(l.amount) + ')').join(', ') + '. Du bestämmer själv om du vill låna.</p>';
+      }
+      html += '<p class="muted">Spelet är pausat medan du läser. Den här förklaringen visas bara en gång.</p></div>';
+      this.hud.announce(O.title + ' Spelet är pausat.');
+      this.dialog
+        .open({
+          title: O.title,
+          html: html,
+          wide: true,
+          actions: [
+            { label: (O.tool ? 'Visa i byggmenyn' : 'Öppna lånen') + ' ➜', value: 'show' },
+            { label: 'Fortsätt spela', kind: 'primary', value: 'play' }
+          ]
+        })
+        .then((res) => {
+          if (sim !== this.sim) return;
+          if (res === 'play') {
+            if (!wasPaused && sim.paused) this.togglePause();
+          } else if (res === 'show') {
+            if (O.tool) this.showInMenu(O.tool);
+            else this.budget.open(O.tab, { point: true });
+          } else this.hud.announce('Spelet är fortfarande pausat. Tryck mellanslag för att fortsätta.');
+        });
+    }
+
+    /** Visar var en byggnad finns i byggmenyn med en pil. Byggnaden väljs inte. */
+    showInMenu(toolId) {
+      if (this.tools.tool) this.tools.select(null);
+      if (this.viewMode !== 'normal') this.setView('normal');
+      this.hud.pointAtTool(toolId);
+      this.refreshToolbar();
+      this.hud.focusPointer();
+      const cat = BM.CATEGORIES.find((c) => c.tools.indexOf(toolId) >= 0);
+      const text = BM.BUILDINGS[toolId].name + ' finns under ' + cat.label + '.';
+      const paused = this.sim.paused ? ' Spelet är pausat. Fortsätt med pausknappen i toppraden.' : '';
+      this.hud.setToolInfo('<strong>' + BM.esc(text) + '</strong><span class="muted">' + paused + '</span>');
+      this.hud.announce(text + ' Knappen har fokus.' + paused);
+    }
+
     /* ======================= Milstolpar ======================= */
     /** Popup när en milstolpe nås: spelet pausas och nyheterna presenteras. */
     showMilestoneReached(m) {
       const sim = this.sim;
-      const wasPaused = sim.paused;
-      if (!wasPaused) {
-        sim.paused = true;
-        this.hud.setPaused(true);
-        this.sound.toggle(false);
-      }
+      const wasPaused = this._autoPause();
       const esc = BM.esc;
       let html = '<div class="ms-reached">';
       html += '<p class="ms-reached-lead">' + BM.iconImg('star', '', 3) + '<span>' + esc(sim.cityName) + ' har nått milstolpen <strong>' + esc(m.name) + '</strong>!</span></p>';

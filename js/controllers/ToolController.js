@@ -60,15 +60,27 @@
       this.r.showDistricts = !!(id && BM.TOOLS[id].district) || this.g.districtView;
       if (id === 'buyland') this.r.sectorPrice = BM.sectorPrice(this.world.ownedCount());
       const t = id ? BM.TOOLS[id] : null;
+      // Ny servicebyggnad: lyft fram befintliga av samma typ och tona ned resten av staden
+      this.r.focusService = t && t.mode === 'building' ? BM.serviceFocusKey(t.building) : null;
+      if (id) this.g.hud.clearPointer();
       // Vattenrör aktiverar automatiskt den underjordiska vyn
       if (t && t.underground && this.g.viewMode !== 'pipes') this.g.setView('pipes', true);
       else if (t && !t.underground && this.g.viewMode === 'pipes' && this.g.autoPipeView && BM.UNDERGROUND_TOOLS.indexOf(id) < 0) this.g.setView('normal');
       if (t && BM.TOOLS[id].building !== undefined && this.g.selectedId != null) this.g.clearSelection();
       this.g.hud.setToolInfo(this.toolInfoHTML());
       this.g.refreshToolbar();
-      this.g.hud.announce(t ? t.label + ' valt. ' + this.toolHint(true) : 'Inget verktyg valt.');
+      this.g.hud.announce(t ? t.label + ' valt. ' + this.toolHint(true) + this._focusText() : 'Inget verktyg valt.');
       this.g.hud.hideCursorTip();
       if (this.lastHover) this.hover(this.lastHover, this.pointer);
+    }
+
+    /** Hur många byggnader av samma servicetyp som redan finns och är upplysta på kartan. */
+    _focusText() {
+      const key = this.r.focusService;
+      if (!key) return '';
+      let n = 0;
+      for (const b of this.world.buildings.values()) if (BM.serviceFocusKey(b.type) === key) n++;
+      return n ? ' Befintliga byggnader av samma typ är upplysta på kartan: ' + n + '.' : ' Staden har ingen byggnad av den här typen ännu.';
     }
 
     deselect() {
@@ -158,7 +170,8 @@
             if (o.allowRezone && b && BM.BUILDINGS[b.type].growable && b.level === 0 && b.type !== type && def.w === 1) replace = b;
             else if (!def.growable && b && BM.BUILDINGS[b.type].growable && b.level === 0 && b.constr === 0) {
               if (lots.indexOf(b) < 0) lots.push(b);
-            } else return { ok: false, reason: b && b.type === type ? 'Redan byggt här' : 'Upptaget av en byggnad' };
+            } else if (b && b.type === 'ruin') return { ok: false, reason: 'Här ligger en ruin – röj den med bulldozern (X)' };
+            else return { ok: false, reason: b && b.type === type ? 'Redan byggt här' : 'Upptaget av en byggnad' };
           }
         }
       if (def.cluster) {
@@ -260,7 +273,7 @@
       for (const b of this.world.buildings.values()) {
         const bd = BM.BUILDINGS[b.type];
         if (!bd.growable || b.level === 0) continue;
-        const d = Math.hypot(b.x + 0.5 - cx, b.y + 0.5 - cy);
+        const d = Math.hypot(b.x + b.w / 2 - cx, b.y + b.h / 2 - cy);
         if (d > r) continue;
         list.push({ b: b, d: d, strength: 1 - d / r, delay: (d / r) * 0.7 });
         if (bd.kind === 'res') people += b.occ;
@@ -281,7 +294,7 @@
             if (b && !seen.has(b.id)) {
               seen.add(b.id);
               for (let j = 0; j < b.h; j++) for (let i = 0; i < b.w; i++) p.tiles.push({ x: b.x + i, y: b.y + j, ok: true });
-              p.cost -= Math.round(BM.BUILDINGS[b.type].cost * BM.REFUND);
+              p.cost -= BM.refundOf(b);
               p.count++;
               continue;
             }
@@ -612,7 +625,7 @@
           const b = w.buildings.get(w.bldg[k]);
           if (b && !removed.has(b.id)) {
             removed.add(b.id);
-            refund += BM.BUILDINGS[b.type].cost * BM.REFUND;
+            refund += BM.refundOf(b);
             w.removeBuilding(b.id);
             this.r.spawnDust(b.x, b.y, b.w, b.h);
             if (this.g.selectedId === b.id) this.g.clearSelection();
@@ -662,14 +675,15 @@
     demolishBuilding(id) {
       const b = this.world.buildings.get(id);
       if (!b) return;
-      const refund = Math.round(BM.BUILDINGS[b.type].cost * BM.REFUND);
+      const refund = BM.refundOf(b);
+      const name = BM.buildingName(b);
       this.world.removeBuilding(id);
       this.sim.cash += refund;
       this.sim.markNetworksDirty();
       this.r.spawnDust(b.x, b.y, b.w, b.h);
       this.g.sound.demolish();
       this.g.clearSelection();
-      this.g.hud.announce(BM.BUILDINGS[b.type].name + ' riven. Återbetalning ' + BM.formatMoney(refund) + '.');
+      this.g.hud.announce(b.type === 'ruin' ? 'Ruinen är röjd. Rutan kan bebyggas igen.' : name + ' har rivits. Återbetalning ' + BM.formatMoney(refund) + '.');
       this.g.refreshHud();
     }
 

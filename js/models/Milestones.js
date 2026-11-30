@@ -10,8 +10,8 @@
    * grant: statsbidrag som betalas ut när milstolpen nås.
    */
   BM.MILESTONES = [
-    { id: 'byalag', name: 'Byalag', req: { pop: 150 }, sectors: 2, grant: 10000, unlocks: ['mayor', 'preschool', 'primary', 'fire_s', 'police_s', 'clinic', 'garbage', 'church', 'busdepot', 'busstop', 'park_l', 'koloni', 'skatepark', 'strandbad'] },
-    { id: 'smastad', name: 'Småstad', req: { pop: 500, cash: 0 }, sectors: 4, grant: 20000, unlocks: ['secondary', 'library', 'elderly', 'cemetery', 'off', 'hydro', 'sewage', 'football', 'tennis', 'simhall'], features: ['districts'] },
+    { id: 'byalag', name: 'Byalag', req: { pop: 150 }, sectors: 2, grant: 10000, unlocks: ['mayor', 'preschool', 'primary', 'fire_s', 'police_s', 'clinic', 'garbage', 'church', 'busdepot', 'busstop', 'park_l', 'koloni', 'skatepark', 'strandbad', 'isbana', 'kungastaty', 'borgstaty'] },
+    { id: 'smastad', name: 'Småstad', req: { pop: 500, cash: 0 }, sectors: 4, grant: 20000, unlocks: ['secondary', 'library', 'elderly', 'cemetery', 'off', 'hydro', 'sewage', 'football', 'tennis', 'simhall', 'stadstorg'], features: ['taxes', 'districts'] },
     { id: 'kopstad', name: 'Köpstad', req: { pop: 1200, edu: 25 }, sectors: 6, grant: 30000, unlocks: ['upper', 'fire_l', 'police_l', 'hospital', 'hockey', 'scen'] },
     { id: 'stad', name: 'Stad', req: { pop: 2500, edu: 40, net: 0 }, sectors: 9, grant: 50000, unlocks: ['university', 'nuclear'] },
     { id: 'regionstad', name: 'Regionstad', req: { pop: 5000, edu: 50, happy: 60 }, sectors: 12, grant: 80000, unlocks: [] },
@@ -20,28 +20,30 @@
 
   /** Funktioner (inte byggnader) som låses upp av milstolpar. icon = nyckel i SpriteCache.toolIcon. */
   BM.FEATURES = {
+    taxes: { id: 'taxes', name: 'Skattejustering', icon: 'feature_taxes', desc: 'Bestäm stadens skatter, avgifter och taxor under Skatter & avgifter i budgeten.' },
     districts: { id: 'districts', name: 'Stadsdelar', icon: 'feature_districts', desc: 'Dela in staden i stadsdelar med egen planeringsinriktning och egna skatter.' }
   };
 
   /** Vad som börjar hända i staden vid varje milstolpe (visas i popupen). [ikon, text] */
   BM.MILESTONE_SCENARIOS = {
     byalag: [
-      ['fire', 'Bränder kan bryta ut i byggnader. Brandstationer skickar brandbilar – hinner ingen fram kan huset brinna ned.'],
+      ['fire', 'Bränder kan bryta ut i byggnader. Brandstationer skickar brandbilar – hinner ingen fram brinner huset ned till en ruin som måste röjas med bulldozern.'],
       ['crime', 'Inbrott och rån kan inträffa. Polisstationer skickar polisbilar och håller nere brottsligheten.'],
       ['health', 'Invånare kan bli sjuka. Vårdcentraler skickar ambulanser.'],
       ['trash', 'Soptunnor kan bli överfulla. Sopstationen skickar sopbilar på hämtningsrundor.'],
       ['cat_transit', 'Bussar kan trafikera busshållplatser och minska biltrafiken.'],
-      ['cat_leisure', 'Mer fritid: koloniområden, skateparker och strandbad – badgästerna kommer på sommaren.'],
+      ['cat_leisure', 'Mer fritid: koloniområden, skateparker, strandbad för sommaren och skridskobana för vintern. Statyer förskönar kvarteren.'],
       ['school', 'Barnen behöver förskola och skola – stadens utbildningsnivå börjar stiga.'],
       ['star', 'Borgmästarens hus kan byggas helt gratis under Service.']
     ],
     smastad: [
+      ['coin', 'Skattejustering: du har nu befogenhet att styra stadens skattesatser, avgifter och taxor i budgeten.'],
       ['district', 'Stadsdelar: dela in staden i områden med egen planeringsinriktning och egna skattesatser.'],
       ['cat_service', 'Kontor kan växa fram när invånarna är tillräckligt utbildade.'],
       ['drop', 'Reningsverk renar avloppet och marken runt omkring.'],
       ['bolt', 'Vattenkraft kan byggas vid strömmande vatten.'],
       ['cat_leisure', 'Fotbollsmatcher, friidrott och en simhall som är öppen året runt.'],
-      ['people', 'Staden åldras – äldreboenden och kyrkogårdar behövs när den växer.']
+      ['candle', 'Invånare kan avlida. Kyrkogården ger de anhöriga stillhet och äldreboenden ger trygghet.']
     ],
     kopstad: [
       ['fire', 'Större brand- och polisstationer med fler utryckningsfordon och längre räckvidd.'],
@@ -152,6 +154,8 @@
       return BM.MILESTONES.find((m) => m.features && m.features.indexOf(f) >= 0) || null;
     },
     featureUnlocked(sim, f) {
+      // Städer från äldre versioner som redan har ändrat sina skatter behåller den rätten
+      if (f === 'taxes' && sim.flags.taxesUnlocked) return true;
       const m = this.featureMilestone(f);
       return !m || sim.milestones.indexOf(m.id) >= 0;
     },

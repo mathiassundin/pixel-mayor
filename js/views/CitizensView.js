@@ -13,6 +13,18 @@
     return '<span class="cz-meter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + p + '" aria-label="' + esc(label) + ' ' + p + ' procent"><span class="' + cls + '" style="width:' + p + '%"></span>' + mk + '</span>';
   }
 
+  /** Rad med stapel, exakt antal och procent. Alla staplar i en lista har samma färg och skala. */
+  function barRow(label, sub, n, share, note) {
+    const p = Math.round(share * 100);
+    return (
+      '<li><span class="cz-l">' + esc(label) + (sub ? ' <span class="muted">' + esc(sub) + '</span>' : '') + '</span>' +
+      (note
+        ? '<span class="cz-bar-note muted">' + esc(note) + '</span>'
+        : '<span class="cz-meter cz-bar" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + p + '" aria-label="' + esc(label) + ', ' + BM.formatNumber(n) + ' invånare"><span style="width:' + p + '%"></span></span><span class="cz-n">' + BM.formatNumber(n) + '</span><span class="cz-p">' + p + ' %</span>') +
+      '</li>'
+    );
+  }
+
   class CitizensView {
     constructor(game) {
       this.g = game;
@@ -56,7 +68,9 @@
       const eduCls = d.eduTarget ? (edu * 100 >= d.eduTarget.pct ? 'good' : edu * 100 >= d.eduTarget.pct * 0.6 ? 'mid' : 'bad') : edu >= 0.5 ? 'good' : edu >= 0.25 ? 'mid' : 'bad';
       const um = M(1 - d.unemployment * 3);
       h += '<div class="cz-tiles">';
+      const P = d.people;
       h += '<div class="cz-tile">' + BM.iconImg('people') + '<span class="cz-k">Invånare</span><span class="cz-v">' + BM.formatNumber(d.population) + '</span></div>';
+      h += '<div class="cz-tile">' + BM.iconImg('calendar') + '<span class="cz-k">Snittålder</span><span class="cz-v">' + (P.total ? BM.formatDec(P.avgAge) + ' <small>år</small>' : '–') + '</span></div>';
       h +=
         '<div class="cz-tile">' + BM.iconImg('smile') + '<span class="cz-k">Trivsel</span><span class="cz-v">' + (d.population ? pct(d.happiness) + ' <small class="' + hm.cls + '">' + hm.word + '</small>' : '–') + '</span>' +
         (d.population ? meter('Trivsel', d.happiness, hm.cls) : '') + '</div>';
@@ -71,6 +85,16 @@
       if (!d.population) {
         h += '<p class="cz-empty">' + BM.iconImg('info') + ' Ingen bor i staden ännu. Bygg vägar, el och vatten och zona bostäder – sedan flyttar de första invånarna in och berättar vad de tycker.</p>';
       } else {
+        // Befolkning: åldersgrupper, födda och avlidna
+        h += '<div class="cz-cols"><section><h3 class="cz-h">Åldersgrupper</h3><ul class="cz-pop">';
+        h += P.groups.map((g) => barRow(g.label, g.range, g.n, g.share)).join('');
+        h += '</ul><p class="cz-note">I år: ' + BM.formatNumber(P.births) + ' födda' + (P.deathsOn ? ' och ' + BM.formatNumber(P.deaths) + ' avlidna' : '') + '.';
+        if (P.last.births || P.last.deaths) h += ' Förra året: ' + BM.formatNumber(P.last.births) + ' födda och ' + BM.formatNumber(P.last.deaths) + ' avlidna.';
+        h += '</p></section><section><h3 class="cz-h">Har läst i stadens skolor</h3><ul class="cz-pop">';
+        h += P.levels.map((l) => barRow(l.label, '', l.n, l.share, l.unlocked || l.n ? '' : 'Skolan är inte upplåst ännu')).join('');
+        h += barRow('Når ett bibliotek', '', P.library.n, P.library.share, P.library.unlocked ? '' : 'Biblioteket är inte upplåst ännu');
+        h += '</ul><p class="cz-note">Andel av alla invånare. Barn läser i rätt ålder. Vuxna kan läsa in alla nivåer utom förskolan, men det går långsammare.</p></section></div>';
+
         // Önskemål
         h += '<h3 class="cz-h">Invånarna önskar</h3>';
         if (d.wishes.length) {
@@ -93,7 +117,7 @@
 
       // Utbildning
       if (d.schools.length) {
-        h += '<h3 class="cz-h">Utbildning</h3><ul class="cz-rows">';
+        h += '<h3 class="cz-h">Skolornas täckning</h3><ul class="cz-rows">';
         h += d.schools
           .map((s) => {
             const m = M(s.value);

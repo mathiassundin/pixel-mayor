@@ -53,6 +53,8 @@
       this.fstate = 'summer';
       this.bmode = null;
       this.snowStage = 0;
+      // Servicetyp som lyfts fram när en ny servicebyggnad ska placeras (övriga byggnader tonas ned)
+      this.focusService = null;
       this.weather = null;
       this.showWeather = true;
       this.wp = [];
@@ -64,6 +66,11 @@
     }
 
     /** Byter visuellt årstidsläge (mark, träd, byggnader). Ritar om markcachen vid ändring. */
+    /** Kalenderns årstid styr vilka säsongsanläggningar som är öppna. */
+    setCalendarSeason(id) {
+      this.sp.seasonId = id;
+    }
+
     setSeasonState(vis) {
       const v = vis || { ground: 'summer', foliage: 'summer', bmode: null, snowStage: 0 };
       if (v.ground === this.gstate && v.foliage === this.fstate && v.bmode === this.bmode) return;
@@ -613,6 +620,13 @@
         const s = this.preview.service;
         this._circle(ctx, s.cx, s.cy, s.r, true);
       }
+      // Befintlig täckning när en ny servicebyggnad ska placeras
+      if (this.focusService) {
+        for (const b of this.world.buildings.values()) {
+          const svc = BM.BUILDINGS[b.type].service;
+          if (svc && BM.serviceFocusKey(b.type) === this.focusService) this._circle(ctx, b.x + b.w / 2, b.y + b.h / 2, b.radiusEff || svc.radius, true);
+        }
+      }
       if (this.selectedId != null) {
         const b = this.world.buildings.get(this.selectedId);
         const def = b && BM.BUILDINGS[b.type];
@@ -797,7 +811,7 @@
       if (!p || !p.building) return;
       const b = p.building;
       const def = BM.BUILDINGS[b.type];
-      const spr = def.growable ? this.sp.b[b.type + '_1_0'] : this.sp.b[b.type + '_1_0'];
+      const spr = this.sp.buildingSprite({ type: b.type, w: def.w, h: def.h, level: 1, constr: 0, variant: 0 });
       if (!spr) return;
       const tt = this.tileTop(b.x, b.y);
       ctx.globalAlpha = b.ok ? 0.78 : 0.45;
@@ -909,18 +923,23 @@
         if (it.t === 0) {
           // I el-vyn tonas byggnaderna ned så att gul/röd elmarkering syns igenom
           if (powerMode && BM.BUILDINGS[it.b.type].kind !== 'power') ctx.globalAlpha = 0.5;
+          // Ny servicebyggnad på gång: bara byggnader av samma servicetyp är fullt upplysta
+          else if (this.focusService) ctx.globalAlpha = BM.serviceFocusKey(it.b.type) === this.focusService ? 1 : this.highContrast ? 0.25 : 0.38;
           // Med stadsdelar synliga tonas byggnader i stadsdelar ned så att färgen syns
           else if (this.showDistricts && w.zone[w.idx(it.b.x, it.b.y)]) ctx.globalAlpha = 0.55;
           this._drawBuilding(ctx, it.b, false);
           ctx.globalAlpha = 1;
-        } else if (it.t === 1) this._drawPole(ctx, it.x, it.y);
+        } else if (it.t === 1) {
+          if (this.focusService) ctx.globalAlpha = 0.3;
+          this._drawPole(ctx, it.x, it.y);
+          ctx.globalAlpha = 1;
+        }
         else if (it.t === 3) this._drawVehicle(ctx, it);
         else {
           const car = it.car;
           const spr = s.cars[car.dir][car.color];
           const c = this.tileCenter(it.fx, it.fy);
-          const onBridge = w.isWater(car.x, car.y) || w.isWater(Math.floor(it.fx), Math.floor(it.fy));
-          ctx.drawImage(spr.canvas, Math.round(c[0] - spr.cx), Math.round(c[1] - spr.cy - (onBridge ? 6 : 0)));
+          ctx.drawImage(spr.canvas, Math.round(c[0] - spr.cx), Math.round(c[1] - spr.cy));
         }
       }
     }
@@ -1034,6 +1053,7 @@
         const def = BM.BUILDINGS[b.type];
         const needs = (def.growable && b.level > 0) || def.needsPower || (!def.growable && def.powerUse > 0);
         if (!needs || b.powered) continue;
+        if (this.focusService && BM.serviceFocusKey(b.type) !== this.focusService) continue;
         const tt = this.tileTop(b.x, b.y);
         if (!inView(tt[0], tt[1], 40, 80, 40)) continue;
         const spr = s.buildingSprite(b);
@@ -1182,11 +1202,9 @@
       const set = this.sp.veh && this.sp.veh[v.kind];
       if (!set) return;
       const spr = set[v.dir];
-      const w = this.world;
       const c = this.tileCenter(it.fx, it.fy);
-      const onBridge = w.isWater(Math.floor(it.fx), Math.floor(it.fy));
       const X = Math.round(c[0] - spr.cx);
-      const Y = Math.round(c[1] - spr.cy - (onBridge ? 6 : 0));
+      const Y = Math.round(c[1] - spr.cy);
       ctx.drawImage(spr.canvas, X, Y);
       const L = spr.light;
       if (!L) return;
@@ -1204,7 +1222,8 @@
 
     /* ---------------- Matchspel på arenorna ---------------- */
     _drawSportFx(ctx, b, spr) {
-      if (this.snowStage >= 2 || this.menuMode) return;
+      // Djup snö stoppar spelet utomhus, men skridskobanan hålls skottad
+      if ((this.snowStage >= 2 && spr.fx !== 'ice') || this.menuMode) return;
       const t = this.reducedMotion ? 0 : this.time;
       // Speglad byggnad: rutaxlarna x och y byter plats inom fotavtrycket
       const at = (fx, fy) => (b.flip ? this.tileCenter(b.x + fy, b.y + fx) : this.tileCenter(b.x + fx, b.y + fy));
@@ -1301,6 +1320,20 @@
         const k = ph < 1 ? ph : 2 - ph;
         const jump = Math.sin(k * Math.PI) * 6;
         dot(bx0 - 0.15 + k * (bx1 - bx0 + 0.3), (by0 + by1) / 2, '#3c95e0', jump + 2.5);
+      } else if (spr.fx === 'ice') {
+        // Skridskoåkare: de flesta åker varv, några gör piruetter i mitten
+        const [x0, y0, x1, y1] = spr.area;
+        const mx = (x0 + x1) / 2;
+        const my = (y0 + y1) / 2;
+        const skaters = [];
+        for (let i = 0; i < 7; i++) {
+          const lane = 0.62 + (i % 3) * 0.17;
+          const a = t * (0.55 + (i % 4) * 0.09) + i * 0.9;
+          skaters.push([mx + (lane * (x1 - x0) * Math.cos(a)) / 2, my + (lane * (y1 - y0) * Math.sin(a)) / 2, kidCols[i % kidCols.length]]);
+        }
+        for (let i = 0; i < 2; i++) skaters.push([mx - 0.18 + i * 0.36 + 0.03 * Math.cos(t * 5 + i), my + 0.03 * Math.sin(t * 5 + i), i ? '#ffffff' : '#c06bff']);
+        skaters.sort((p, q) => p[0] + p[1] - q[0] - q[1]);
+        for (const [sx, sy, col] of skaters) dot(sx, sy, col);
       } else if (spr.fx === 'beach') {
         if (fs !== 'summer' && fs !== 'spring') return;
         const [x0, y0, x1, y1] = spr.area;
@@ -1678,6 +1711,8 @@
         const spr = this.sp.buildingSprite(b);
         if (!spr || !spr.emit) continue;
         if (BM.BUILDINGS[b.type].growable && b.occ <= 0) continue;
+        // Ruinen ryker bara den första tiden efter branden
+        if (b.type === 'ruin' && b.age > 12) continue;
         if (b.type === 'coal' && !b.powered) continue;
         // Fontänen är avstängd under vintern och utan el
         if (b.type === 'park_l' && (this.bmode === 'winter' || this.bmode === 'snow' || !b.powered)) continue;
