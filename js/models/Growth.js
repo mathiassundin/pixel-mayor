@@ -10,6 +10,7 @@
    * freeBase, freeShare: hur många lediga bostadsplatser som får finnas innan fler hus byggs
    * startsPer: antal invånare per extra byggstart och dag inom samma zontyp
    * constr: byggtid per nivå för zonbyggnader. site: byggtid för övriga byggnader efter sidans längd
+   * schoolFull: så många dagar i rad ska elever sakna plats innan spelaren får en notis
    * levelAge: hur länge ett hus måste ha stått på sin nivå innan det kan byggas ut
    * levelChance: [grund, efterfrågan] – chans per dag att en nivå påbörjas när alla krav är uppfyllda
    * outageDays: så länge bor alla kvar vid ett avbrott. outageMove: chans per dag att någon sedan lämnar ett hus
@@ -25,8 +26,7 @@
     constr: [0, 8, 14, 20, 28],
     merge: 14,
     site: [0, 5, 8, 12],
-    schoolFloor: 12,
-    schoolPressure: 60,
+    schoolFull: 20,
     levelAge: [0, 60, 120, 180],
     levelChance: [
       [0.05, 0.12],

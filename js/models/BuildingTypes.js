@@ -87,8 +87,8 @@
     cemetery: { id: 'cemetery', name: 'Kyrkogård', cat: 'service', kind: 'service', w: 2, h: 2, cost: 2500, upkeep: 100, unlock: 2, noFire: true, service: { key: 'cemetery', radius: 22, capacity: 3000, unit: 'invånare', fee: 'culture', vehicles: [] }, desc: 'Stillhet och plats för stadens livscykel. Behövs när staden växer.' },
     mayor: { id: 'mayor', name: 'Borgmästarens hus', cat: 'service', kind: 'service', w: 2, h: 2, cost: 0, upkeep: 0, unique: true, unlock: 1, service: { key: 'mayor', radius: 11, capacity: 0, unit: 'hushåll', fee: null, vehicles: [] }, desc: 'Unik belöning. Ger en tydlig trivselbonus till bostäderna runt omkring. Max ett per stad.' },
 
-    /* ---------------- Utbildning (växer på höjden) ---------------- */
-    preschool: { id: 'preschool', name: 'Förskola', cat: 'edu', kind: 'edu', w: 1, h: 1, cost: 2000, upkeep: 150, powerUse: 0.3, water: 4, maxLevel: 3, unlock: 1, service: { key: 'preschool', radius: 10, capacity: [40, 80, 120], unit: 'barn', fee: 'school', share: 0.06, vehicles: [] }, desc: 'Barnomsorg för de yngsta. Byggs ut på höjden när fler barn behöver plats.' },
+    /* ---------------- Utbildning (byggs ut på höjden av spelaren) ---------------- */
+    preschool: { id: 'preschool', name: 'Förskola', cat: 'edu', kind: 'edu', w: 1, h: 1, cost: 2000, upkeep: 150, powerUse: 0.3, water: 4, maxLevel: 3, unlock: 1, service: { key: 'preschool', radius: 10, capacity: [40, 80, 120], unit: 'barn', fee: 'school', share: 0.06, vehicles: [] }, desc: 'Barnomsorg för de yngsta.' },
     primary: { id: 'primary', name: 'Låg- & mellanstadium', cat: 'edu', kind: 'edu', w: 2, h: 2, cost: 5000, upkeep: 360, powerUse: 1, water: 10, maxLevel: 3, unlock: 1, service: { key: 'primary', radius: 14, capacity: [150, 300, 450], unit: 'elever', fee: 'school', share: 0.1, vehicles: [] }, desc: 'Grundskolans första år i en gemensam byggnad.' },
     secondary: { id: 'secondary', name: 'Högstadium', cat: 'edu', kind: 'edu', w: 2, h: 2, cost: 8000, upkeep: 560, powerUse: 1, water: 10, maxLevel: 3, unlock: 2, service: { key: 'secondary', radius: 16, capacity: [120, 240, 360], unit: 'elever', fee: 'school', share: 0.05, vehicles: [] }, desc: 'Grundskolans sista år.' },
     upper: { id: 'upper', name: 'Gymnasium', cat: 'edu', kind: 'edu', w: 2, h: 2, cost: 12000, upkeep: 750, powerUse: 1.4, water: 12, maxLevel: 3, unlock: 3, service: { key: 'upper', radius: 20, capacity: [150, 300, 450], unit: 'elever', fee: 'school', share: 0.05, vehicles: [] }, desc: 'Gymnasieutbildning som höjer stadens kunskapsnivå.' },
@@ -125,6 +125,9 @@
     kungastaty: { id: 'kungastaty', name: 'Kungastaty', cat: 'deco', kind: 'leisure', w: 1, h: 1, cost: 1800, upkeep: 30, unlock: 1, noFire: true, service: { key: 'deco', radius: 8, capacity: 900, unit: 'invånare', fee: null, vehicles: [] }, desc: 'En kung i patinerad brons på sockel. Ger kvarteret värdighet.' },
     borgstaty: { id: 'borgstaty', name: 'Borgmästarstaty', menu: 'Borgmästar\u00ADstaty', cat: 'deco', kind: 'leisure', w: 1, h: 1, cost: 2500, upkeep: 30, unlock: 1, noFire: true, service: { key: 'deco', radius: 9, capacity: 1100, unit: 'invånare', fee: null, vehicles: [] }, desc: 'Stadens borgmästare, förgylld och i full ämbetskedja. Blygsamt är det inte.' },
     stadstorg: { id: 'stadstorg', name: 'Stadstorg med staty', cat: 'deco', kind: 'leisure', w: 2, h: 2, cost: 8000, upkeep: 150, powerUse: 0.2, unlock: 2, noFire: true, service: { key: 'deco', radius: 12, capacity: 2600, unit: 'invånare', fee: null, vehicles: [] }, desc: 'Stenlagt torg med staty, bänkar, lyktor och planteringar. Stadens nya mötesplats.' },
+
+    /* ---------------- Jordbruk (byggs automatiskt på utmålad åkermark) ---------------- */
+    gard: { id: 'gard', name: 'Bondgård', cat: 'none', kind: 'farm', w: 2, h: 2, cost: 0, upkeep: 0, unlock: 0, hidden: true, noFire: true, desc: 'Gården brukar åkrarna runt omkring. Byggs automatiskt på jordbruksmark som når en väg.' },
 
     /* ---------------- Ruin efter en brand ---------------- */
     ruin: { id: 'ruin', name: 'Förkolnad ruin', cat: 'none', kind: 'ruin', w: 1, h: 1, cost: 0, upkeep: 0, unlock: 0, hidden: true, noFire: true, noFlip: true, variants: 2, radius: 5, desc: 'Resterna av en nedbrunnen byggnad. Sänker trivseln i närheten tills den röjs med bulldozern.' },
@@ -208,6 +211,7 @@
     com: { id: 'com', mode: 'area', label: 'Butiker', building: 'com' },
     off: { id: 'off', mode: 'area', label: 'Kontor', building: 'off' },
     ind: { id: 'ind', mode: 'area', label: 'Industri', building: 'ind' },
+    farm: { id: 'farm', mode: 'area', label: 'Jordbruk', farm: true },
     district: { id: 'district', mode: 'area', label: 'Stadsdel', district: true },
     district_erase: { id: 'district_erase', mode: 'area', label: 'Sudda stadsdel', district: true },
     road_gravel: { id: 'road_gravel', mode: 'line', label: 'Grusväg', infra: 'road_gravel' },
@@ -225,7 +229,7 @@
   }
 
   BM.CATEGORIES = [
-    { id: 'zones', label: 'Zoner', icon: 'cat_zones', tools: ['res', 'com', 'off', 'ind', 'district', 'district_erase'] },
+    { id: 'zones', label: 'Zoner', icon: 'cat_zones', tools: ['res', 'com', 'off', 'ind', 'farm', 'district', 'district_erase'] },
     { id: 'roads', label: 'Vägar', icon: 'cat_roads', tools: ['road_gravel', 'road_asphalt', 'road_avenue'] },
     { id: 'transit', label: 'Trafik', icon: 'cat_transit', tools: ['busdepot', 'busstop'] },
     { id: 'water', label: 'Vatten', icon: 'cat_water', tools: ['pipe', 'pump', 'tower', 'sewage'] },
@@ -246,6 +250,7 @@
     if (!t) return 0;
     if (t.building) return BM.BUILDINGS[t.building].cost;
     if (t.infra) return BM.INFRA[t.infra].cost;
+    if (t.farm) return BM.FARM.cost;
     return 0;
   };
 
@@ -287,9 +292,9 @@
     return def.growable ? BM.levelStats(b).name : def.name;
   };
 
-  /** Återbetalning vid rivning. Sammanslagna hus består av två tomter. */
+  /** Återbetalning vid rivning. Sammanslagna hus består av två tomter, och påbyggnader räknas in. */
   BM.refundOf = function (b) {
-    return Math.round(BM.BUILDINGS[b.type].cost * (b.merged ? 2 : 1) * BM.REFUND);
+    return Math.round((BM.BUILDINGS[b.type].cost * (b.merged ? 2 : 1) + BM.Upgrades.spent(b)) * BM.REFUND);
   };
 
   const TAX_YIELD = { res: 0.24, com: 0.31, off: 0.38, ind: 0.34 };
@@ -352,7 +357,7 @@
       const sv = def.service;
       if (sv.capacity) {
         const c = sv.capacity;
-        const capTxt = Array.isArray(c) ? BM.formatNumber(c[0]) + ' ' + sv.unit + ' (växer till ' + BM.formatNumber(c[c.length - 1]) + ')' : BM.formatNumber(c) + ' ' + sv.unit;
+        const capTxt = Array.isArray(c) ? BM.formatNumber(c[0]) + ' ' + sv.unit + ' (' + BM.formatNumber(c[c.length - 1]) + ' med alla våningar)' : BM.formatNumber(c) + ' ' + sv.unit;
         out.push('Kapacitet ' + capTxt + ' inom ' + sv.radius + ' rutor');
       } else out.push('Räckvidd ' + sv.radius + ' rutor');
       const veh = (sv.vehicles || []).filter((v) => v.count > 0).map((v) => {
@@ -362,6 +367,8 @@
       if (veh.length) out.push(veh.join(' och '));
     }
     if (def.seasonal) out.push(def.seasonal === 'winter' ? 'Öppen december–februari, stängd mars–november' : 'Högsäsong på sommaren, nästan tomt på vintern');
+    const ups = BM.Upgrades.list(type);
+    if (ups.length) out.push('Kan byggas ut med ' + ups.map((u) => u.name.toLowerCase()).join(', '));
     if (def.eduReq) out.push('Full effekt kräver utbildningsnivå ' + Math.round(def.eduReq * 100) + ' %');
     const use = [];
     if (def.powerUse) use.push(BM.formatDec(def.powerUse) + ' MW el');

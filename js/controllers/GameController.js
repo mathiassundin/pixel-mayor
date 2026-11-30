@@ -67,6 +67,10 @@
         onInfoClose: () => this.clearSelection(),
         onInfoAction: (action, id) => {
           if (action === 'demolish') this.confirmDemolish(+id);
+          else if (action === 'upgrade') {
+            const [bid, key] = id.split(':');
+            this.startUpgrade(+bid, key);
+          }
         },
         onTool: (id) => {
           this.tools.select(id);
@@ -169,6 +173,10 @@
         this.renderer.spawnSparkle(b.x + b.w / 2, b.y + b.h / 2);
         if (this.selectedId != null && !sim.world.buildings.get(this.selectedId)) this.clearSelection();
       });
+      sim.on('upgraded', (e) => {
+        for (let i = 0; i < 4; i++) this.renderer.spawnSparkle(e.b.x + Math.random() * e.b.w, e.b.y + Math.random() * e.b.h);
+        this.sound.build();
+      });
       // Utryckningar: sirener och skärmläsarutrop
       sim.on('event', (e) => {
         const v = e.vehicle;
@@ -201,7 +209,7 @@
         this.citizens.refresh();
         const t = this.tools.tool && BM.TOOLS[this.tools.tool];
         const def = t && t.building ? BM.BUILDINGS[t.building] : null;
-        if (def && (def.kind === 'power' || def.kind === 'water' || def.kind === 'treatment')) this.hud.setToolInfo(this.tools.toolInfoHTML());
+        if (this.tools.tool === 'farm' || (def && (def.kind === 'power' || def.kind === 'water' || def.kind === 'treatment'))) this.hud.setToolInfo(this.tools.toolInfoHTML());
       });
       sim.computePower();
       sim.computeWater();
@@ -429,13 +437,17 @@
         this.clearSelection();
         return;
       }
+      const k = w.idx(tile.x, tile.y);
       const b = w.buildingAt(tile.x, tile.y);
       if (b) {
         this.select(b);
         return;
       }
+      if (w.farm[k] && this.viewMode === 'normal') {
+        this.inspectFarm(tile);
+        return;
+      }
       this.clearSelection();
-      const k = w.idx(tile.x, tile.y);
       if (this.viewMode === 'pipes' && w.pipe[k]) {
         this.hud.announce('Vattenrör ' + (w.pipeWet[k] ? 'med vattentryck' : 'utan vatten – anslut till en vattenpump eller ett vattentorn'));
         this.hud.toast(w.pipeWet[k] ? 'Vattenrör – trycksatt' : 'Vattenrör – torrt (ej anslutet)');
@@ -448,6 +460,43 @@
       } else if (!w.isOwned(tile.x, tile.y)) {
         this.hud.toast('Ej köpt mark – använd verktyget Köp mark.');
       }
+    }
+
+    /** Klick på en åker visar den närmaste gården i samma område, eller varför marken inte brukas ännu. */
+    inspectFarm(tile) {
+      const w = this.sim.world;
+      const a = BM.Farming.areaAt(w, tile.x, tile.y);
+      const crop = BM.Farming.cropAt(w, w.idx(tile.x, tile.y));
+      const name = crop ? crop.name : 'Jordbruksmark';
+      if (a && a.steads.length) {
+        const dist = (b) => Math.hypot(b.x + 1 - tile.x, b.y + 1 - tile.y);
+        this.select(a.steads.slice().sort((p, q) => dist(p) - dist(q))[0]);
+        this.hud.toast(name + (a.connected ? '' : ' – saknar väg och brukas inte'));
+        return;
+      }
+      this.clearSelection();
+      const text = name + ' – ' + ((a && BM.Farming.problem(w, a)) || 'bondgården börjar byggas inom kort.');
+      this.hud.toast(text);
+      this.hud.announce(text);
+    }
+
+    /** Påbörjar en påbyggnad från byggnadens inforuta. */
+    startUpgrade(bid, key) {
+      const b = this.sim.world.buildings.get(bid);
+      if (!b) return;
+      const reason = BM.Upgrades.blocked(this.sim, b, key);
+      if (reason) {
+        this.sound.error();
+        this.hud.toast(reason);
+        this.hud.announce(reason, true);
+        return;
+      }
+      const u = BM.Upgrades.list(b.type).find((x) => x.id === key);
+      BM.Upgrades.start(this.sim, b, key);
+      this.sound.build();
+      this.renderer.spawnDust(b.x, b.y, b.w, b.h);
+      this.hud.announce(u.name + ' byggs för ' + BM.formatMoney(u.cost) + ' och är klar om ' + b.upg.days + ' dagar. Byggnaden är öppen som vanligt under tiden.');
+      this.refreshHud();
     }
 
     select(b) {
@@ -538,6 +587,9 @@
       } else if (w.road[k]) {
         parts.push(ter === C.TERRAIN.WATER ? 'bro' : BM.ROAD_INFO[w.road[k]].name.toLowerCase());
         if (w.roadSnow[k]) parts.push('oplogad snö');
+      } else if (w.farm[k]) {
+        const crop = BM.Farming.cropAt(w, k);
+        parts.push(crop ? 'åker, ' + crop.name.toLowerCase() : 'jordbruksmark som inte är odlad ännu');
       } else parts.push(['gräs', 'vatten', 'sand', 'skog'][ter]);
       const ev = this.sim.events.find((e) => (b && (e.bid === b.id || e.prod === b.id)) || (e.x === t.x && e.y === t.y));
       if (ev) parts.push('pågående händelse: ' + BM.EVENT_TYPES[ev.type].name.toLowerCase());

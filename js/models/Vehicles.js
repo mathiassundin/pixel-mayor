@@ -148,12 +148,10 @@
       return c;
     }
 
-    /** Antal fordon av en typ som en byggnad har. */
-    capacity(def, kind) {
-      if (kind === 'bus') return def.buses || 0;
-      const svc = def.service;
-      if (!svc || !svc.vehicles) return 0;
-      for (const v of svc.vehicles) if (BM.VEHICLE_LABELS[v.label] === kind) return v.count;
+    /** Antal fordon av en typ som en byggnad har, med garage och andra påbyggnader inräknade. */
+    capacity(b, kind) {
+      if (kind === 'bus') return BM.Upgrades.buses(b);
+      for (const v of BM.Upgrades.vehicles(b)) if (BM.VEHICLE_LABELS[v.label] === kind) return v.count;
       return 0;
     }
 
@@ -217,6 +215,9 @@
       // Plogbilar klarar snön bättre – övriga fordon fördröjs på oplogade vägar
       s *= v.kind === 'plow' ? Math.max(0.75, SNOW_SLOW[snow]) : SNOW_SLOW[snow];
       if (w.roadMaint[k]) s *= 1.12;
+      // Larmantenn eller radiomast på stationen ger snabbare utryckning
+      const home = w.buildings.get(v.home);
+      if (home && home.ups) s *= BM.Upgrades.speed(home);
       if (kd.fee) s *= BM.clamp(BM.Services.feeFactor(sim, kd.fee), 0.6, 1.06);
       return s;
     }
@@ -428,14 +429,14 @@
         const def = BM.BUILDINGS[b.type];
         // Sophämtning: sopbilar kör runt och tömmer soptunnor hos hushållen i radien
         if (def.service && def.service.key === 'garbage' && (b.eff == null || b.eff > 0.3)) {
-          const cap = this.capacity(def, 'garbage');
+          const cap = this.capacity(b, 'garbage');
           if (this.activeCount(b.id, 'garbage') < cap && rnd() < 0.4) this._garbageRound(b);
         }
         // Snöröjning: plogbilar rycker ut när det snöar eller ligger snö på vägarna
         if (def.service && def.service.key === 'depot') {
           const plows = plowsByDepot[b.id] || [];
           if (snowy) {
-            const cap = this.capacity(def, 'plow');
+            const cap = this.capacity(b, 'plow');
             for (let i = plows.length; i < cap; i++) {
               const within = this._depotWithin(b);
               const p = this.findPath(this.entrances(b), (k) => w.roadSnow[k] > 0, 90, within);

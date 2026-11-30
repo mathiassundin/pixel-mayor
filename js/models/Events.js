@@ -138,6 +138,8 @@
           if (b) this.create(sim, 'medical', b.x, b.y, b);
         }
       }
+      // Läckor och el-fel väntar också tills staden har nått sin första milstolpe
+      if (!BM.Milestones.reachedCount(sim)) return;
       // Vattenläcka – sällsynt, något vanligare när det är tjäle på vintern
       if (!cd.leak && !sim.events.some((e) => e.type === 'leak')) {
         let wet = 0;
@@ -278,7 +280,7 @@
         const def = BM.BUILDINGS[p.type];
         if (!def.service || def.service.key !== T.service || p.constr > 0) continue;
         if (p.eff != null && p.eff <= 0) continue;
-        const cap = fleet.capacity(def, T.vehicle);
+        const cap = fleet.capacity(p, T.vehicle);
         if (!cap || fleet.activeCount(p.id, T.vehicle) >= cap) continue;
         const r = (p.radiusEff || def.service.radius) * (T.service === 'depot' ? 1.6 : 1);
         const d = Math.hypot(ev.x + 0.5 - (p.x + p.w / 2), ev.y + 0.5 - (p.y + p.h / 2));

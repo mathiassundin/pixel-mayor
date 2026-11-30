@@ -98,7 +98,8 @@
         case 'area':
           if (this.tool === 'district') return 'Dra över ett område för att måla stadsdelen.';
           if (this.tool === 'district_erase') return 'Dra över ett område för att ta bort stadsdelsindelning.';
-          return this.tool === 'bulldozer' ? (this.g.viewMode === 'pipes' ? 'Underjordisk rivning – river endast vattenrör.' : 'Dra över ett område för att riva (även zonindelning).') : (this.tool !== 'res' && this.sim.stats.population <= 0 ? 'Dra över ett område för att måla tomter intill väg. Byggs först när de första invånarna har flyttat in.' : 'Dra över ett område för att måla tomter intill väg.');
+          if (this.tool === 'farm') return 'Dra över ett större område (minst ' + BM.FARM.minArea + ' rutor). Det räcker att en ruta ligger intill en väg – gård och åkrar kommer av sig själva.';
+          return this.tool === 'bulldozer' ? (this.g.viewMode === 'pipes' ? 'Underjordisk rivning – river endast vattenrör.' : 'Dra över ett område för att riva (även zonindelning).') : (this.tool !== 'res' && this.sim.stats.population <= 0 ? 'Dra över ett område för att måla tomter intill väg. Byggs först när de första invånarna har flyttat in.' : 'Dra över ett område för att måla tomter intill väg. Det går bra att måla över kraftledningar.');
         case 'building':
           if (BM.BUILDINGS[t.building].noRoad) return 'Klicka för att placera. Behöver ingen väg intill.';
           if (BM.BUILDINGS[t.building].cluster) return 'Klicka för att placera. Bygg flera intill varandra så växer de ihop – det räcker att en når en väg.';
@@ -121,7 +122,7 @@
       else if (t.district) {
         const d = this.sim.districtById(this.sim.activeDistrict);
         costTxt = this.tool === 'district' && d ? d.name + ' · ' + BM.profileById(d.profile).name : 'gratis';
-      } else costTxt = BM.formatMoney(cost);
+      } else costTxt = BM.formatMoney(cost) + (t.farm ? '/ruta' : '');
       let html = '<strong>' + BM.esc(t.label) + '</strong> <span class="gold">(' + BM.esc(costTxt) + ')</span> <span class="muted">· ' + this.toolHint() + '</span>';
       if (this.tool === 'buyland') {
         const owned = this.world.ownedCount();
@@ -130,6 +131,17 @@
         const facts = ['Du äger ' + owned + ' av ' + max + ' marksektorer som milstolpen tillåter' + (owned < max ? ' – ' + (max - owned) + ' till kan köpas' : '')];
         if (nm) facts.push((owned >= max ? 'Mer mark' : 'Ännu mer mark') + ' (upp till ' + nm.sectors + ') vid milstolpen ' + nm.name + ': ' + BM.Milestones.reqText(nm));
         html += '<ul class="tool-facts">' + facts.map((f) => '<li>' + BM.esc(f) + '</li>').join('') + '</ul>';
+      }
+      if (t.farm) {
+        const f = this.sim.stats.farm;
+        const F = BM.FARM;
+        const facts = [
+          'En bondgård per cirka ' + F.perStead + ' rutor. Behöver varken el eller vatten och förorenar inte',
+          BM.formatDec(1 / F.jobs) + ' åkerrutor ger ett jobb. Skörden på hösten ger mest, vintern minst',
+          'En bemannad åkerruta ger mat åt ' + F.feeds + ' invånare. Närodlad mat höjer trivseln med upp till ' + F.happy
+        ];
+        if (f.area) facts.push('Staden har ' + f.steads + (f.steads === 1 ? ' gård' : ' gårdar') + ' och ' + BM.formatNumber(f.fields) + ' åkerrutor' + (f.idle ? '. ' + BM.formatNumber(f.idle) + ' rutor brukas inte ännu' : ''));
+        html += '<ul class="tool-facts">' + facts.map((x) => '<li>' + BM.esc(x) + '</li>').join('') + '</ul>';
       }
       if (t.building) {
         // Produktion, kapacitet och förbrukning visas innan byggnaden placeras
@@ -163,9 +175,11 @@
           const k = w.idx(xx, yy);
           if (w.terrain[k] === T.WATER) return { ok: false, reason: 'Kan inte byggas på vatten' };
           if (w.road[k]) return { ok: false, reason: 'Rutan är upptagen av en väg' };
-          if (w.powerLine[k]) return { ok: false, reason: 'Riv kraftledningen först' };
+          const here = w.buildingAt(xx, yy);
+          // Zoner kan målas över kraftledningar. Det som byggs på tomten ersätter ledningen.
+          if (w.powerLine[k] && !def.growable && !(here && this._emptyLot(here))) return { ok: false, reason: 'Riv kraftledningen först' };
           if (w.bldg[k] >= 0) {
-            const b = w.buildings.get(w.bldg[k]);
+            const b = here;
             // Omzonering: en obebyggd tomt kan bytas mot en annan typ
             if (o.allowRezone && b && BM.BUILDINGS[b.type].growable && b.level === 0 && b.type !== type && def.w === 1) replace = b;
             else if (!def.growable && b && BM.BUILDINGS[b.type].growable && b.level === 0 && b.constr === 0) {
@@ -181,6 +195,25 @@
       return { ok: true, cost: def.cost, replace: replace, lots: lots };
     }
 
+    /** Får rutan målas som jordbruk? Obebyggda tomter kan bytas mot åkermark. */
+    checkFarm(x, y) {
+      const w = this.world;
+      if (!w.inB(x, y)) return { ok: false, reason: 'Utanför kartan' };
+      if (!w.isOwned(x, y)) return { ok: false, reason: 'Marken är inte köpt' };
+      const k = w.idx(x, y);
+      if (w.terrain[k] === T.WATER) return { ok: false, reason: 'Kan inte odlas på vatten' };
+      if (w.road[k]) return { ok: false, reason: 'Rutan är upptagen av en väg' };
+      if (w.farm[k]) return { ok: false, reason: 'Här är det redan jordbruk' };
+      const b = w.buildingAt(x, y);
+      if (b && !this._emptyLot(b)) return { ok: false, reason: b.type === 'ruin' ? 'Här ligger en ruin – röj den med bulldozern (X)' : 'Upptaget av en byggnad' };
+      return { ok: true, cost: BM.FARM.cost, lot: b };
+    }
+
+    /** Är det en zontomt där inget har byggts ännu? */
+    _emptyLot(b) {
+      return BM.BUILDINGS[b.type].growable && b.level === 0 && b.constr === 0;
+    }
+
     checkInfra(toolId, x, y) {
       const w = this.world;
       const t = BM.TOOLS[toolId];
@@ -192,7 +225,10 @@
         if (w.pipe[k]) return { ok: true, skip: true, cost: 0 };
         return { ok: true, cost: inf.cost };
       }
-      if (w.bldg[k] >= 0) return { ok: false, reason: 'Upptaget av en byggnad' };
+      // Vägar kan dras över zontomter där inget har byggts ännu
+      const b = w.buildingAt(x, y);
+      const lot = b && toolId !== 'powerline' && this._emptyLot(b) ? b : null;
+      if (b && !lot) return { ok: false, reason: b.type === 'ruin' ? 'Här ligger en ruin – röj den med bulldozern (X)' : 'Upptaget av en byggnad' };
       if (toolId === 'powerline') {
         if (w.powerLine[k]) return { ok: true, skip: true, cost: 0 };
         return { ok: true, cost: inf.cost };
@@ -200,7 +236,7 @@
       // Väg
       if (w.road[k] === inf.road) return { ok: true, skip: true, cost: 0 };
       if (w.terrain[k] === T.WATER) return { ok: true, cost: BM.INFRA.bridge.cost, bridge: true };
-      return { ok: true, cost: inf.cost };
+      return { ok: true, cost: inf.cost, lot: lot };
     }
 
     /* ======================= Geometri ======================= */
@@ -259,7 +295,7 @@
       if (!w.inB(x, y)) return false;
       const k = w.idx(x, y);
       if (this.g.viewMode === 'pipes') return !!w.pipe[k];
-      return w.bldg[k] >= 0 || w.road[k] > 0 || w.powerLine[k] > 0 || (w.trees[k] > 0 && w.isOwned(x, y)) || w.zone[k] > 0;
+      return w.bldg[k] >= 0 || w.road[k] > 0 || w.powerLine[k] > 0 || (w.trees[k] > 0 && w.isOwned(x, y)) || w.farm[k] > 0 || w.zone[k] > 0;
     }
 
     /** Antal invånare/byggnader inom en serviceradie (för förhandsvisning och emojis). */
@@ -317,7 +353,7 @@
       }
       if (t.mode === 'area') {
         for (const tl of tiles) {
-          const c = this.checkBuilding(t.building, tl.x, tl.y, { allowRezone: true });
+          const c = t.farm ? this.checkFarm(tl.x, tl.y) : this.checkBuilding(t.building, tl.x, tl.y, { allowRezone: true });
           p.tiles.push({ x: tl.x, y: tl.y, ok: c.ok });
           if (c.ok) {
             p.cost += c.cost;
@@ -334,6 +370,7 @@
           if (c.ok && !c.skip) {
             p.cost += c.cost;
             p.count++;
+            if (c.lot) p.lots = (p.lots || 0) + 1;
           } else if (!c.ok && !p.reason) p.reason = c.reason;
         }
         return p;
@@ -431,7 +468,8 @@
         if (this.tool === 'bulldozer') html = p.count + ' objekt' + (p.cost < 0 ? ' · <span class="ok">+' + BM.formatMoney(-p.cost) + '</span>' : '');
         else if (BM.TOOLS[this.tool].district) html = p.count ? p.count + ' rutor' : BM.esc(p.reason || 'Inget att ändra');
         else {
-          html = p.count + (BM.TOOLS[this.tool].mode === 'area' ? ' tomter' : ' rutor') + ' · <span class="gold">' + BM.formatMoney(p.cost) + '</span>';
+          const t = BM.TOOLS[this.tool];
+          html = p.count + (t.mode === 'area' && !t.farm ? ' tomter' : ' rutor') + ' · <span class="gold">' + BM.formatMoney(p.cost) + '</span>' + (p.lots ? ' · ersätter ' + (p.lots === 1 ? 'en obebyggd tomt' : p.lots + ' obebyggda tomter') : '');
           if (p.cost > this.sim.cash) html += ' <span class="bad">(för lite pengar)</span>';
           else if (!p.count && p.reason) html = BM.esc(p.reason);
         }
@@ -491,7 +529,22 @@
       let lastReason = null;
       let broke = false;
       for (const tl of tiles) {
-        if (t.mode === 'area') {
+        if (t.farm) {
+          const c = this.checkFarm(tl.x, tl.y);
+          if (!c.ok) {
+            lastReason = c.reason;
+            continue;
+          }
+          if (!sim.canAfford(c.cost)) {
+            broke = true;
+            break;
+          }
+          if (c.lot) w.removeBuilding(c.lot.id);
+          w.setFarm(tl.x, tl.y, 1);
+          sim.spend(c.cost);
+          spent += c.cost;
+          built++;
+        } else if (t.mode === 'area') {
           const c = this.checkBuilding(t.building, tl.x, tl.y, { allowRezone: true });
           if (!c.ok) {
             lastReason = c.reason;
@@ -519,7 +572,11 @@
           }
           if (this.tool === 'pipe') w.setPipe(tl.x, tl.y, 1);
           else if (this.tool === 'powerline') w.setPowerLine(tl.x, tl.y, 1);
-          else w.setRoad(tl.x, tl.y, BM.INFRA[t.infra].road);
+          else {
+            // Obebyggda tomter under vägen tas bort (zonen ersätts)
+            if (c.lot) w.removeBuilding(c.lot.id);
+            w.setRoad(tl.x, tl.y, BM.INFRA[t.infra].road);
+          }
           sim.spend(c.cost);
           spent += c.cost;
           built++;
@@ -528,7 +585,8 @@
       if (built > 0) {
         sim.markNetworksDirty();
         this.g.sound.place();
-        const unit = t.mode === 'area' ? (built === 1 ? 'tomt' : 'tomter') : built === 1 ? 'ruta' : 'rutor';
+        if (t.farm) this._farmHint(tiles.find((q) => w.inB(q.x, q.y) && w.farm[w.idx(q.x, q.y)]));
+        const unit = t.mode === 'area' && !t.farm ? (built === 1 ? 'tomt' : 'tomter') : built === 1 ? 'ruta' : 'rutor';
         this.g.hud.announce(t.label + ': ' + built + ' ' + unit + ' byggda för ' + BM.formatMoney(spent) + '.');
       }
       if (broke) {
@@ -540,6 +598,14 @@
         this.g.failToast(lastReason);
       }
       this.g.refreshHud();
+    }
+
+    /** Berättar direkt om det utmålade jordbruket saknar väg eller är för litet. */
+    _farmHint(tile) {
+      const a = BM.Farming.areaAt(this.world, tile.x, tile.y);
+      const problem = a && BM.Farming.problem(this.world, a);
+      if (problem) this.g.hud.toast('Jordbruket kommer inte igång ännu. ' + problem);
+      BM.Farming.refresh(this.sim);
     }
 
     /** Målar eller suddar stadsdelsindelning (zoner). */
@@ -648,6 +714,11 @@
         }
         if (!did && w.trees[k] && w.isOwned(tl.x, tl.y)) {
           w.clearTrees(tl.x, tl.y);
+          did = true;
+        }
+        if (!did && w.farm[k]) {
+          refund += BM.FARM.cost * BM.REFUND;
+          w.setFarm(tl.x, tl.y, 0);
           did = true;
         }
         // Radera zonindelning när rutan i övrigt är tom

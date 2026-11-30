@@ -5,10 +5,18 @@
 
   const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 
+  const hexCache = new Map();
+
   const Px = {
+    /** Hexfärg -> [r, g, b]. Resultatet sparas och delas mellan alla anrop, så ändra aldrig i listan. */
     hex(h) {
-      const s = h.replace('#', '');
-      return [parseInt(s.slice(0, 2), 16), parseInt(s.slice(2, 4), 16), parseInt(s.slice(4, 6), 16)];
+      let c = hexCache.get(h);
+      if (!c) {
+        const s = h.replace('#', '');
+        c = [parseInt(s.slice(0, 2), 16), parseInt(s.slice(2, 4), 16), parseInt(s.slice(4, 6), 16)];
+        hexCache.set(h, c);
+      }
+      return c;
     },
     pack(r, g, b, a) {
       r = r < 0 ? 0 : r > 255 ? 255 : r | 0;
@@ -597,6 +605,11 @@
     help: ['....kkkk....', '..kkyyyykk..', '.kyyykkyyyk.', '.kyyk..kyyk.', '..kk..kyyyk.', '.....kyyyk..', '....kyyyk...', '....kyyk....', '.....kk.....', '....kyyk....', '....kyyk....', '.....kk.....'],
     candle: ['......k.....', '.....kok....', '.....kyk....', '.....kyk....', '......k.....', '....kkkkk...', '....kWWlk...', '....kWWlk...', '....kWWlk...', '....kWWlk...', '..kkkkkkkkk.', '..kYYYYYYYk.'],
     cat_deco: ['.....kk.....', '....kyyk....', '....kyyk....', '...kkYYkk...', '..kyyYYyyk..', '...kkYYkk...', '....kYYk....', '....kYYk....', '..kkkkkkkk..', '..klWWWWlk..', '.kllWWWWllk.', '.kkkkkkkkkk.'],
+    up_antenna: ['.....rr.....', '.....kk.....', '..b..kk..b..', '.b..krwk..b.', '.b..kwrk..b.', '..b.krwk.b..', '....kwrk....', '...krwrwk...', '...kwk.krk..', '..krk..kwk..', '..kwk..krk..', '.kkkkkkkkkk.'],
+    up_garage: ['............', '.....kk.....', '...kkrrkk...', '.kkrrrrrrkk.', 'krrrrrrrrrrk', 'kkkkkkkkkkkk', 'kWkkkkkkkkWk', 'kWklllllkkWk', 'kWkkkkkkkkWk', 'kWklllllkkWk', 'kWkkkkkkkkWk', 'kkkkkkkkkkkk'],
+    up_floor: ['.....kk.....', '....kggk....', '...kggggk...', '..kkkggkkk..', '....kggk....', '..kkkkkkkk..', '..kWbWWbWk..', '..kWWWWWWk..', '..kkkkkkkk..', '..kWbWWbWk..', '..kWWnnWWk..', '..kkkkkkkk..'],
+    up_reach: ['....cccc....', '..cc....cc..', '.c........c.', '.c..kkkk..c.', 'c..kyyyyk..c', 'c..kyyyyk..c', 'c..kyyyyk..c', 'c..kyyyyk..c', '.c..kkkk..c.', '.c........c.', '..cc....cc..', '....cccc....'],
+    farm: ['.....kk.....', '....kyyk....', '.kk.kYYk.kk.', 'kyykkyykkyyk', 'kYYykYYkyYYk', '.kyYkyykYyk.', '..kykYYkyk..', '.kkkkyykkkk.', 'kyyykYYkyyyk', '.kYYykkyYYk.', '..kkkggkkk..', '....kggk....'],
     keyboard: ['............', '............', 'kkkkkkkkkkkk', 'kWkWkWkWkWWk', 'kkkkkkkkkkkk', 'kWWkWkWkWWWk', 'kkkkkkkkkkkk', 'kWWkWWWWkWWk', 'kkkkkkkkkkkk', '............', '............', '............']
   };
 

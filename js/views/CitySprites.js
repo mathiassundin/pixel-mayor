@@ -45,8 +45,11 @@
 
   const ROW_COLS = [
     ['#c9553f', '#e0c070', '#9fb8c8', '#e7e0cd', '#8fb38a'],
-    ['#e7e0cd', '#b9d1a8', '#d9925c', '#9fc0d8', '#d9b45c']
+    ['#e7e0cd', '#b9d1a8', '#d9925c', '#9fc0d8', '#d9b45c'],
+    ['#f0dfae', '#c97a6a', '#f0dfae', '#c97a6a', '#f0dfae'],
+    ['#6f8fa8', '#e9e4d8', '#b5674a', '#e9e4d8', '#6f8fa8']
   ];
+  const ROW_ROOFS = ['#3c3e48', '#5a4038', '#9c4632', '#4b5a6e'];
   /** Radhuslänga: fem sammanbyggda hus i olika färger. */
   function resM2(door, v) {
     const { mk, yard, finish, fence, bush, flowers, chimney } = h();
@@ -75,7 +78,7 @@
     sp.box(0.08, 0.24, 1.9, 0.78, 0, 13, { left: wl, right: wr });
     canopy(sp, door, 1.9, 0.24, 0.78, 6.5, '#f4f1e8');
     for (const cx of [0.4, 1.1, 1.7]) chimney(sp, cx, 0.34, 16, 23, '#7d4334');
-    sp.gableX(0.08, 0.24, 1.9, 0.78, 13, 7, 0.05, R(v ? '#5a4038' : '#3c3e48'), W({ base: hexes[n - 1], planks: true, windows: { rows: [1], cols: [3.5], w: 2, h: 3 } }));
+    sp.gableX(0.08, 0.24, 1.9, 0.78, 13, 7, 0.05, R(ROW_ROOFS[v]), W({ base: hexes[n - 1], planks: true, windows: { rows: [1], cols: [3.5], w: 2, h: 3 } }));
     bush(sp, 1.92, 0.12, 2.4, '#3d8a3a');
     fence(sp, '#ffffff', door === 'L');
     return finish(sp);
@@ -83,7 +86,9 @@
 
   const BLOCK = [
     ['#a24e34', '#4a4b55', '#e8e4da'],
-    ['#d7bd86', '#6d6a66', '#8a4636']
+    ['#d7bd86', '#6d6a66', '#8a4636'],
+    ['#8fa89a', '#8a3b2e', '#f0eade'],
+    ['#e6c9b4', '#4f7f6e', '#b5a58c']
   ];
   /** Stort kvartershus: fem våningar tegel med balkonger och ljus bottenvåning. */
   function resM3(door, v) {
@@ -99,7 +104,7 @@
     const wall = { base: pal[0], bricks: true, windows: { rows: rows.map((z) => z - 8), w: 3, h: 4, gap: 2, margin: 1.5, glass: '#36597e' } };
     sp.box(0.08, 0.1, 1.92, 0.88, 8, 36, { left: W(wall), right: W(wall), top: Px.flatRoof(pal[1], '#8f8a84') });
     balconies(sp, 0.88, [15, 21.5, 28], [[0.3, 0.7], [1.3, 1.7]]);
-    canopy(sp, door, 1.92, 0.1, 0.88, 8, v ? '#8a4636' : '#4a4b55');
+    canopy(sp, door, 1.92, 0.1, 0.88, 8, v % 2 ? '#8a4636' : '#4a4b55');
     sp.gableX(0.08, 0.1, 1.92, 0.88, 36, 8, 0.04, R(pal[1]), W({ base: pal[0], bricks: true, windows: { rows: [1.5], cols: [5], w: 3, h: 3 } }));
     chimney(sp, 0.35, 0.3, 40, 49, '#7d4334');
     chimney(sp, 1.5, 0.3, 40, 49, '#7d4334');
@@ -109,7 +114,9 @@
 
   const TWIN = [
     ['#cfc8bb', '#5d5a58', '#b5563c'],
-    ['#b8c4cc', '#4b4e56', '#3f7f8f']
+    ['#b8c4cc', '#4b4e56', '#3f7f8f'],
+    ['#e8dcc4', '#6b4a3c', '#5f8f6a'],
+    ['#9c6a54', '#3c3e48', '#d9d2c2']
   ];
   /** Dubbelhöghus: två torn som förenas av en gemensam bottenvåning. */
   function resM4(door, v) {
@@ -139,7 +146,9 @@
 
   const SHOP = [
     ['#a65a3c', '#2f8f6a', true],
-    ['#e9e4d8', '#3b6fc4', false]
+    ['#e9e4d8', '#3b6fc4', false],
+    ['#d9a85c', '#8a3b6a', true],
+    ['#4b5a66', '#e0902c', false]
   ];
   /** Handelshus: långt skyltfönster med markiser och kontor ovanpå. */
   function comM2(door, v) {
@@ -154,7 +163,7 @@
     sp.box(0.1, 0.14, 1.9, 0.84, 0, 21, { left: face('L'), right: face('R'), top: Px.flatRoof('#77706a', '#c9c1b5') });
     if (door !== 'R') {
       awningL(sp, 0.16, 0.8, 0.84, 7.5, pal[1]);
-      awningL(sp, 1.2, 1.84, 0.84, 7.5, v ? '#d23a32' : '#e39b2a');
+      awningL(sp, 1.2, 1.84, 0.84, 7.5, v % 2 ? '#d23a32' : '#e39b2a');
     } else awningR(sp, 0.2, 0.78, 1.9, 7.5, pal[1]);
     signBox(sp, 0.55, 1.45, 0.6, 21, 28, pal[1]);
     sp.box(0.2, 0.24, 0.45, 0.44, 21, 25, { left: W({ base: '#c8cbd0' }), right: W({ base: '#c8cbd0' }), top: snowTop('#e4e6ea') });
@@ -163,7 +172,9 @@
 
   const MALL = [
     ['#5d9fc0', '#d23a32'],
-    ['#6aaea0', '#8a4fc0']
+    ['#6aaea0', '#8a4fc0'],
+    ['#c08a5a', '#2f8f6a'],
+    ['#7f88c4', '#e0902c']
   ];
   /** Galleria: glasad shoppinghall med välvt glastak. */
   function comM3(door, v) {
@@ -185,7 +196,9 @@
 
   const OFFC = [
     ['#dfe5ea', '#5b8fb8', '#2f6fb5'],
-    ['#e6dccb', '#4fa39a', '#2f8a6a']
+    ['#e6dccb', '#4fa39a', '#2f8a6a'],
+    ['#f0dca8', '#b5854a', '#6b4a24'],
+    ['#eef1f4', '#56657a', '#c2413a']
   ];
   /** Kontorskomplex: två glasflyglar kring en ljus mittdel. */
   function offM2(door, v) {
@@ -234,7 +247,9 @@
 
   const FAC = [
     ['#9c5638', '#5d636b'],
-    ['#8ea0b0', '#6e7a86']
+    ['#8ea0b0', '#6e7a86'],
+    ['#b5854a', '#4f5a52'],
+    ['#7fa58c', '#5d6f66']
   ];
   function stack(sp, x, y, r, z1) {
     sp.cylinder(x, y, r, 0, z1, (t, hh, px, py, top) => {
@@ -254,12 +269,12 @@
     yard(sp, 'concrete');
     sp.shadow(0.06, 0.3, 1.9, 0.9, 24);
     const emit = [stack(sp, 0.35, 0.18, 2.6, 42), stack(sp, 0.75, 0.18, 2.6, 36)];
-    const o = { base: pal[0], bricks: v === 0, corrugated: v === 1, windows: { rows: [6], w: 4, h: 5, gap: 2, margin: 2, glass: '#4f7192' } };
+    const o = { base: pal[0], bricks: v % 2 === 0, corrugated: v % 2 === 1, windows: { rows: [6], w: 4, h: 5, gap: 2, margin: 2, glass: '#4f7192' } };
     const face = (side) => W(Object.assign({}, o, { door: doorOpt(door === side ? side : 'N', { w: 8, h: 9, color: '#e0b02a' }) }));
     sp.box(0.06, 0.34, 1.9, 0.9, 0, 16, { left: face('L'), right: face('R') });
     for (let k = 0; k < 2; k++) {
       const y0 = 0.34 + k * 0.28;
-      sp.gableX(0.06, y0, 1.9, y0 + 0.28, 16, 5, 0.02, R(pal[1], { flatMetal: true }), W({ base: pal[0], bricks: v === 0 }));
+      sp.gableX(0.06, y0, 1.9, y0 + 0.28, 16, 5, 0.02, R(pal[1], { flatMetal: true }), W({ base: pal[0], bricks: v % 2 === 0 }));
     }
     crate(sp, 1.8, 0.1);
     crate(sp, 1.62, 0.14);
@@ -269,7 +284,7 @@
   /** Industrianläggning: silor, rör och en hög fabriksdel. */
   function indM3(door, v) {
     const { mk, yard, finish } = h();
-    const pal = FAC[1 - v];
+    const pal = FAC[(v + 1) % FAC.length];
     const sp = mk(2, 1, 76);
     yard(sp, 'concrete');
     sp.shadow(0.05, 0.08, 1.95, 0.95, 34);
@@ -546,9 +561,11 @@
   }
 
   BM.CitySprites = {
+    /** Antal utseenden för varje sammanslagen byggnad. */
+    MERGED_LOOKS: 4,
     build(add) {
       for (const type in MERGED)
-        for (const level in MERGED[type]) for (const door of ['L', 'R', 'N']) for (let v = 0; v < 2; v++) add(type + '_m' + level + door + '_' + v, MERGED[type][level](door, v));
+        for (const level in MERGED[type]) for (const door of ['L', 'R', 'N']) for (let v = 0; v < this.MERGED_LOOKS; v++) add(type + '_m' + level + door + '_' + v, MERGED[type][level](door, v));
       for (let v = 0; v < 2; v++) {
         add('ruin_1x1_' + v, ruin(1, 1, v));
         add('ruin_2x1_' + v, ruin(2, 1, v));

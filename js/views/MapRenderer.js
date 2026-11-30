@@ -25,6 +25,9 @@
     tovader: [60, 68, 80, 0.15]
   };
 
+  // Värdet i world.farm för betesmark, där djuren går
+  const PASTURE = BM.CROPS.findIndex((c) => c.id === 'pasture') + 2;
+
   class MapRenderer {
     constructor(canvas, sprites) {
       this.canvas = canvas;
@@ -198,6 +201,7 @@
         else if (ter === T.SAND) ctx.drawImage(s['sand_' + g + '_' + (hv % 3)], lx, ly);
         else if (ter === T.FOREST) ctx.drawImage(s['forestfloor_' + g + '_' + (hv % 2)], lx, ly);
         else ctx.drawImage(s['grass_' + g + '_' + this._grassTone(x, y) + '_' + hv], lx, ly);
+        if (w.farm[i]) this._drawField(ctx, x, y, lx, ly);
         const r = w.road[i];
         if (r && ter !== T.WATER) {
           const m = this._roadMask(x, y);
@@ -215,6 +219,31 @@
         this._drawDecor(ctx, x, y, -c.left, -c.top);
       }
       c.dirty = false;
+    }
+
+    /** Åker eller utmålad jordbruksmark. Gräsrenar och stängsel ritas mot rutor med en annan gröda. */
+    _drawField(ctx, x, y, lx, ly) {
+      const w = this.world;
+      const s = this.sp.s;
+      const F = BM.FarmSprites;
+      const me = w.farm[w.idx(x, y)];
+      if (me === 1) {
+        ctx.drawImage(s.farm_marked, lx, ly);
+        return;
+      }
+      const crop = BM.CROPS[me - 2].id;
+      const g = this.gstate;
+      ctx.drawImage(s['farm_' + crop + '_' + g + '_' + (Math.floor(BM.hash2(x, y, 43) * F.VARIANTS) % F.VARIANTS)], lx, ly - F.TOP);
+      const other = (nx, ny) => !w.inB(nx, ny) || w.farm[w.idx(nx, ny)] !== me;
+      const sides = [other(x - 1, y), other(x, y - 1), other(x + 1, y), other(x, y + 1)];
+      for (let k = 0; k < 4; k++) {
+        if (!sides[k]) continue;
+        ctx.drawImage(s['farm_edge_' + g + '_' + k], lx, ly);
+        if (crop === 'pasture') ctx.drawImage(s['farm_fence_' + k], lx, ly - 5);
+      }
+      const r = BM.hash2(x, y, 47);
+      if (crop === 'wheat' && this.fstate === 'autumn' && r < 0.2) ctx.drawImage(s.farm_bale, lx + 11, ly + 1);
+      else if (crop === 'potato' && (this.fstate === 'summer' || this.fstate === 'spring') && r < 0.1) ctx.drawImage(s.farm_scarecrow, lx + 11, ly - 5);
     }
 
     _drawDecor(ctx, x, y, offX, offY) {
@@ -534,6 +563,7 @@
         this._drawObjects(ctx, range, inView, o);
         this._drawParticles(ctx);
         this._drawStatusIcons(ctx, inView);
+        this._drawUpgradeIcons(ctx, inView);
         this._drawEventIcons(ctx, inView);
         this._drawPreviewGhost(ctx);
       }
@@ -884,11 +914,23 @@
       for (const b of w.buildings.values()) {
         const tt = this.tileTop(b.x, b.y);
         if (!inView(tt[0], tt[1], 120, 140, 120)) continue;
-        list.push({ k: b.x + b.w / 2 + b.y + b.h / 2, t: 0, b: b });
+        // En obebyggd tomt med kraftledning ritas före stolpen på samma ruta
+        const under = b.level === 0 && w.hasLine(b.x, b.y);
+        list.push({ k: under ? b.x + b.y + 0.2 : b.x + b.w / 2 + b.y + b.h / 2, t: 0, b: b });
       }
       for (let y = range.y0; y <= range.y1; y++)
         for (let x = range.x0; x <= range.x1; x++) {
-          if (!w.powerLine[w.idx(x, y)]) continue;
+          const i = w.idx(x, y);
+          if (w.farm[i] === PASTURE && this.gstate !== 'winter' && this.gstate.indexOf('snow') !== 0 && BM.hash2(x, y, 53) < 0.3) {
+            // Betande kor och får strövar sakta inom sin ruta
+            const ph = BM.hash2(x, y, 54) * 6.28;
+            const tm = this.reducedMotion ? 0 : this.time * 0.22;
+            const fx = x + 0.5 + Math.sin(tm + ph) * 0.24;
+            const fy = y + 0.5 + Math.sin(tm * 0.7 + ph * 2) * 0.2;
+            const c = this.tileCenter(fx, fy);
+            if (inView(c[0], c[1], 20, 20, 20)) list.push({ k: fx + fy, t: 4, x: x, y: y, c: c, left: Math.cos(tm + ph) < 0, graze: Math.floor(tm * 3 + ph) % 3 > 0 });
+          }
+          if (!w.powerLine[i]) continue;
           const tt = this.tileTop(x, y);
           if (!inView(tt[0], tt[1], 40, 60, 40)) continue;
           list.push({ k: x + y + 0.3, t: 1, x: x, y: y });
@@ -935,12 +977,72 @@
           ctx.globalAlpha = 1;
         }
         else if (it.t === 3) this._drawVehicle(ctx, it);
+        else if (it.t === 4) this._drawAnimal(ctx, it);
         else {
           const car = it.car;
           const spr = s.cars[car.dir][car.color];
           const c = this.tileCenter(it.fx, it.fy);
           ctx.drawImage(spr.canvas, Math.round(c[0] - spr.cx), Math.round(c[1] - spr.cy));
         }
+      }
+    }
+
+    /** Ko eller får. Djuren i samma hage är av samma sort. */
+    _drawAnimal(ctx, it) {
+      const kind = BM.hash2(Math.floor(it.x / 5), Math.floor(it.y / 4), 59) < 0.55 ? 'cow' : 'sheep';
+      const img = this.sp.s[kind][it.graze ? 1 : 0];
+      const X = Math.round(it.c[0] - img.width / 2);
+      const Y = Math.round(it.c[1] - img.height + 2);
+      if (this.focusService) ctx.globalAlpha = 0.38;
+      ctx.fillStyle = 'rgba(10,20,30,0.22)';
+      ctx.fillRect(X + 1, Y + img.height - 2, img.width - 1, 2);
+      if (it.left) {
+        ctx.save();
+        ctx.translate(X + img.width, Y);
+        ctx.scale(-1, 1);
+        ctx.drawImage(img, 0, 0);
+        ctx.restore();
+      } else ctx.drawImage(img, X, Y);
+      ctx.globalAlpha = 1;
+    }
+
+    /** Blinkande lampor på master och blåljus på polisstationer. */
+    _drawLights(ctx, b, spr, tt) {
+      const beat = this.reducedMotion ? 0 : Math.floor(this.time * 2 + b.id * 0.37);
+      spr.lights.forEach(([x, y, col], i) => {
+        if (!this.reducedMotion && (beat + i) % 2) return;
+        const X = b.flip ? tt[0] + spr.ax - x - 1 : tt[0] - spr.ax + x;
+        const Y = tt[1] - spr.ay + y;
+        const a = ctx.globalAlpha;
+        ctx.fillStyle = col;
+        ctx.globalAlpha = a * 0.4;
+        ctx.fillRect(X - 1, Y - 1, 3, 3);
+        ctx.globalAlpha = a;
+        ctx.fillRect(X, Y, 1, 1);
+      });
+    }
+
+    /** Skiftnyckel och förloppsmätare över byggnader som byggs ut. */
+    _drawUpgradeIcons(ctx, inView) {
+      if (this.menuMode) return;
+      const icon = this.sp.s.icon_build;
+      for (const b of this.world.buildings.values()) {
+        if (!b.upg) continue;
+        const tt = this.tileTop(b.x, b.y);
+        if (!inView(tt[0], tt[1], 40, 100, 40)) continue;
+        const spr = this.sp.buildingSprite(b);
+        const c = this.tileCenter(b.x + b.w / 2, b.y + b.h / 2);
+        const bob = this.reducedMotion ? 0 : Math.round(Math.sin(this.time * 3) * 1.2);
+        const X = Math.round(c[0] - icon.width / 2);
+        const Y = Math.round(tt[1] + (spr ? spr.topY : -20) - icon.height - 6 + bob);
+        ctx.fillStyle = 'rgba(20,16,13,0.8)';
+        ctx.fillRect(X - 1, Y - 1, icon.width + 2, icon.height + 5);
+        ctx.drawImage(icon, X, Y);
+        const total = BM.Upgrades.buildDays(b);
+        ctx.fillStyle = '#5a5148';
+        ctx.fillRect(X, Y + icon.height + 1, icon.width, 2);
+        ctx.fillStyle = '#ffd23f';
+        ctx.fillRect(X, Y + icon.height + 1, Math.max(1, Math.round((icon.width * (total - b.upg.days)) / total)), 2);
       }
     }
 
@@ -955,6 +1057,7 @@
       if (!img) return;
       this._blit(ctx, img, spr, tt, b.flip);
       if (!ghost && b.constr === 0 && (spr.pitch || spr.courts || spr.fx)) this._drawSportFx(ctx, b, spr);
+      if (!ghost && b.powered && spr.lights && spr.lights.length) this._drawLights(ctx, b, spr, tt);
       if (!ghost && b.type === 'wind' && b.constr === 0 && spr.rotor) {
         const speed = this.reducedMotion ? 1.5 : b.powered ? 9 : 3;
         const f = Math.floor(this.time * speed) % 8;
@@ -1701,12 +1804,12 @@
       }
       if (this.mode === 'pipes') return;
       for (const b of this.world.buildings.values()) {
-        if (b.constr > 0) {
+        if (b.constr > 0 || b.upg) {
           if (!this.reducedMotion && Math.random() < 0.12) {
             const tt = this.tileTop(b.x, b.y);
             if (inView(tt[0], tt[1], 40, 40, 40)) this.spawnSparkle(b.x + Math.random() * b.w, b.y + Math.random() * b.h);
           }
-          continue;
+          if (b.constr > 0) continue;
         }
         const spr = this.sp.buildingSprite(b);
         if (!spr || !spr.emit) continue;

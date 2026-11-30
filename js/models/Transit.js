@@ -120,9 +120,8 @@
           cx = s.x;
           cy = s.y;
         }
-        const def = BM.BUILDINGS.busdepot;
         const eff = d.powered ? 1 : 0.4;
-        const buses = Math.max(1, Math.min(def.buses, Math.round(Math.ceil(order.length / 2) * (d.powered ? 1 : 0.5))));
+        const buses = Math.max(1, Math.min(BM.Upgrades.buses(d), Math.round(Math.ceil(order.length / 2) * (d.powered ? 1 : 0.5))));
         d.line = { stops: order, buses: buses, eff: eff };
         for (const s of list) {
           s.lineOk = true;

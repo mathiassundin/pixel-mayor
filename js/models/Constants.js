@@ -5,7 +5,7 @@
 
   BM.C = {
     GAME_ID: 'borgmastaren',
-    SAVE_VERSION: 4,
+    SAVE_VERSION: 5,
     SAVE_KEY: 'borgmastaren_saves_v1',
     SETTINGS_KEY: 'borgmastaren_settings_v1',
     MAX_SLOTS: 3,

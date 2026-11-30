@@ -145,6 +145,16 @@
     sp.box(x0, y, x1, y + 0.06, z0, z1, { left: sh, right: Px.solid(hex, 0.6), top: Px.solid(hex, 1.1) });
   }
 
+  /** Silhuetter för den underjordiska vyn. De skapas först när de ska visas, så att spelet startar snabbare. */
+  function lazyGhosts(res, buf, normal, dry) {
+    const make = (name, args) => {
+      let cv = null;
+      Object.defineProperty(res, name, { enumerable: true, get: () => cv || (cv = buf.ghost(...args).toCanvas()) });
+    };
+    make('ghost', normal);
+    make('ghostRed', dry);
+  }
+
   function finish(sp, extra) {
     const res = sp.finish(true);
     const buf = res.buf;
@@ -157,8 +167,7 @@
         }
     res.topY = minY - res.ay;
     if (!Px.MODE.noGhost) {
-      res.ghost = buf.ghost([150, 215, 255], 60, 160).toCanvas();
-      res.ghostRed = buf.ghost([255, 105, 105], 110, 220).toCanvas();
+      lazyGhosts(res, buf, [[150, 215, 255], 60, 160], [[255, 105, 105], 110, 220]);
     }
     delete res.buf;
     return Object.assign(res, extra || {});

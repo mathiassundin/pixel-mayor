@@ -59,6 +59,7 @@
       this.buildDecor();
       this.buildPipes();
       this.buildMisc();
+      BM.FarmSprites.buildGround(this.s, SpriteCache.GROUND);
       this.buildBuildings();
       this.buildVehicles();
       this.ready = true;
@@ -809,6 +810,9 @@
       BM.ServiceSprites.build(add);
       BM.ExtraSprites.build(add);
       BM.CitySprites.build(add);
+      BM.ZoneSprites.build(add);
+      BM.StationSprites.build(add);
+      BM.FarmSprites.build(add);
     },
 
     /** Färgad rutmarkering för en stadsdel (cachas per färg). */
@@ -837,6 +841,7 @@
       this.flames = BM.ExtraSprites.flameFrames();
       this.s.trash = BM.ExtraSprites.trashBags();
       for (const n of ['crime', 'health', 'trash', 'leak', 'fire']) this.s['icon_' + n] = BM.renderIcon(n, 1);
+      this.s.icon_build = BM.renderIcon('cat_service', 1);
     },
 
     /** Var huvudentrén syns på ett sammanslaget hus: långsidan (L), kortsidan (R) eller på baksidan (N). */
@@ -857,12 +862,15 @@
       if (def.seasonal === 'winter' && this.seasonId !== 'winter') return this.b[b.type + '_closed'];
       if (def.growable) {
         if (b.level === 0) return this.b['lot_' + def.kind];
-        if (b.merged) return this.b[b.type + '_m' + b.level + this._doorSide(b) + '_' + (b.variant % 2)];
+        if (b.merged) return this.b[b.type + '_m' + b.level + this._doorSide(b) + '_' + BM.ZoneSprites.look(b.x, b.y, BM.CitySprites.MERGED_LOOKS, 20 + b.level)];
         // Radhus i villaförorter
-        if (b.type === 'res' && b.level === 2 && b.prof === 'suburb' && b.variant % 2 === 0) return this.b['res_2_r' + ((b.variant >> 1) % 2)];
-        const nv = def.variants || 1;
-        return this.b[b.type + '_' + b.level + '_' + (b.variant % nv)] || this.b[b.type + '_' + b.level + '_' + (b.variant % 2)] || this.b[b.type + '_' + b.level + '_0'];
+        const Z = BM.ZoneSprites;
+        if (b.type === 'res' && b.level === 2 && b.prof === 'suburb' && b.variant % 2 === 0) return this.b['res_2_r' + Z.look(b.x, b.y, Z.ROWS, 9)];
+        return this.b[b.type + '_' + b.level + '_' + Z.look(b.x, b.y, Z.count(b.type, b.level), b.level)];
       }
+      if (def.kind === 'farm') return this.b[b.type + '_1_' + (b.variant % 3)];
+      // Påbyggnader: en bild per kombination
+      if (b.ups) return this.b[b.type + '_u' + b.ups] || this.b[b.type + '_1_0'];
       if (def.cluster && b.cmask) return this.b[b.type + '_c' + b.cmask] || this.b[b.type + '_1_0'];
       return this.b[b.type + '_' + (def.maxLevel ? b.level : 1) + '_0'];
     },
@@ -1012,6 +1020,9 @@
         case 'off':
           cv = this._fitIcon(this.b.off_2_0.canvas, 40);
           break;
+        case 'farm':
+          cv = this._fitIcon(this.b.gard_1_0.canvas, 40);
+          break;
         case 'district':
           cv = BM.renderIcon('district', 3);
           break;
@@ -1042,7 +1053,7 @@
           cv = this._fitIcon(this._tileWith(['grass_1_0', 'road_2_5']), 40);
           break;
         default: {
-          const spr = BM.BUILDINGS[toolId] && this.b[toolId + '_' + (BM.BUILDINGS[toolId].maxLevel ? 2 : 1) + '_0'];
+          const spr = BM.BUILDINGS[toolId] && this.b[toolId + '_1_0'];
           cv = spr ? this._fitIcon(spr.canvas, 40) : BM.renderIcon(toolId, 3);
         }
       }

@@ -30,10 +30,11 @@
       ['fire', 'Bränder kan bryta ut i byggnader. Brandstationer skickar brandbilar – hinner ingen fram brinner huset ned till en ruin som måste röjas med bulldozern.'],
       ['crime', 'Inbrott och rån kan inträffa. Polisstationer skickar polisbilar och håller nere brottsligheten.'],
       ['health', 'Invånare kan bli sjuka. Vårdcentraler skickar ambulanser.'],
+      ['leak', 'Vattenläckor och el-fel kan uppstå. Driftdepåns servicebilar lagar dem. Utan depå får en dyr entreprenör göra jobbet.'],
       ['trash', 'Soptunnor kan bli överfulla. Sopstationen skickar sopbilar på hämtningsrundor.'],
       ['cat_transit', 'Bussar kan trafikera busshållplatser och minska biltrafiken.'],
       ['cat_leisure', 'Mer fritid: koloniområden, skateparker, strandbad för sommaren och skridskobana för vintern. Statyer förskönar kvarteren.'],
-      ['school', 'Barnen behöver förskola och skola – stadens utbildningsnivå börjar stiga.'],
+      ['school', 'Barnen behöver förskola och skola – stadens utbildningsnivå börjar stiga. När en skola blir full kan du bygga ut den med fler våningar.'],
       ['star', 'Borgmästarens hus kan byggas helt gratis under Service.']
     ],
     smastad: [

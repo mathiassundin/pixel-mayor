@@ -792,6 +792,8 @@ body.in-menu #game-canvas {
   box-shadow: inset 0 0 0 2px #15110e, 0 4px 0 #000, 0 8px 20px rgba(0, 0, 0, 0.5);
   border-radius: 4px;
   padding: 8px 10px 10px;
+  max-height: calc(100vh - var(--tb, 58px) - 24px);
+  overflow-y: auto;
 }
 .info-panel .panel-head h2 {
   color: var(--gold);
@@ -851,6 +853,71 @@ body.in-menu #game-canvas {
 }
 .meter .bad {
   background: var(--bad);
+}
+/* Påbyggnader i inforutan */
+.upg {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #59504a;
+}
+.upg h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
+  color: var(--gold);
+}
+.upg ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.upg li {
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid #59504a;
+}
+.upg li > .px-icon {
+  width: 24px;
+  height: 24px;
+}
+.upg li > div {
+  display: grid;
+  min-width: 0;
+}
+.upg li > div span {
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.upg li > span {
+  font-size: 13px;
+  max-width: 84px;
+  text-align: right;
+}
+.upg li > span .px-icon {
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+}
+.upg li.done {
+  border-color: #4d7a4a;
+}
+.upg li.busy {
+  border-color: var(--warn);
+}
+.upg .btn {
+  white-space: nowrap;
+}
+.upg .btn.locked {
+  opacity: 0.55;
+}
+body.hc .upg li {
+  background: #000;
+  border-color: #fff;
 }
 .info-demolish {
   margin-top: 8px;

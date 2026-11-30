@@ -30,7 +30,8 @@
         label: 'Zoner & sammanslagning',
         icon: 'district',
         html:
-          '<p>Husen växer av sig själva när de har el, vatten, god trivsel och det finns efterfrågan. För de högsta nivåerna krävs även skolor. Obebyggda tomter kan bytas till en annan zon eller ersättas av en servicebyggnad.</p>' +
+          '<p>Husen växer av sig själva när de har el, vatten, god trivsel och det finns efterfrågan. För de högsta nivåerna krävs även skolor. Obebyggda tomter kan bytas till en annan zon eller ersättas av en servicebyggnad eller väg.</p>' +
+          '<p>Du kan måla zoner, även jordbruk, över kraftledningar. När ett hus eller en bondgård byggs på rutan ersätter byggnaden ledningen och för elen vidare. Åkrar får ha ledningar ovanför sig.</p>' +
           '<h4>Inflyttning</h4>' +
           '<p>Nya invånare flyttar in i jämn takt. Takten ökar när folk trivs, det finns jobb och staden växer. Nya bostadshus byggs först när de färdiga börjar fyllas, så fler tomter än staden behöver gör inte att den växer snabbare. Planera hellre kvarteren i lugn och ro.</p>' +
           '<ul><li>Klicka på <strong>Invånare</strong> i toppraden för att se takten, lediga bostäder och vad som bromsar inflyttningen.</li><li>De som förlorar sin bostad vid en brand, en rivning eller ett långt avbrott väntar på en ny och flyttar in före alla andra. Dröjer det länge ger några upp. Du kan alltså bygga om utan att tappa dem direkt.</li></ul>' +
@@ -39,6 +40,8 @@
           '<ul><li>samma typ och nivå, minst nivå ' + M.minLevel + ', och ligga i samma stadsdel</li><li>el, vatten och minst ' + M.minHappy + ' % trivsel</li><li>efterfrågan på fler bostäder, butiker, kontor eller industrier</li></ul>' +
           '<p>Det finns två sätt:</p>' +
           '<ul><li><strong>Bredvid varandra:</strong> båda rutorna gränsar till samma väg.</li><li><strong>På djupet:</strong> den främre rutan ligger vid en väg och rutan bakom vid en annan. Entrén vetter alltid mot den främre vägen.</li></ul>' +
+          '<h4>Jordbruk</h4><p>Välj <strong>Jordbruk</strong> under ' + path('Zoner') + ' och måla ett större område, minst ' + BM.FARM.minArea + ' rutor som hänger ihop. Det räcker att en av rutorna ligger intill en väg. Bondgårdar och åkrar kommer sedan av sig själva.</p>' +
+          '<ul><li>Jordbruk behöver varken el eller vatten och förorenar inte, men tar mycket plats.</li><li>Det ger jobb åt dem som saknar arbete. Intäkten är högst när skörden kommer på hösten och lägst på vintern.</li><li>Närodlad mat höjer trivseln i hela staden med upp till ' + BM.FARM.happy + '.</li></ul>' +
           '<h4>Stadsdelar</h4><p>Från milstolpen ' + BM.Milestones.featureMilestone('districts').name + ' kan du måla stadsdelar med egen inriktning, till exempel höghus, villor eller grön zon, och egna skatter.</p>'
       },
       {
@@ -47,19 +50,22 @@
         icon: 'cat_service',
         html:
           '<p>Varje servicebyggnad har en räckvidd och en kapacitet, och hjälper alltid de närmaste husen först. När du väljer en servicebyggnad tonas resten av staden ned. Byggnader av samma typ lyser upp med sina cirklar, så att du ser var täckningen saknas.</p>' +
+          '<h4>Bygg ut service och skolor</h4><p>Klicka på en servicebyggnad eller skola och välj under <strong>Bygg ut</strong>. Byggnaden är öppen medan bygget pågår, och påbyggnaden syns på kartan när den är klar.</p>' +
+          '<ul><li><strong>Antenn eller mast:</strong> längre räckvidd och snabbare fordon.</li><li><strong>Garage:</strong> fler fordon som kan vara ute samtidigt.</li><li><strong>Extra våning eller flygel:</strong> plats för fler.</li><li><strong>Skolor och bibliotek:</strong> fler våningar, en i taget.</li><li>Varje påbyggnad ökar driftskostnaden.</li></ul>' +
+          '<h4>Händelser</h4>' +
           '<ul><li><strong>Brand:</strong> brandbilar kommer från brandstationen. Släcks branden inte i tid blir huset en ruin.</li>' +
           '<li><strong>Ruiner</strong> sänker trivseln i närheten och blockerar rutan. Röj dem med bulldozern (X).</li>' +
           '<li><strong>Brott, sjukdom och sopor:</strong> polisstation, vårdcentral och sopstation.</li>' +
           '<li><strong>Vattenläckor och el-fel</strong> uppstår bara vid vägar, så att driftdepåns servicebilar kan köra fram.</li>' +
           '<li><strong>Dödsfall</strong> hör till livets gång. Bygg kyrkogårdar och äldreboenden när staden växer.</li></ul>' +
-          '<p>Första gången något händer pausas spelet, och en ruta visar vilken byggnad som hjälper och var den finns i menyn. Bränder, brott och sjukdomar kan inträffa från milstolpen ' + BM.MILESTONES[0].name + ', dödsfall från ' + BM.MILESTONES[1].name + '.</p>'
+          '<p>Första gången något händer pausas spelet, och en ruta visar vilken byggnad som hjälper och var den finns i menyn. Bränder, brott, sjukdomar, läckor och el-fel kan inträffa från milstolpen ' + BM.MILESTONES[0].name + ', dödsfall från ' + BM.MILESTONES[1].name + '.</p>'
       },
       {
         id: 'edu',
         label: 'Skolor & utbildning',
         icon: 'school',
         html:
-          '<p>Skolorna finns under ' + path('Utbildning') + ': förskola, låg- och mellanstadium, högstadium, gymnasium, universitet och bibliotek. En skola byter aldrig skolform, men byggs ut på höjden när elevunderlaget är stort och familjerna i området trivs.</p>' +
+          '<p>Skolorna finns under ' + path('Utbildning') + ': förskola, låg- och mellanstadium, högstadium, gymnasium, universitet och bibliotek. En skola byter aldrig skolform, men du kan bygga ut den med fler våningar. Klicka på skolan och välj under <strong>Bygg ut</strong>. Där ser du också hur många i närheten som saknar plats, och du får en notis när en skola har varit full en tid.</p>' +
           '<p>Ju fler hushåll som når skolorna, desto högre blir <strong>utbildningsnivån</strong>. Den behövs för flera milstolpar och för de högsta bostadsnivåerna. Kärnkraftverk, sjukhus, reningsverk och kontor arbetar sämre om nivån är för låg.</p>' +
           '<p>Klicka på <strong>Invånare</strong> i toppraden för att se snittålder, åldersgrupper och hur många som har läst varje skolnivå. Barn läser i rätt ålder. Vuxna kan läsa in nivåerna efteråt, men det går långsammare. Bussar förlänger vägen eleverna kan resa till skolan.</p>'
       },

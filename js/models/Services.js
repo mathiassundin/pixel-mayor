@@ -93,8 +93,8 @@
         const def = BM.BUILDINGS[p.type];
         const svc = def.service;
         p.eff = p.constr > 0 ? 0 : this.providerEff(sim, p);
-        p.radiusEff = svc.radius * this.feeFactor(sim, svc.fee);
-        p.capacity = svc.key === 'mayor' ? Infinity : BM.serviceCapacity(def, p.level) * p.eff;
+        p.radiusEff = BM.Upgrades.radius(p) * this.feeFactor(sim, svc.fee);
+        p.capacity = svc.key === 'mayor' ? Infinity : BM.Upgrades.capacity(p) * p.eff;
         p.served = 0;
         p.demand = 0;
         if (p.constr > 0 || svc.key === 'depot') continue;
@@ -103,6 +103,7 @@
         const r = p.radiusEff;
         const cand = [];
         const edu = EDU_KEYS[svc.key];
+        p.near = edu ? cand : null;
         for (const c of consumers) {
           let d = Math.hypot(c.x + c.w / 2 - cx, c.y + c.h / 2 - cy);
           // Bussen tar eleverna längre: täckta hushåll räknas som närmare skolan
@@ -111,14 +112,10 @@
         }
         // Närmast först
         cand.sort((a, b) => a[0] - b[0]);
-        p.happySum = 0;
-        p.happyN = 0;
         for (const [, c] of cand) {
           const need = this.units(c, svc.key);
           if (need <= 0) continue;
           p.demand += need;
-          p.happySum += c.happy * need;
-          p.happyN += need;
           const have = c.cov[svc.key] || 0;
           if (have >= 0.999) continue;
           const take = Math.min(need * (1 - have), p.capacity - p.served);
@@ -128,7 +125,7 @@
         }
       }
       this.computeDepots(sim, providers);
-      this.growSchools(sim, providers, dayStep || 1);
+      this.checkSchools(sim, providers, dayStep);
       this.computeStats(sim, consumers, providers);
       if (BM.Transit) BM.Transit.ridership(sim);
     },
@@ -167,24 +164,27 @@
       sim.stats.roadMaint = roads > 0 ? maintained / roads : 0;
     },
 
-    /** Skolor byggs ut med fler våningar när elevunderlaget och trivseln ökar. */
-    growSchools(sim, providers, dayStep) {
+    /**
+     * Hur många i närheten av varje skola som saknar plats, när alla skolor av samma slag är inräknade.
+     * Är skolan full en längre tid får spelaren en notis, eftersom skolor bara byggs ut av spelaren.
+     */
+    checkSchools(sim, providers, dayStep) {
+      const G = BM.GROWTH;
       for (const p of providers) {
         const def = BM.BUILDINGS[p.type];
-        if (def.kind !== 'edu' || p.constr > 0) continue;
-        const fullCap = BM.serviceCapacity(def, p.level);
-        // Trivseln bland elevernas hushåll avgör om kommunen bygger ut
-        const localHappy = p.happyN ? p.happySum / p.happyN : 0;
-        if (p.demand >= fullCap * 0.85 && p.level < def.maxLevel) p.pressureDays = Math.min(BM.GROWTH.schoolPressure, (p.pressureDays || 0) + dayStep);
-        else p.pressureDays = Math.max(0, (p.pressureDays || 0) - dayStep);
-        if ((p.pressureDays || 0) >= BM.GROWTH.schoolPressure && localHappy >= 45 && sim.cash >= 0) {
-          p.level++;
-          p.constr = BM.GROWTH.schoolFloor;
-          p.pressureDays = 0;
-          sim.netDirty = true;
-          sim.notify('school', def.name + ' har byggts ut till ' + p.level + ' våningar och tar nu emot ' + BM.formatNumber(BM.serviceCapacity(def, p.level)) + ' ' + def.service.unit + '.', p.x, p.y);
-          sim.emit('levelup', p);
-        }
+        if (def.kind !== 'edu') continue;
+        const key = def.service.key;
+        let unmet = 0;
+        for (const [, c] of p.near || []) unmet += this.units(c, key) * (1 - (c.cov[key] || 0));
+        p.near = null;
+        p.unmet = Math.round(unmet);
+        const cap = BM.Upgrades.capacity(p);
+        const full = p.constr === 0 && !p.upg && p.served >= cap * 0.98 && p.unmet >= Math.max(3, cap * 0.1);
+        p.pressureDays = full ? Math.min(G.schoolFull, (p.pressureDays || 0) + dayStep) : 0;
+        if (p.pressureDays < G.schoolFull || sim.cooldowns.school > 0) continue;
+        p.pressureDays = 0;
+        sim.cooldowns.school = 60;
+        sim.notify('school', def.name + ': alla platser är upptagna, och ' + BM.formatNumber(p.unmet) + ' ' + def.service.unit + ' i närheten får inte plats. ' + (BM.Upgrades.nextFloor(p) ? 'Klicka på byggnaden och bygg ut den, eller bygg en till.' : 'Bygg en till i närheten.'), p.x, p.y);
       }
     },
 

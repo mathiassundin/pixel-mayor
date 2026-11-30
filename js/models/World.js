@@ -18,6 +18,7 @@
       this.powerLine = new Uint8Array(this.n);
       this.pipe = new Uint8Array(this.n);
       this.zone = new Uint8Array(this.n); // Reserverat för zonverktyget (stadsdelar)
+      this.farm = new Uint8Array(this.n); // jordbruk: 0 = inget, 1 = utmålat, 2 och uppåt = gröda (se BM.CROPS)
       this.bldg = new Int32Array(this.n).fill(-1);
 
       this.sps = Math.max(1, Math.floor(size / C.SECTOR));
@@ -111,7 +112,10 @@
       const i = this.idx(x, y);
       this.road[i] = v;
       if (!v) this.roadSnow[i] = 0;
-      if (v) this.trees[i] = 0;
+      if (v) {
+        this.trees[i] = 0;
+        this.farm[i] = 0;
+      }
       this._changed(x, y, 'road');
     }
     setPowerLine(x, y, v) {
@@ -125,6 +129,18 @@
       this.pipe[this.idx(x, y)] = v;
       if (!v) this.leak[this.idx(x, y)] = 0;
       this._changed(x, y, 'pipe');
+    }
+    /** Jordbruk på en ruta: 0 = inget, 1 = utmålat, 2 och uppåt = gröda. Träd röjs. */
+    setFarm(x, y, v) {
+      const i = this.idx(x, y);
+      if (this.farm[i] === v) return false;
+      this.farm[i] = v;
+      if (v) {
+        this.trees[i] = 0;
+        if (this.terrain[i] === T.FOREST) this.terrain[i] = T.GRASS;
+      }
+      this._changed(x, y, 'farm');
+      return true;
     }
     /** Stadsdel (zon) för en ruta: 0 = ingen. */
     setZone(x, y, v) {
@@ -210,7 +226,9 @@
         cmask: 0,
         merged: !!o.merged,
         front: o.front != null ? o.front : -1, // sammanslagen byggnad: sidan med huvudentrén (0 = +x, 1 = +y, 2 = -x, 3 = -y)
-        was: o.was || '' // ruin: vad som stod här före branden
+        was: o.was || '', // ruin: vad som stod här före branden
+        ups: 0, // färdiga påbyggnader, en bit per påbyggnad (se BM.UPGRADES)
+        upg: null // påbyggnad som byggs just nu: { id, days }
       };
       // Bilderna av avlånga byggnader är ritade längs x-axeln och speglas när de ligger längs y-axeln
       if (b.w !== b.h) b.flip = b.h > b.w;
@@ -221,13 +239,24 @@
         for (let i = 0; i < b.w; i++) {
           const k = this.idx(x + i, y + j);
           this.bldg[k] = b.id;
+          this.farm[k] = 0;
           this.trees[k] = 0;
           if (this.terrain[k] === T.FOREST) this.terrain[k] = T.GRASS;
           this._changed(x + i, y + j, 'building');
         }
       }
+      if (!def.growable || b.level > 0) this.replaceLines(b);
       if (def.cluster) this._refreshClusters(x, y, b.w, b.h);
       return b;
+    }
+
+    /**
+     * Byggnaden ersätter kraftledningarna under sig. Elen sprids sedan via byggnaden.
+     * En obebyggd tomt får dela ruta med en ledning tills huset börjar byggas.
+     */
+    replaceLines(b) {
+      for (let j = 0; j < b.h; j++)
+        for (let i = 0; i < b.w; i++) if (this.hasLine(b.x + i, b.y + j)) this.setPowerLine(b.x + i, b.y + j, 0);
     }
 
     removeBuilding(id) {

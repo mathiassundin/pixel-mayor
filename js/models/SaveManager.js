@@ -165,6 +165,7 @@
       const n = city.size * city.size;
       try {
         for (const k of ['terrain', 'trees', 'road', 'powerLine', 'pipe']) this.decodeU8(obj.grid[k], n);
+        if (obj.grid.farm) this.decodeU8(obj.grid.farm, n);
       } catch (e) {
         return fail(e.message);
       }

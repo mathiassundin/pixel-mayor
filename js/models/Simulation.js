@@ -56,6 +56,7 @@
         education: 0,
         crime: 0,
         jobs: 0,
+        otherJobs: 0, // arbetsplatser utanför jordbruket
         workers: 0,
         unemployment: 0,
         workerRatio: 0,
@@ -68,7 +69,8 @@
         lastMonth: { income: 0, expense: 0, breakdown: {} },
         roads: 0,
         snow: { roads: 0, snowy: 0, deep: 0, share: 0 },
-        transit: { lines: 0, stops: 0, served: 0, buses: 0, riders: 0 }
+        transit: { lines: 0, stops: 0, served: 0, buses: 0, riders: 0 },
+        farm: BM.Farming.empty()
       };
 
       this._listeners = {};
@@ -206,6 +208,8 @@
       this.updateDemand();
       this.updateBuildings();
       BM.Merging.daily(this);
+      BM.Upgrades.daily(this);
+      BM.Farming.daily(this);
       BM.Population.daily(this);
       BM.Events.daily(this);
       this.fleet.daily();
@@ -332,8 +336,12 @@
           for (let yy = b.y - 2; yy < b.y + b.h + 2; yy++) {
             for (let xx = b.x - 2; xx < b.x + b.w + 2; xx++) {
               if (xx < 0 || yy < 0 || xx >= S || yy >= S) continue;
-              if (xx >= b.x && xx < b.x + b.w && yy >= b.y && yy < b.y + b.h) continue;
               const k = yy * S + xx;
+              if (xx >= b.x && xx < b.x + b.w && yy >= b.y && yy < b.y + b.h) {
+                // Ledning på samma ruta som en obebyggd tomt
+                if (w.powerLine[k] && !w.fault[k]) out.push(k);
+                continue;
+              }
               const id = w.bldg[k];
               if (id >= 0 && id !== b.id) out.push(n + id);
               const near = xx >= b.x - 1 && xx <= b.x + b.w && yy >= b.y - 1 && yy <= b.y + b.h;
@@ -734,19 +742,24 @@
       const workers = pop * 0.6;
       const s = this.stats;
       s.population = pop;
+      // Jordbruket sysselsätter främst dem som saknar annat jobb
+      BM.Farming.staff(this, workers, jobs);
+      const farmJobs = s.farm.jobs;
+      const allJobs = jobs + farmJobs;
       s.happiness = pop > 0 ? happySum / pop : 0;
       s.education = pop > 0 ? eduSum / pop : 0;
-      s.jobs = jobs;
+      s.jobs = allJobs;
+      s.otherJobs = jobs;
       s.workers = workers;
-      s.unemployment = workers > 0 ? Math.max(0, workers - jobs) / workers : 0;
+      s.unemployment = workers > 0 ? Math.max(0, workers - allJobs) / workers : 0;
       const tax = this.taxes.global;
       const taxAdj = (t) => (9 - t) * 0.04;
       // Kollektivtrafik utökar invånarnas räckvidd till jobb – fler vill flytta hit och handla
       const tr = (s.coverage && s.coverage.transit) || 0;
-      s.demand.res = BM.clamp((jobs + 40 - workers) / (workers * 0.5 + 40) + taxAdj(tax.residential) + tr * 0.08, -1, 1);
+      s.demand.res = BM.clamp((allJobs + 40 - workers) / (workers * 0.5 + 40) + taxAdj(tax.residential) + tr * 0.08, -1, 1);
       s.demand.com = BM.clamp((pop * 0.22 + 10 - comJobs) / (comJobs * 0.5 + 20) + taxAdj(tax.commercial) + tr * 0.05, -1, 1);
       s.demand.off = BM.clamp((workers * 0.35 * (0.2 + s.education) + 5 - offJobs) / (offJobs * 0.5 + 20) + taxAdj(tax.office), -1, 1);
-      s.demand.ind = BM.clamp((pop * 0.38 + 25 - indJobs) / (indJobs * 0.5 + 25) + taxAdj(tax.industry) - s.education * 0.25, -1, 1);
+      s.demand.ind = BM.clamp((pop * 0.38 + 25 - indJobs - farmJobs * BM.FARM.indShare) / (indJobs * 0.5 + 25) + taxAdj(tax.industry) - s.education * 0.25, -1, 1);
       s.workerRatio = jobs > 0 ? Math.min(1, workers / jobs) : 0;
     }
 
@@ -783,6 +796,8 @@
       if (s.population > 300) t += 3 * (cov.elderly || 0) - 2;
       t += 10 * (cov.mayor || 0);
       t += 5 * (cov.park || 0) + 4 * (cov.sport || 0) + 4 * (cov.transit || 0) + 5 * (cov.deco || 0);
+      // Närodlad mat
+      t += BM.FARM.happy * s.farm.food;
       t -= this.ruinPenalty(b);
       // Oplogad snö utanför dörren besvärar invånarna
       if (s.snow && s.snow.share > 0.3) t -= 6 * s.snow.share;
@@ -827,6 +842,10 @@
           if (b.constr === 0) {
             this.netDirty = true;
             this.emit('constructed', b);
+            if (BM.Upgrades.list(b.type).length && !this.flags.upgradeTip) {
+              this.flags.upgradeTip = true;
+              this.notify('info', 'Tips: servicebyggnader och skolor kan byggas ut. Klicka på byggnaden och välj under Bygg ut, till exempel antenn, större garage eller fler våningar.', b.x, b.y);
+            }
           }
           continue;
         }
@@ -964,6 +983,7 @@
       b.level++;
       b.levelAge = 0;
       b.constr = BM.GROWTH.constr[b.level];
+      if (b.level === 1) this.world.replaceLines(b);
       this.netDirty = true;
       this.emit('levelup', b);
     }
@@ -996,7 +1016,7 @@
       const w = this.world;
       const tx = this.taxes;
       const B = {
-        incRes: 0, incCom: 0, incOff: 0, incInd: 0,
+        incRes: 0, incCom: 0, incOff: 0, incInd: 0, incFarm: 0,
         feeSchool: 0, feeHealth: 0, feeRescue: 0, feeDepot: 0, feeCulture: 0, feeSport: 0, incTransit: 0,
         utilPower: 0, utilWater: 0, utilSewage: 0, utilGarbage: 0,
         upBuild: 0, upService: 0, upTransit: 0, upLeisure: 0, upRoads: 0, upBridges: 0, upLines: 0, upPipes: 0,
@@ -1016,9 +1036,9 @@
           else B.incInd += BM.taxYield(b, this.taxFor(b, 'industry'));
           continue;
         }
-        const levelMult = def.maxLevel ? 1 + 0.5 * ((b.level || 1) - 1) : 1;
-        if (def.kind === 'service' || def.kind === 'edu') B.upService += (def.upkeep || 0) * levelMult;
-        else if (def.kind === 'transit') B.upTransit += (def.upkeep || 0) + (b.line ? b.line.buses * BM.BUS_UPKEEP : 0);
+        const extra = BM.Upgrades.upkeep(b);
+        if (def.kind === 'service' || def.kind === 'edu') B.upService += (def.upkeep || 0) + extra;
+        else if (def.kind === 'transit') B.upTransit += (def.upkeep || 0) + extra + (b.line ? b.line.buses * BM.BUS_UPKEEP : 0);
         else if (def.kind === 'leisure') B.upLeisure += def.upkeep || 0;
         else B.upBuild += def.upkeep || 0;
         if (def.service && b.constr === 0) {
@@ -1028,6 +1048,7 @@
           else if (svc.fee && feeMap[svc.fee]) B[feeMap[svc.fee]] += (b.served || 0) * tx.fees[svc.fee] * use[svc.fee];
         }
       }
+      B.incFarm = BM.Farming.income(this);
       B.incTransit = ((this.stats.transit && this.stats.transit.riders) || 0) * tx.fees.transit;
       B.utilPower = (this.stats.power.served || 0) * tx.utilities.power * use.power;
       B.utilWater = (this.stats.water.served || 0) * tx.utilities.water * use.water;
@@ -1049,7 +1070,7 @@
       B.loanAmort = loans.amort;
       B.loanInterest = loans.interest;
       for (const k in B) B[k] = Math.round(B[k]);
-      const income = B.incRes + B.incCom + B.incOff + B.incInd + B.feeSchool + B.feeHealth + B.feeRescue + B.feeDepot + B.feeCulture + B.feeSport + B.incTransit + B.utilPower + B.utilWater + B.utilSewage + B.utilGarbage;
+      const income = B.incRes + B.incCom + B.incOff + B.incInd + B.incFarm + B.feeSchool + B.feeHealth + B.feeRescue + B.feeDepot + B.feeCulture + B.feeSport + B.incTransit + B.utilPower + B.utilWater + B.utilSewage + B.utilGarbage;
       const expense = B.upBuild + B.upService + B.upTransit + B.upLeisure + B.upRoads + B.upBridges + B.upLines + B.upPipes + B.loanAmort + B.loanInterest;
       return { income: income, expense: expense, breakdown: B };
     }
@@ -1201,12 +1222,13 @@
             powerLine: E.encodeU8(w.powerLine),
             pipe: E.encodeU8(w.pipe),
             zone: E.encodeU8(w.zone),
+            farm: E.encodeU8(w.farm),
             roadSnow: E.encodeU8(w.roadSnow)
           },
           nextBuildingId: w.nextId,
           buildings: Array.from(w.buildings.values()).map((b) => {
             const def = BM.BUILDINGS[b.type];
-            const extra = {};
+            const extra = BM.Upgrades.save(b);
             if (b.merged) Object.assign(extra, { merged: true, front: b.front, w: b.w, h: b.h });
             if (b.type === 'ruin') Object.assign(extra, { was: b.was, w: b.w, h: b.h });
             return Object.assign(extra, {
@@ -1216,7 +1238,7 @@
               y: b.y,
               level: b.level,
               occ: Math.round(b.occ),
-              capacity: def.growable ? BM.levelStats(b).cap : def.service ? BM.serviceCapacity(def, b.level) : 0,
+              capacity: def.growable ? BM.levelStats(b).cap : def.service ? BM.Upgrades.capacity(b) : 0,
               happy: Math.round(b.happy),
               edu: Math.round((b.edu || 0) * 1000) / 1000,
               constr: b.constr,
@@ -1253,7 +1275,7 @@
         const def = BM.BUILDINGS[bd.type];
         const merged = !!bd.merged && def.growable;
         const level = def.growable ? BM.clamp(bd.level | 0, merged ? BM.MERGE.minLevel : 0, def.levels.length - 1) : def.maxLevel ? BM.clamp(bd.level | 0, 1, def.maxLevel) : 1;
-        world.addBuilding(bd.type, bd.x, bd.y, {
+        const b = world.addBuilding(bd.type, bd.x, bd.y, {
           id: bd.id,
           level: level,
           occ: bd.occ || 0,
@@ -1271,6 +1293,12 @@
           w: merged || def.id === 'ruin' ? bd.w : 0,
           h: merged || def.id === 'ruin' ? bd.h : 0
         });
+        BM.Upgrades.load(b, bd);
+      }
+      // Jordbruksmark (från v5). Okända värden och rutor som är upptagna av annat rensas.
+      if (data.grid.farm) {
+        const farm = E.decodeU8(data.grid.farm, n);
+        for (let i = 0; i < n; i++) world.farm[i] = farm[i] < BM.CROPS.length + 2 && !world.road[i] && world.bldg[i] < 0 && world.terrain[i] !== C.TERRAIN.WATER ? farm[i] : 0;
       }
       // Äldre sparfiler (v1–v3): händelser som redan har inträffat förklaras inte som "första gången",
       // och en borgmästare som redan har ändrat skatterna behåller den rätten
@@ -1303,6 +1331,7 @@
       });
       // Zoner utan stadsdel (från äldre sparfiler) rensas
       for (let i = 0; i < n; i++) if (world.zone[i] && !sim.districtById(world.zone[i])) world.zone[i] = 0;
+      BM.Farming.refresh(sim);
       sim.computePower();
       sim.computeWater();
       sim.updateDemand();

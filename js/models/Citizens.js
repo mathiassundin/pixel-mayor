@@ -18,10 +18,11 @@
     { id: 'police', label: 'Trygghet', icon: 'crime', unlock: 'police_s', wish: ['Grannen hade inbrott igen…', 'Bygg en polisstation.'], praise: 'Vi känner oss trygga på kvällarna.' },
     { id: 'fire', label: 'Brandskydd', icon: 'fire', unlock: 'fire_s', wish: ['Vem släcker om det börjar brinna?', 'Bygg en brandstation.'], praise: 'Brandkåren är snabbt på plats.' },
     { id: 'garbage', label: 'Sophämtning', icon: 'trash', unlock: 'garbage', wish: ['Soporna luktar i hela kvarteret.', 'Bygg en sopstation & återvinning.'], praise: 'Sopbilen kommer som en klocka.' },
-    { id: 'school', label: 'Skolor', icon: 'school', unlock: 'preschool', wish: ['Barnen har ingen skola att gå till.', 'Bygg förskolor och skolor nära bostäderna.'], praise: 'Bra skolor för barnen!' },
+    { id: 'school', label: 'Skolor', icon: 'school', unlock: 'preschool', wish: ['Barnen har ingen skola att gå till.', 'Bygg förskolor och skolor nära bostäderna, eller bygg ut dem som är fulla.'], praise: 'Bra skolor för barnen!' },
     { id: 'culture', label: 'Kultur', icon: 'star', unlock: 'church', wish: ['Det händer aldrig något här på kvällarna.', 'Bygg en kyrka, ett bibliotek eller en friluftsscen.'], praise: 'Mycket kultur i stan.' },
     { id: 'park', label: 'Parker & grönska', icon: 'leaf', wish: ['Vi saknar gröna platser att promenera i.', 'Bygg parker, lekplatser, ett koloniområde eller en skridskobana nära bostäderna.'], praise: 'Så skönt med parken runt hörnet!' },
     { id: 'deco', label: 'Vackra kvarter', icon: 'cat_deco', wish: ['Det är så grått här i kvarteret.', 'Pryd kvarteren med planteringar, bänkar och statyer under Dekor & statyer.'], praise: 'Vilka fina statyer och planteringar!' },
+    { id: 'food', label: 'Närodlad mat', icon: 'farm', farmsOnly: true, wish: ['Maten kommer så långt bortifrån.', 'Måla mer jordbruksmark under Zoner, eller locka fler som kan arbeta på gårdarna.'], praise: 'Potatis från gården runt hörnet!' },
     { id: 'sport', label: 'Sport & evenemang', icon: 'cat_leisure', unlock: 'football', wish: ['Vi vill se på fotboll!', 'Satsa på en skatepark, en fotbollsarena eller en simhall.'], praise: 'Matcherna på arenan är höjdpunkten i veckan!' },
     { id: 'transit', label: 'Kollektivtrafik', icon: 'cat_transit', unlock: 'busstop', wish: ['En buss skulle spara mig så mycket tid.', 'Bygg en bussdepå och busshållplatser längs vägarna.'], praise: 'Bussarna går precis när man behöver dem.' },
     { id: 'elderly', label: 'Äldreomsorg', icon: 'people', unlock: 'elderly', minPop: 300, wish: ['Mormor behöver någonstans att bo.', 'Bygg ett äldreboende.'], praise: 'Våra äldre har det bra.' },
@@ -106,6 +107,7 @@
         park: cov.park || 0,
         sport: cov.sport || 0,
         deco: cov.deco || 0,
+        food: s.farm.food,
         transit: cov.transit || 0,
         elderly: cov.elderly || 0,
         snow: s.snow ? 1 - (s.snow.share || 0) : 1
@@ -114,6 +116,7 @@
       const areas = [];
       const locked = [];
       for (const a of AREAS) {
+        if (a.farmsOnly && !s.farm.fields) continue;
         if (a.winterOnly && !(sim.season.id === 'winter' && s.snow && s.snow.snowy > 0)) continue;
         if (a.unlock && !BM.Milestones.isUnlocked(sim, a.unlock)) {
           const idx = BM.Milestones.unlockIndex(a.unlock);

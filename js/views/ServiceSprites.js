@@ -1,4 +1,4 @@
-/* Borgmästaren – pixel art för service, utbildning, kontor, höghus och avancerade verk (View) */
+/* Borgmästaren – pixel art för kultur, utbildning, kontor, höghus och avancerade verk (View) */
 (function () {
   'use strict';
   const BM = (window.BM = window.BM || {});
@@ -45,203 +45,12 @@
     }
   }
 
-  /** Väggshader med ett grönt kors (vård). */
-  function crossWall(base, opts) {
-    const w = W(Object.assign({ base: base }, opts || {}));
-    return (s, t, len, H, px, py, side) => {
-      const cx = len / 2;
-      const cz = H - 4.5;
-      if (Math.abs(s - cx) < 3 && Math.abs(t - cz) < 3) {
-        const onCross = Math.abs(s - cx) < 1 || Math.abs(t - cz) < 1;
-        return Px.col(onCross ? '#ffffff' : '#2f9a52', L[side]);
-      }
-      return w(s, t, len, H, px, py, side);
-    };
-  }
-
-  /* ======================= RÄDDNINGSTJÄNST ======================= */
-  function fireS() {
-    const { mk, yard, finish } = h();
-    const sp = mk(1, 1, 44);
-    yard(sp, 'paved');
-    sp.shadow(0.1, 0.15, 0.9, 0.85, 24);
-    const base = W({ base: '#b33a2c', bricks: true, band: { z: 9.5, h: 2, color: '#f2efe8' } });
-    const left = (s, t, len, H, px, py, side) => {
-      if (t < 8 && ((s > 1 && s < 5.5) || (s > 6.5 && s < 11))) {
-        if (s < 1.7 || (s > 4.8 && s < 5.5) || (s > 6.5 && s < 7.2) || s > 10.3) return Px.col('#efe9df', L[side]);
-        return Px.col(Math.floor(t) % 2 ? '#d9d3ca' : '#b9b3aa', L[side]);
-      }
-      return base(s, t, len, H, px, py, side);
-    };
-    const right = W({ base: '#b33a2c', bricks: true, band: { z: 9.5, h: 2, color: '#f2efe8' }, windows: { rows: [3], cols: [5.5], w: 3, h: 4 }, door: { at: 1.2, w: 3, h: 6, color: '#3b2a22', side: 'R' } });
-    sp.box(0.1, 0.15, 0.9, 0.85, 0, 13, { left: left, right: right, top: Px.flatRoof('#6b5d55', '#a3958a') });
-    const tw = W({ base: '#a3352a', bricks: true, windows: { rows: [5], cols: [1], w: 2, h: 3, glass: '#3d5f86' } });
-    sp.box(0.13, 0.18, 0.35, 0.4, 13, 27, { left: tw, right: tw, top: Px.flatRoof('#4b3f3a', '#7a6a62', 1) });
-    const p = sp.p(0.24, 0.29, 30);
-    sp.buf.set(p[0], p[1], Px.col('#e04436'));
-    return finish(sp);
-  }
-
-  function fireL() {
-    const { mk, yard, finish } = h();
-    const sp = mk(2, 2, 54);
-    yard(sp, 'paved');
-    sp.shadow(0.15, 0.15, 1.85, 1.85, 30);
-    const tw = W({ base: '#a3352a', bricks: true, windows: { rows: [6, 14, 22], cols: [2], w: 2, h: 4 } });
-    sp.box(0.18, 0.18, 0.55, 0.55, 0, 36, { left: tw, right: tw, top: Px.flatRoof('#4b3f3a', '#7a6a62', 1) });
-    const off = W({ base: '#b33a2c', bricks: true, windows: { rows: [4, 11], w: 3, h: 4, gap: 3, margin: 2 } });
-    sp.box(0.55, 0.18, 1.85, 0.62, 0, 18, { left: off, right: off, top: Px.flatRoof('#6b5d55', '#a3958a') });
-    const base = W({ base: '#b33a2c', bricks: true, band: { z: 10.5, h: 2.5, color: '#f2efe8', text: true } });
-    const left = (s, t, len, H, px, py, side) => {
-      if (t < 9) {
-        const k = Math.floor((s - 1.5) / 8.5);
-        const ls = s - 1.5 - k * 8.5;
-        if (k >= 0 && k < 3 && ls < 7) {
-          if (ls < 0.8 || ls > 6.2) return Px.col('#efe9df', L[side]);
-          return Px.col(Math.floor(t) % 2 ? '#d9d3ca' : '#b9b3aa', L[side]);
-        }
-      }
-      return base(s, t, len, H, px, py, side);
-    };
-    sp.box(0.15, 0.62, 1.85, 1.85, 0, 15, { left: left, right: W({ base: '#b33a2c', bricks: true, band: { z: 10.5, h: 2.5, color: '#f2efe8' }, windows: { rows: [3], w: 3, h: 4, gap: 3, margin: 2 } }), top: Px.flatRoof('#6b5d55', '#a3958a') });
-    return finish(sp);
-  }
-
-  function policeS() {
-    const { mk, yard, finish } = h();
-    const sp = mk(1, 1, 40);
-    yard(sp, 'paved');
-    sp.shadow(0.12, 0.18, 0.88, 0.85, 22);
-    const wl = W({ base: '#e9edf1', band: { z: 9, h: 2.5, color: '#2f5fb5', text: true }, windows: { rows: [3], cols: [7.5], w: 3, h: 4, glass: '#3d5f86' }, door: { at: 2, w: 3, h: 6, color: '#2f5fb5', side: 'L' } });
-    const wr = W({ base: '#e9edf1', band: { z: 9, h: 2.5, color: '#2f5fb5' }, windows: { rows: [3], w: 3, h: 4, gap: 3, glass: '#3d5f86' } });
-    sp.box(0.12, 0.18, 0.88, 0.85, 0, 14, { left: wl, right: wr, top: Px.flatRoof('#7d828a', '#c9ccd2') });
-    sp.box(0.4, 0.4, 0.55, 0.52, 14, 16, { left: Px.solid('#d0d4da', 0.95), right: Px.solid('#d0d4da', 0.7), top: Px.solid('#3a7bff') });
-    sp.line3([0.7, 0.3, 14], [0.7, 0.3, 24], Px.col('#5b6168'));
-    return finish(sp);
-  }
-
-  function policeL() {
-    const { mk, yard, finish } = h();
-    const sp = mk(2, 2, 46);
-    yard(sp, 'paved');
-    for (let k = 0; k < 4; k++) sp.line3([0.3 + k * 0.4, 0.06, 0], [0.3 + k * 0.4, 0.32, 0], Px.col('#f2f2ee'));
-    vehicle(sp, 0.42, 0.1, false, '#f2f2f2', { stripe: '#2f5fb5', light: '#e04436' });
-    vehicle(sp, 0.82, 0.1, false, '#f2f2f2', { stripe: '#2f5fb5', light: '#e04436' });
-    sp.shadow(0.15, 0.4, 1.85, 1.85, 30);
-    const wl = W({ base: '#e9edf1', band: { z: 15, h: 3, color: '#2f5fb5', text: true }, windows: { rows: [3.5, 9.5], w: 3, h: 4, gap: 3, margin: 2, glass: '#3d5f86' }, door: { at: 'mid', w: 4, h: 6, color: '#2f5fb5', side: 'L' } });
-    const wr = W({ base: '#e9edf1', band: { z: 15, h: 3, color: '#2f5fb5' }, windows: { rows: [3.5, 9.5], w: 3, h: 4, gap: 3, margin: 2, glass: '#3d5f86' } });
-    sp.box(0.15, 0.4, 1.85, 1.85, 0, 22, { left: wl, right: wr, top: Px.flatRoof('#7d828a', '#c9ccd2') });
-    sp.line3([1.5, 0.7, 22], [1.5, 0.7, 36], Px.col('#5b6168'));
-    sp.box(0.5, 0.7, 0.75, 0.9, 22, 24, { left: Px.solid('#d0d4da', 0.95), right: Px.solid('#d0d4da', 0.7), top: Px.solid('#3a7bff') });
-    return finish(sp);
-  }
-
-  /* ======================= VÅRD ======================= */
-  function clinic() {
-    const { mk, yard, finish, bush, flowers } = h();
-    const sp = mk(1, 1, 36);
-    yard(sp, 'grass');
-    flowers(sp, 10, 41);
-    bush(sp, 0.9, 0.15, 2.5);
-    sp.shadow(0.12, 0.2, 0.88, 0.85, 20);
-    const wl = crossWall('#f4f2ec', { windows: { rows: [2.5], cols: [1.5], w: 3, h: 4 }, door: { at: 7.5, w: 3, h: 6, color: '#2f9a52', side: 'L' } });
-    const wr = W({ base: '#f4f2ec', windows: { rows: [2.5, 8.5], w: 3, h: 3.5, gap: 2.5, margin: 1.5 } });
-    sp.box(0.12, 0.2, 0.88, 0.85, 0, 13, { left: wl, right: wr, top: Px.flatRoof('#8b8f96', '#d5d8dc') });
-    return finish(sp);
-  }
-
-  function hospital() {
-    const { mk, yard, finish, bush } = h();
-    const sp = mk(3, 3, 64);
-    yard(sp, 'paved');
-    bush(sp, 2.7, 0.3, 4);
-    bush(sp, 0.3, 2.75, 4);
-    sp.shadow(0.2, 0.2, 2.0, 2.0, 40);
-    const main = W({ base: '#f2f0ea', windows: { rows: [3, 9, 15, 21, 27], w: 3, h: 4, gap: 2, margin: 2, glass: '#4b7aa3' }, door: { at: 'mid', w: 5, h: 6, color: '#3b6fa8', side: 'L' } });
-    sp.box(0.2, 0.2, 1.8, 2.0, 0, 34, {
-      left: main,
-      right: W({ base: '#f2f0ea', windows: { rows: [3, 9, 15, 21, 27], w: 3, h: 4, gap: 2, margin: 2, glass: '#4b7aa3' } }),
-      top: (s, t, lx, ly, px, py) => {
-        const cx = lx / 2;
-        const cy = ly / 2;
-        const dx = s - cx;
-        const dy = t - cy;
-        const d = Math.hypot(dx, dy * 1.0);
-        if (s < 1.5 || t < 1.5 || s > lx - 1.5 || t > ly - 1.5) return Px.col('#d5d8dc', 1.1);
-        if (Math.abs(dx) < 5 && Math.abs(dy) < 5 && (Math.abs(dx) > 3.2 || Math.abs(dy) < 0.9)) return Px.col('#ffffff');
-        if (d > 8.5 && d < 10) return Px.col('#ffd23f');
-        return Px.shadeD(Px.hex('#6d7178'), 1, px, py);
-      }
-    });
-    const wing = crossWall('#f2f0ea', { windows: { rows: [3, 9], w: 3, h: 4, gap: 2, margin: 2, glass: '#4b7aa3' } });
-    sp.box(1.8, 1.0, 2.8, 2.8, 0, 17, { left: wing, right: W({ base: '#f2f0ea', windows: { rows: [3, 9], w: 3, h: 4, gap: 2, margin: 2, glass: '#4b7aa3' } }), top: Px.flatRoof('#8b8f96', '#d5d8dc') });
-    sp.box(0.6, 2.0, 1.4, 2.35, 6, 7, { left: Px.solid('#e8e6e0', 0.95), right: Px.solid('#e8e6e0', 0.7), top: Px.solid('#d8453a') });
-    return finish(sp);
-  }
-
-  function elderly() {
-    const { mk, yard, finish, bush, flowers, fence } = h();
-    const sp = mk(1, 1, 38);
-    yard(sp, 'grass');
-    flowers(sp, 16, 77);
-    bush(sp, 0.12, 0.14, 3, '#4c9a40');
-    sp.shadow(0.14, 0.22, 0.86, 0.8, 22);
-    const wl = W({ base: '#e7b46e', trim: '#fbf7ee', planks: true, windows: { rows: [2.5, 9], cols: [1.5, 7.5], w: 3, h: 4 }, door: { at: 4.5, w: 3, h: 6, color: '#5b3a24', side: 'L' } });
-    const wr = W({ base: '#e7b46e', trim: '#fbf7ee', planks: true, windows: { rows: [2.5, 9], w: 3, h: 4, gap: 3, margin: 1.5 } });
-    sp.box(0.14, 0.22, 0.86, 0.8, 0, 15, { left: wl, right: wr });
-    sp.box(0.3, 0.8, 0.7, 0.9, 7, 7.8, { left: Px.solid('#f4f1e8', 0.95), right: Px.solid('#f4f1e8', 0.7), top: Px.solid('#fbf7ee') });
-    sp.gableX(0.14, 0.22, 0.86, 0.8, 15, 7, 0.05, R('#7a3a2a'), W({ base: '#e7b46e', planks: true }));
-    // Parkbänk
-    sp.box(0.86, 0.35, 0.95, 0.6, 1, 2, { left: Px.solid('#8a5a35'), right: Px.solid('#8a5a35', 0.7), top: Px.solid('#a87a48') });
-    fence(sp, '#ffffff', true);
-    return finish(sp);
-  }
-
-  /* ======================= DRIFT & AVFALL ======================= */
-  function depot() {
-    const { mk, yard, finish } = h();
-    const sp = mk(2, 2, 40);
-    yard(sp, 'gravel');
-    // Sand-/salthög
-    const hp = sp.p(1.5, 0.45, 0);
-    sp.buf.ellipse(hp[0], hp[1] - 4, 13, 7, (dx, dy, px, py) => Px.shadeD(Px.hex('#cdbb92'), 1.2 - dy * 0.3 - dx * 0.2 + (H2(px, py, 6) < 0.15 ? -0.1 : 0), px, py));
-    vehicle(sp, 1.45, 1.15, false, '#f0a020', { plow: true, light: '#ffb300' });
-    sp.shadow(0.12, 0.6, 1.3, 1.88, 22);
-    const base = W({ base: '#e08a2c', corrugated: true });
-    const left = (s, t, len, H, px, py, side) => {
-      if (t < 11 && ((s > 1.5 && s < 8) || (s > 10 && s < 16.5))) {
-        if (s < 2.2 || (s > 7.3 && s < 8) || (s > 10 && s < 10.7) || s > 15.8) return Px.col('#5b5f66', L[side]);
-        return Px.col(Math.floor(t) % 2 ? '#8b9098' : '#727780', L[side]);
-      }
-      return base(s, t, len, H, px, py, side);
-    };
-    sp.box(0.12, 0.6, 1.3, 1.88, 0, 15, { left: left, right: W({ base: '#e08a2c', corrugated: true, windows: { rows: [9], w: 3, h: 3, gap: 3, margin: 2 } }) });
-    sp.gableX(0.12, 0.6, 1.3, 1.88, 15, 5, 0.03, R('#7d8288', { flatMetal: true }), W({ base: '#e08a2c', corrugated: true }));
-    return finish(sp);
-  }
-
-  function garbage() {
-    const { mk, yard, finish } = h();
-    const sp = mk(2, 2, 34);
-    yard(sp, 'concrete');
-    vehicle(sp, 1.35, 0.25, false, '#3f8f3f', { stripe: '#e6e2d6' });
-    sp.shadow(0.15, 0.15, 1.2, 1.15, 18);
-    const wl = W({ base: '#4f8a4a', corrugated: true, door: { at: 3, w: 8, h: 9, color: '#3b3f46', side: 'L' } });
-    const wr = W({ base: '#4f8a4a', corrugated: true, band: { z: 9, h: 3, color: '#e9e4d4', text: true } });
-    sp.box(0.15, 0.15, 1.2, 1.15, 0, 14, { left: wl, right: wr });
-    sp.gableX(0.15, 0.15, 1.2, 1.15, 14, 4, 0.03, R('#5b6168', { flatMetal: true }), W({ base: '#4f8a4a', corrugated: true }));
-    const cols = ['#3f9a4a', '#3c78d8', '#e8c33a', '#d84a3a', '#8a8f96'];
-    cols.forEach((c, i) => {
-      const x = 0.15 + i * 0.35;
-      sp.box(x, 1.45, x + 0.28, 1.78, 0, 5, { left: W({ base: c, corrugated: true }), right: W({ base: c, corrugated: true }), top: Px.solid(c, 0.8) });
-    });
-    return finish(sp);
-  }
-
   /* ======================= KULTUR ======================= */
-  function church() {
+  function church(u) {
     const { mk, yard, finish, bush, flowers } = h();
-    const sp = mk(1, 1, 62);
+    const bells = u[0];
+    const TH = bells ? 33 : 27;
+    const sp = mk(1, 1, 70);
     yard(sp, 'grass');
     flowers(sp, 8, 91);
     bush(sp, 0.9, 0.12, 2.5, '#3a7d32');
@@ -256,14 +65,17 @@
     sp.box(0.32, 0.25, 0.9, 0.85, 0, 13, { left: arch, right: arch });
     sp.gableX(0.32, 0.25, 0.9, 0.85, 13, 9, 0.05, R('#8a3b2e'), (s, t, len, H, px, py, side) => Px.col(white, L[side]));
     const tower = (s, t, len, H, px, py, side) => {
-      if (t > 18 && t < 22 && Math.abs(s - len / 2) < 1.5) return Px.col('#2b2b30', L[side]);
+      // Klockspel: öppen klockvåning med förgyllda klockor och ett urverk
+      if (bells && t > 25 && t < 31 && Math.abs(s - len / 2) < 1.6) return Px.col(Math.floor(t) === 27 || (Math.floor(t) === 28 && Math.abs(s - len / 2) < 0.9) ? '#ffd23f' : '#2b2b30', L[side]);
+      if (bells && Math.hypot(s - len / 2, t - 20) < 1.9) return Px.col(Math.hypot(s - len / 2, t - 20) < 1 ? '#fffbe8' : '#e8b92e', 1);
+      if (!bells && t > 18 && t < 22 && Math.abs(s - len / 2) < 1.5) return Px.col('#2b2b30', L[side]);
       if (t > 7 && t < 12 && Math.abs(s - len / 2) < 0.8) return Px.col('#3d5f86', L[side]);
       if (t < 6 && Math.abs(s - len / 2) < 1.5 && side === 'L') return Px.col('#6b4426', L[side]);
       return Px.shadeD(Px.hex(white), L[side] * (t < 1.2 ? 0.85 : 1), px, py);
     };
-    sp.box(0.08, 0.42, 0.32, 0.66, 0, 27, { left: tower, right: tower, top: Px.solid('#d8d4ca') });
-    sp.cone(0.2, 0.54, 4.5, 27, 17, (dx, dy, k, px, py) => Px.shadeD(Px.hex('#3d3f48'), 1.15 - dx * 0.3, px, py));
-    const top = sp.p(0.2, 0.54, 45);
+    sp.box(0.08, 0.42, 0.32, 0.66, 0, TH, { left: tower, right: tower, top: Px.solid('#d8d4ca') });
+    sp.cone(0.2, 0.54, 4.5, TH, 17, (dx, dy, k, px, py) => Px.shadeD(Px.hex('#3d3f48'), 1.15 - dx * 0.3, px, py));
+    const top = sp.p(0.2, 0.54, TH + 18);
     sp.buf.set(top[0], top[1], Px.col('#e8c33a'));
     sp.buf.set(top[0], top[1] - 1, Px.col('#e8c33a'));
     sp.buf.set(top[0] - 1, top[1] - 1, Px.col('#e8c33a'));
@@ -272,8 +84,10 @@
     return finish(sp);
   }
 
-  function cemetery() {
+  function cemetery(u) {
     const { mk, yard, finish, bush } = h();
+    const grove = u[0];
+    const X = BM.ExtraSprites.parts;
     const sp = mk(2, 2, 26);
     yard(sp, 'grass');
     const stone = (s, t, len, H, px, py, side) => Px.shadeD(Px.hex('#9a978f'), L[side] * (Math.floor(s + t) % 4 === 0 ? 0.85 : 1), px, py);
@@ -288,12 +102,25 @@
       for (let c = 0; c < 6; c++) {
         const x = 0.3 + c * 0.24;
         const y = 0.7 + r * 0.24;
-        if (x > 1.3 && y < 0.7) continue;
+        if ((x > 1.3 && y < 0.7) || (grove && x > 1.1)) continue;
         const cross = (r + c) % 4 === 0;
         if (cross) {
           sp.line3([x, y, 0], [x, y, 4], Px.col('#cfcbc2'));
           sp.line3([x - 0.04, y + 0.04, 3], [x + 0.04, y - 0.04, 3], Px.col('#cfcbc2'));
         } else sp.box(x, y, x + 0.09, y + 0.04, 0, 3.5, { left: Px.solid('#a8a59d'), right: Px.solid('#a8a59d', 0.72), top: Px.solid('#c9c6be') });
+      }
+    }
+    if (grove) {
+      // Minneslund: stenlagd cirkel med blommor, ljuslyktor och träd
+      X.tree(sp, 1.2, 0.84, 0.8, 41);
+      X.tree(sp, 1.82, 0.8, 0.8, 42);
+      const c = sp.p(1.48, 1.3, 0);
+      sp.buf.ellipse(c[0], c[1], 10, 5, (dx, dy, px, py) => (Px.MODE.snow ? Px.snowAt(0.95, px, py) : Px.shadeD(Px.hex('#cfc8b8'), H2(px, py, 6) < 0.15 ? 0.9 : 1, px, py)));
+      X.flowerBed(sp, 1.35, 1.17, 1.61, 1.43, 93);
+      for (const [x, y] of [[1.26, 1.28], [1.48, 1.1], [1.7, 1.32], [1.48, 1.52]]) {
+        const q = sp.p(x, y, 1);
+        sp.buf.fillRect(Math.round(q[0]), Math.round(q[1]) - 1, 1, 2, Px.col('#f4f1e8'));
+        sp.buf.set(q[0], q[1] - 2, Px.col('#ffc94a'));
       }
     }
     bush(sp, 1.8, 1.8, 3.5, '#3a7d32');
@@ -631,17 +458,6 @@
 
   BM.ServiceSprites = {
     build(add) {
-      add('fire_s_1_0', fireS());
-      add('fire_l_1_0', fireL());
-      add('police_s_1_0', policeS());
-      add('police_l_1_0', policeL());
-      add('clinic_1_0', clinic());
-      add('hospital_1_0', hospital());
-      add('elderly_1_0', elderly());
-      add('depot_1_0', depot());
-      add('garbage_1_0', garbage());
-      add('church_1_0', church());
-      add('cemetery_1_0', cemetery());
       add('mayor_1_0', mayor());
       for (let lv = 1; lv <= 3; lv++) {
         add('preschool_' + lv + '_0', preschool(lv));
@@ -664,6 +480,9 @@
       add('sewage_1_0', sewage());
       add('lot_off', BM.BuildingSprites.lot('off'));
     },
-    emoji: emoji
+    emoji: emoji,
+    parts: { vehicle },
+    // Ritas av StationSprites med och utan påbyggnader
+    upgradable: { church, cemetery }
   };
 })();

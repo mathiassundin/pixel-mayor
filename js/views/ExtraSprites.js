@@ -95,11 +95,20 @@
   }
 
   /* ======================= KOLLEKTIVTRAFIK ======================= */
-  function busdepot() {
+  function busdepot(u) {
     const { mk, yard, finish } = h();
+    const big = u[0];
     const sp = mk(2, 2, 36);
     yard(sp, 'paved');
     // Parkerade bussar på uppställningsplatsen
+    if (big) {
+      // Större busshall: ett öppet skärmtak med två bussar till bredvid den gamla hallen
+      sp.shadow(1.34, 0.14, 1.9, 0.9, 14);
+      busBody(sp, 1.42, 0.24, false);
+      busBody(sp, 1.68, 0.24, false);
+      for (const [x, y] of [[1.36, 0.88], [1.92, 0.88], [1.92, 0.16]]) sp.line3([x, y, 0], [x, y, 10], Px.col('#8f959d'));
+      sp.box(1.32, 0.12, 1.95, 0.92, 10, 12, { left: Px.solid('#c8312c', 0.95), right: Px.solid('#c8312c', 0.7), top: Px.flatRoof('#9aa3ad', '#c8312c', 1) });
+    }
     busBody(sp, 1.45, 1.12, false);
     busBody(sp, 1.72, 1.12, false);
     sp.shadow(0.12, 0.12, 1.3, 1.5, 20);
@@ -676,7 +685,6 @@
 
   BM.ExtraSprites = {
     build(add) {
-      add('busdepot_1_0', busdepot());
       add('busstop_1_0', busstop());
       add('park_s_1_0', park_s());
       add('park_l_1_0', park_l());
@@ -701,6 +709,8 @@
     flameFrames: flameFrames,
     trashBags: trashBags,
     tree: tree,
-    parts: { tree, path, bench, lamp, flowerBed }
+    parts: { tree, path, bench, lamp, flowerBed },
+    // Ritas av StationSprites med och utan påbyggnader
+    upgradable: { busdepot }
   };
 })();
