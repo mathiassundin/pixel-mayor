@@ -11,11 +11,11 @@
    */
   BM.MILESTONES = [
     { id: 'byalag', name: 'Byalag', req: { pop: 150 }, sectors: 2, grant: 10000, unlocks: ['mayor', 'preschool', 'primary', 'fire_s', 'police_s', 'clinic', 'garbage', 'church', 'busdepot', 'busstop', 'park_l', 'koloni', 'skatepark', 'strandbad', 'isbana', 'kungastaty', 'borgstaty'] },
-    { id: 'smastad', name: 'Småstad', req: { pop: 500 }, sectors: 4, grant: 20000, unlocks: ['secondary', 'library', 'elderly', 'cemetery', 'off', 'hydro', 'sewage', 'football', 'tennis', 'simhall', 'stadstorg'], features: ['taxes', 'districts'] },
-    { id: 'kopstad', name: 'Köpstad', req: { pop: 1200, edu: 25 }, sectors: 6, grant: 30000, unlocks: ['upper', 'fire_l', 'police_l', 'hospital', 'hockey', 'scen'] },
-    { id: 'stad', name: 'Stad', req: { pop: 2500, edu: 40, net: 0 }, sectors: 9, grant: 50000, unlocks: ['university', 'nuclear'] },
-    { id: 'regionstad', name: 'Regionstad', req: { pop: 5000, edu: 50, happy: 60 }, sectors: 12, grant: 80000, unlocks: [] },
-    { id: 'storstad', name: 'Storstad', req: { pop: 10000, edu: 60, happy: 65 }, sectors: 16, grant: 120000, unlocks: [] }
+    { id: 'smastad', name: 'Småstad', req: { pop: 500 }, sectors: 4, grant: 20000, unlocks: ['secondary', 'library', 'elderly', 'cemetery', 'off', 'hydro', 'sewage', 'football', 'tennis', 'simhall', 'stadstorg', 'stadshus'], features: ['taxes', 'districts'] },
+    { id: 'kopstad', name: 'Köpstad', req: { pop: 1200, edu: 25 }, sectors: 6, grant: 30000, unlocks: ['upper', 'fire_l', 'police_l', 'hospital', 'hockey', 'scen', 'skattekontor'] },
+    { id: 'stad', name: 'Stad', req: { pop: 2500, edu: 40, net: 0 }, sectors: 9, grant: 50000, unlocks: ['university', 'tech', 'nuclear', 'tingsratt'] },
+    { id: 'regionstad', name: 'Regionstad', req: { pop: 5000, edu: 50, happy: 60 }, sectors: 12, grant: 80000, unlocks: ['museum'] },
+    { id: 'storstad', name: 'Storstad', req: { pop: 10000, edu: 60, happy: 65 }, sectors: 16, grant: 120000, unlocks: ['palats'] }
   ];
 
   /** Funktioner (inte byggnader) som låses upp av milstolpar. icon = nyckel i SpriteCache.toolIcon. */
@@ -35,12 +35,13 @@
       ['cat_transit', 'Bussar kan trafikera busshållplatser och minska biltrafiken.'],
       ['cat_leisure', 'Mer fritid: koloniområden, skateparker, strandbad för sommaren och skridskobana för vintern. Statyer förskönar kvarteren.'],
       ['school', 'Barnen behöver förskola och skola – stadens utbildningsnivå börjar stiga. När en skola blir full kan du bygga ut den med fler våningar.'],
-      ['star', 'Borgmästarens hus kan byggas helt gratis under Service.']
+      ['cat_civic', 'Borgmästarens hus kan byggas helt gratis under Stadsbyggnader. Varje ny milstolpe låser upp en unik byggnad till.']
     ],
     smastad: [
       ['coin', 'Skattejustering: du har nu befogenhet att styra stadens skattesatser, avgifter och taxor i budgeten.'],
       ['district', 'Stadsdelar: dela in staden i områden med egen planeringsinriktning och egna skattesatser.'],
       ['cat_service', 'Kontor kan växa fram när invånarna är tillräckligt utbildade.'],
+      ['cat_civic', 'Stadshuset gör service och skolor billigare att driva.'],
       ['drop', 'Reningsverk renar avloppet och marken runt omkring.'],
       ['bolt', 'Vattenkraft kan byggas vid strömmande vatten.'],
       ['cat_leisure', 'Fotbollsmatcher, friidrott och en simhall som är öppen året runt.'],
@@ -50,14 +51,23 @@
       ['fire', 'Större brand- och polisstationer med fler utryckningsfordon och längre räckvidd.'],
       ['health', 'Sjukhus kan ta hand om hela staden.'],
       ['school', 'Gymnasium höjer kunskapsnivån ytterligare.'],
+      ['cat_civic', 'Skattekontoret ger mer skatteintäkter och lugnar invånarna när du höjer skatten.'],
       ['cat_leisure', 'Ishockeymatcher året runt och konserter på friluftsscenen från vår till höst.']
     ],
     stad: [
       ['school', 'Universitet lockar studenter från hela regionen.'],
+      ['chip', 'Hi-tech-industri ger höga skatteintäkter utan utsläpp. Den kräver gymnasium, universitet och välutbildade invånare.'],
+      ['cat_civic', 'Tingsrätten minskar brottsligheten i hela staden.'],
       ['bolt', 'Kärnkraft ger enorma mängder el – men kräver hög utbildningsnivå.']
     ],
-    regionstad: [['people', 'Staden är nu en regionstad – fler vill flytta hit och marken räcker längre.']],
-    storstad: [['star', 'Grattis! Staden är en storstad – den högsta milstolpen.']]
+    regionstad: [
+      ['people', 'Staden är nu en regionstad, och marken räcker längre.'],
+      ['cat_civic', 'Stadsmuseet ger kultur, höjer utbildningsnivån och lockar nya invånare.']
+    ],
+    storstad: [
+      ['star', 'Grattis! Staden är en storstad – den högsta milstolpen.'],
+      ['cat_civic', 'Regeringspalatset är stadens pampigaste byggnad. Det höjer trivseln och ökar inflyttningen.']
+    ]
   };
 
   const REQ_LABEL = {

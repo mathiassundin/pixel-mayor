@@ -12,6 +12,7 @@
     /** Kunskapseffektivitet: avancerade byggnader arbetar sämre om staden saknar utbildning. */
     knowledgeEff(sim, def) {
       if (!def.eduReq) return 1;
+      if (def.kind === 'tech') return BM.HighTech.eff(sim);
       return BM.clamp((sim.stats.education || 0) / def.eduReq, 0.35, 1);
     },
 
@@ -73,6 +74,47 @@
       }
     },
 
+    /** Byggnadens effektivitet, räckvidd och kapacitet just nu. */
+    setup(sim, p) {
+      const svc = BM.BUILDINGS[p.type].service;
+      p.eff = p.constr > 0 ? 0 : this.providerEff(sim, p);
+      p.radiusEff = BM.Upgrades.radius(p) * this.feeFactor(sim, svc.fee);
+      p.capacity = svc.key === 'mayor' ? Infinity : BM.Upgrades.capacity(p) * p.eff;
+      p.served = 0;
+      p.demand = 0;
+    },
+
+    /**
+     * Fördelar en byggnads platser på husen inom räckvidd, närmast först.
+     * get(hus) ger husets täckning hittills (0–1) och set(hus, täckning) sparar den nya. Returnerar husen inom räckvidd.
+     */
+    serve(p, consumers, get, set) {
+      const key = BM.BUILDINGS[p.type].service.key;
+      const cx = p.x + p.w / 2;
+      const cy = p.y + p.h / 2;
+      const r = p.radiusEff;
+      const cand = [];
+      for (const c of consumers) {
+        let d = Math.hypot(c.x + c.w / 2 - cx, c.y + c.h / 2 - cy);
+        // Bussen tar eleverna längre: täckta hushåll räknas som närmare skolan
+        if (EDU_KEYS[key] && c.cov.transit) d *= 1 - 0.3 * Math.min(1, c.cov.transit);
+        if (d <= r) cand.push([d, c]);
+      }
+      cand.sort((a, b) => a[0] - b[0]);
+      for (const [, c] of cand) {
+        const need = this.units(c, key);
+        if (need <= 0) continue;
+        p.demand += need;
+        const have = get(c);
+        if (have >= 0.999) continue;
+        const take = Math.min(need * (1 - have), p.capacity - p.served);
+        if (take <= 0) continue;
+        set(c, have + take / need);
+        p.served += take;
+      }
+      return cand;
+    },
+
     /** Beräknar täckning för alla tjänster. dayStep = antal dagar sedan förra beräkningen. */
     compute(sim, dayStep) {
       const w = sim.world;
@@ -90,39 +132,11 @@
       const providers = blds.filter((b) => BM.BUILDINGS[b.type].service);
       providers.sort((a, b) => (BM.BUILDINGS[a.type].service.key === 'transit' ? 0 : 1) - (BM.BUILDINGS[b.type].service.key === 'transit' ? 0 : 1));
       for (const p of providers) {
-        const def = BM.BUILDINGS[p.type];
-        const svc = def.service;
-        p.eff = p.constr > 0 ? 0 : this.providerEff(sim, p);
-        p.radiusEff = BM.Upgrades.radius(p) * this.feeFactor(sim, svc.fee);
-        p.capacity = svc.key === 'mayor' ? Infinity : BM.Upgrades.capacity(p) * p.eff;
-        p.served = 0;
-        p.demand = 0;
-        if (p.constr > 0 || svc.key === 'depot') continue;
-        const cx = p.x + p.w / 2;
-        const cy = p.y + p.h / 2;
-        const r = p.radiusEff;
-        const cand = [];
-        const edu = EDU_KEYS[svc.key];
-        p.near = edu ? cand : null;
-        for (const c of consumers) {
-          let d = Math.hypot(c.x + c.w / 2 - cx, c.y + c.h / 2 - cy);
-          // Bussen tar eleverna längre: täckta hushåll räknas som närmare skolan
-          if (edu && c.cov.transit) d *= 1 - 0.3 * Math.min(1, c.cov.transit);
-          if (d <= r) cand.push([d, c]);
-        }
-        // Närmast först
-        cand.sort((a, b) => a[0] - b[0]);
-        for (const [, c] of cand) {
-          const need = this.units(c, svc.key);
-          if (need <= 0) continue;
-          p.demand += need;
-          const have = c.cov[svc.key] || 0;
-          if (have >= 0.999) continue;
-          const take = Math.min(need * (1 - have), p.capacity - p.served);
-          if (take <= 0) continue;
-          c.cov[svc.key] = have + take / need;
-          p.served += take;
-        }
+        const key = BM.BUILDINGS[p.type].service.key;
+        this.setup(sim, p);
+        if (p.constr > 0 || key === 'depot') continue;
+        const near = this.serve(p, consumers, (c) => c.cov[key] || 0, (c, v) => (c.cov[key] = v));
+        p.near = EDU_KEYS[key] ? near : null;
       }
       this.computeDepots(sim, providers);
       this.checkSchools(sim, providers, dayStep);
@@ -130,35 +144,36 @@
       if (BM.Transit) BM.Transit.ridership(sim);
     },
 
-    /** Kommunal driftdepå: underhåller vägrutor närmast först. */
+    /** En driftdepå underhåller vägrutorna i done, närmast först. Returnerar hur många nya rutor den tar hand om. */
+    maintain(w, p, done) {
+      const r = p.radiusEff;
+      const cx = p.x + p.w / 2;
+      const cy = p.y + p.h / 2;
+      const list = [];
+      for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(w.size - 1, Math.ceil(cy + r)); y++) {
+        for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(w.size - 1, Math.ceil(cx + r)); x++) {
+          const k = w.idx(x, y);
+          if (!w.road[k]) continue;
+          const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+          if (d <= r) list.push([d, k]);
+        }
+      }
+      list.sort((a, b) => a[0] - b[0]);
+      for (const [, k] of list) {
+        p.demand++;
+        if (done[k] || p.served >= p.capacity) continue;
+        done[k] = 1;
+        p.served++;
+      }
+      return p.served;
+    },
+
     computeDepots(sim, providers) {
       const w = sim.world;
       w.roadMaint.fill(0);
       let maintained = 0;
       for (const p of providers) {
-        const def = BM.BUILDINGS[p.type];
-        if (def.service.key !== 'depot' || p.constr > 0) continue;
-        const r = p.radiusEff;
-        const cx = p.x + p.w / 2;
-        const cy = p.y + p.h / 2;
-        const list = [];
-        for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(w.size - 1, Math.ceil(cy + r)); y++) {
-          for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(w.size - 1, Math.ceil(cx + r)); x++) {
-            const k = w.idx(x, y);
-            if (!w.road[k]) continue;
-            const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
-            if (d <= r) list.push([d, k]);
-          }
-        }
-        list.sort((a, b) => a[0] - b[0]);
-        for (const [, k] of list) {
-          p.demand++;
-          if (w.roadMaint[k]) continue;
-          if (p.served >= p.capacity) continue;
-          w.roadMaint[k] = 1;
-          p.served++;
-          maintained++;
-        }
+        if (BM.BUILDINGS[p.type].service.key === 'depot' && p.constr === 0) maintained += this.maintain(w, p, w.roadMaint);
       }
       const roads = sim.stats.roads || w.countRoads();
       sim.stats.roadMaint = roads > 0 ? maintained / roads : 0;

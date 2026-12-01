@@ -609,6 +609,8 @@
     up_garage: ['............', '.....kk.....', '...kkrrkk...', '.kkrrrrrrkk.', 'krrrrrrrrrrk', 'kkkkkkkkkkkk', 'kWkkkkkkkkWk', 'kWklllllkkWk', 'kWkkkkkkkkWk', 'kWklllllkkWk', 'kWkkkkkkkkWk', 'kkkkkkkkkkkk'],
     up_floor: ['.....kk.....', '....kggk....', '...kggggk...', '..kkkggkkk..', '....kggk....', '..kkkkkkkk..', '..kWbWWbWk..', '..kWWWWWWk..', '..kkkkkkkk..', '..kWbWWbWk..', '..kWWnnWWk..', '..kkkkkkkk..'],
     up_reach: ['....cccc....', '..cc....cc..', '.c........c.', '.c..kkkk..c.', 'c..kyyyyk..c', 'c..kyyyyk..c', 'c..kyyyyk..c', 'c..kyyyyk..c', '.c..kkkk..c.', '.c........c.', '..cc....cc..', '....cccc....'],
+    cat_civic: ['.....krrrr..', '.....krrrr..', '.....kk.....', '...kkyykk...', '.kkyyyyyykk.', 'kkkkkkkkkkkk', '.kWkWkkWkWk.', '.kWkWkkWkWk.', '.kWkWkkWkWk.', '.kWkWnnWkWk.', 'kWWWWnnWWWWk', 'kkkkkkkkkkkk'],
+    chip: ['...k..k..k..', '.kkkkkkkkkk.', '.kGGGGGGGGk.', 'kkGkkkkkkGkk', '.kGkccccgGk.', '.kGkccbbkGk.', 'kkGkcbbbkGkk', '.kGkcbbbkGk.', '.kGkkkkkkGk.', 'kkGGGGGGGGkk', '.kkkkkkkkkk.', '...k..k..k..'],
     farm: ['.....kk.....', '....kyyk....', '.kk.kYYk.kk.', 'kyykkyykkyyk', 'kYYykYYkyYYk', '.kyYkyykYyk.', '..kykYYkyk..', '.kkkkyykkkk.', 'kyyykYYkyyyk', '.kYYykkyYYk.', '..kkkggkkk..', '....kggk....'],
     keyboard: ['............', '............', 'kkkkkkkkkkkk', 'kWkWkWkWkWWk', 'kkkkkkkkkkkk', 'kWWkWkWkWWWk', 'kkkkkkkkkkkk', 'kWWkWWWWkWWk', 'kkkkkkkkkkkk', '............', '............', '............']
   };

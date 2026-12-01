@@ -18,7 +18,7 @@
         icon: 'play',
         html:
           '<ol class="gd-steps">' +
-          '<li><strong>Dra en väg</strong> under ' + path('Vägar') + '. Nästan alla byggnader måste ligga intill en väg. Över vatten blir vägen automatiskt en bro.</li>' +
+          '<li><strong>Dra en väg</strong> under ' + path('Vägar') + '. Nästan alla byggnader måste ligga intill en väg, men zoner får vara två rutor djupa. Över vatten blir vägen automatiskt en bro.</li>' +
           '<li><strong>Bygg ett kraftverk</strong> under ' + path('El') + '. Elen sprids mellan byggnader som ligger inom 1–2 rutor från varandra. Längre sträckor klarar du med kraftledningar, som också når husen på andra sidan vägen. Kontrollera elnätet i el-vyn (E).</li>' +
           '<li><strong>Ordna vatten</strong> under ' + path('Vatten') + '. Sätt en vattenpump vid vatten, eller ett vattentorn med el. Dra sedan rör i den underjordiska vyn (V). Byggnader får vatten inom 2 rutor från ett rör med vattenflöde.</li>' +
           '<li><strong>Måla bostäder</strong> under ' + path('Zoner') + ', och butiker och industri intill. De byggs när de första invånarna har flyttat in.</li>' +
@@ -30,6 +30,7 @@
         label: 'Zoner & sammanslagning',
         icon: 'district',
         html:
+          '<p><strong>Två rutor djupt:</strong> du kan måla zoner upp till två rutor från en väg. En enda väg räcker alltså för två rader hus på varje sida. Hus i andra raden når vägen via rutan framför. Det gäller även brandbilar, ambulanser och sopbilar. Service och andra byggnader måste fortfarande ligga intill en väg.</p>' +
           '<p>Husen växer av sig själva när de har el, vatten, god trivsel och det finns efterfrågan. För de högsta nivåerna krävs även skolor. Obebyggda tomter kan bytas till en annan zon eller ersättas av en servicebyggnad eller väg.</p>' +
           '<p>Du kan måla zoner, även jordbruk, över kraftledningar och dra ledningar över obebyggda tomter och åkrar. När ett hus eller en bondgård byggs på rutan ersätter byggnaden ledningen och för elen vidare. Åkrar får ha ledningar ovanför sig.</p>' +
           '<h4>Inflyttning</h4>' +
@@ -37,9 +38,12 @@
           '<ul><li>Klicka på <strong>Invånare</strong> i toppraden för att se takten, lediga bostäder och vad som bromsar inflyttningen.</li><li>De som förlorar sin bostad vid en brand, en rivning eller ett långt avbrott väntar på en ny och flyttar in före alla andra. Dröjer det länge ger några upp. Du kan alltså bygga om utan att tappa dem direkt.</li></ul>' +
           '<h4>Sammanslagning</h4>' +
           '<p>Två likadana hus intill varandra kan slås samman till en större byggnad på två rutor. Den rymmer ' + more + ' % fler än två enskilda hus och ger högre skatt per person. Husen behöver:</p>' +
-          '<ul><li>samma typ och nivå, minst nivå ' + M.minLevel + ', och ligga i samma stadsdel</li><li>el, vatten och minst ' + M.minHappy + ' % trivsel</li><li>efterfrågan på fler bostäder, butiker, kontor eller industrier</li></ul>' +
+          '<ul><li>samma typ och nivå, minst nivå ' + M.minLevel + ', och ligga i samma stadsdel</li><li>el, vatten och minst ' + M.minHappy + ' % trivsel</li><li>efterfrågan på fler hus i samma zon</li></ul>' +
           '<p>Det finns två sätt:</p>' +
-          '<ul><li><strong>Bredvid varandra:</strong> båda rutorna gränsar till samma väg.</li><li><strong>På djupet:</strong> den främre rutan ligger vid en väg och rutan bakom vid en annan. Entrén vetter alltid mot den främre vägen.</li></ul>' +
+          '<ul><li><strong>Bredvid varandra:</strong> båda rutorna gränsar till samma väg.</li><li><strong>På djupet:</strong> den främre rutan ligger vid en väg och den andra rakt bakom. Det går bra även om det inte finns någon väg på baksidan. Entrén vetter alltid mot vägen vid den främre rutan.</li></ul>' +
+          '<h4>Hi-tech-industri</h4><p>Hi-tech låses upp vid milstolpen ' + BM.MILESTONES[BM.BUILDINGS.tech.unlock - 1].name + '. Den ger höga skatteintäkter och bra jobb utan utsläpp, och minskar behovet av tung industri. Den kräver välutbildad arbetskraft:</p>' +
+          '<ul>' + [1, 2, 3].map((l) => '<li><strong>Nivå ' + l + ':</strong> ' + BM.listText(['utbildningsnivå ' + Math.round(BM.TECH.edu[l] * 100) + ' %'].concat(BM.TECH.schools[l].map((k) => BM.BUILDINGS[k].name.toLowerCase()), BM.TECH.pop[l] ? BM.formatNumber(BM.TECH.pop[l]) + ' invånare' : [])) + '.</li>').join('') +
+          '<li><strong>Full kapacitet:</strong> utbildningsnivå ' + Math.round(BM.BUILDINGS.tech.eduReq * 100) + ' %, och plats för minst ' + Math.round(BM.TECH.seats * 100) + ' % av eleverna på både gymnasiet och universitetet. Annars används bara en del av kapaciteten.</li></ul>' +
           '<h4>Jordbruk</h4><p>Välj <strong>Jordbruk</strong> under ' + path('Zoner') + ' och måla ett större område, minst ' + BM.FARM.minArea + ' rutor som hänger ihop. Det räcker att en av rutorna ligger intill en väg. Bondgårdar och åkrar kommer sedan av sig själva.</p>' +
           '<ul><li>Jordbruk behöver varken el eller vatten och förorenar inte, men tar mycket plats.</li><li>Det ger jobb åt dem som saknar arbete. Intäkten är högst när skörden kommer på hösten och lägst på vintern.</li><li>Närodlad mat höjer trivseln i hela staden med upp till ' + BM.FARM.happy + '.</li></ul>' +
           '<h4>Stadsdelar</h4><p>Från milstolpen ' + BM.Milestones.featureMilestone('districts').name + ' kan du måla stadsdelar med egen inriktning, till exempel höghus, villor eller grön zon, och egna skatter.</p>'
@@ -52,6 +56,10 @@
           '<p>Varje servicebyggnad har en räckvidd och en kapacitet, och hjälper alltid de närmaste husen först. När du väljer en servicebyggnad tonas resten av staden ned. Byggnader av samma typ lyser upp med sina cirklar, så att du ser var täckningen saknas.</p>' +
           '<h4>Bygg ut service och skolor</h4><p>Klicka på en servicebyggnad eller skola och välj under <strong>Bygg ut</strong>. Byggnaden är öppen medan bygget pågår, och påbyggnaden syns på kartan när den är klar.</p>' +
           '<ul><li><strong>Antenn eller mast:</strong> längre räckvidd och snabbare fordon.</li><li><strong>Garage:</strong> fler fordon som kan vara ute samtidigt.</li><li><strong>Extra våning eller flygel:</strong> plats för fler.</li><li><strong>Skolor och bibliotek:</strong> fler våningar, en i taget.</li><li>Varje påbyggnad ökar driftskostnaden.</li></ul>' +
+          '<p>Peka på en utbyggnad för att se vad den ger innan du bygger. På en pekskärm trycker du på raden bredvid knappen. I rutan ser du till exempel hur många fler som får hjälp eller plats. På kartan visar en streckad cirkel den nya räckvidden, och husen som får bättre service blir gröna. En grön knapp betyder att du har råd. Annars ser du hur mycket som saknas, eller att du måste vänta.</p>' +
+          '<h4>Stadsbyggnader</h4><p>Varje milstolpe låser upp en unik byggnad under ' + path('Stadsbyggnader') + '. Du kan bygga en av varje. De flesta påverkar hela staden, oavsett var de ligger, men ger mindre om de saknar el eller vatten. De betalda stadsbyggnaderna kan inte börja brinna.</p><ul>' +
+          '<li><strong>Borgmästarens hus</strong> (' + BM.MILESTONES[0].name + ', gratis): höjer trivseln i bostäderna runt omkring.</li>' +
+          ['stadshus', 'skattekontor', 'tingsratt', 'museum', 'palats'].map((t) => '<li><strong>' + BM.BUILDINGS[t].name + '</strong> (' + BM.MILESTONES[BM.BUILDINGS[t].unlock - 1].name + ', ' + BM.formatMoney(BM.BUILDINGS[t].cost) + '): ' + BM.esc(BM.Civic.effects(t).join('. ')) + '.' + (BM.BUILDINGS[t].service ? ' Ger även kultur inom ' + BM.BUILDINGS[t].service.radius + ' rutor.' : '') + '</li>').join('') + '</ul>' +
           '<h4>Händelser</h4>' +
           '<ul><li><strong>Brand:</strong> brandbilar kommer från brandstationen. Släcks branden inte i tid blir huset en ruin.</li>' +
           '<li><strong>Ruiner</strong> sänker trivseln i närheten och blockerar rutan. Röj dem med bulldozern (X).</li>' +
@@ -66,7 +74,7 @@
         icon: 'school',
         html:
           '<p>Skolorna finns under ' + path('Utbildning') + ': förskola, låg- och mellanstadium, högstadium, gymnasium, universitet och bibliotek. En skola byter aldrig skolform, men du kan bygga ut den med fler våningar. Klicka på skolan och välj under <strong>Bygg ut</strong>. Där ser du också hur många i närheten som saknar plats, och du får en notis när en skola har varit full en tid.</p>' +
-          '<p>Ju fler hushåll som når skolorna, desto högre blir <strong>utbildningsnivån</strong>. Den behövs för flera milstolpar och för de högsta bostadsnivåerna. Kärnkraftverk, sjukhus, reningsverk och kontor arbetar sämre om nivån är för låg.</p>' +
+          '<p>Ju fler hushåll som når skolorna, desto högre blir <strong>utbildningsnivån</strong>. Den behövs för flera milstolpar och för de högsta bostadsnivåerna. Kärnkraftverk, sjukhus, reningsverk, kontor och hi-tech arbetar sämre om nivån är för låg.</p>' +
           '<p>Klicka på <strong>Invånare</strong> i toppraden för att se snittålder, åldersgrupper och hur många som har läst varje skolnivå. Barn läser i rätt ålder. Vuxna kan läsa in nivåerna efteråt, men det går långsammare. Bussar förlänger vägen eleverna kan resa till skolan.</p>'
       },
       {

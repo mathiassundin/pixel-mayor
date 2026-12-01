@@ -17,9 +17,10 @@
     /**
      * Avgör om två intilliggande rutor får slås samman och åt vilket håll huvudentrén ska vetta.
      * (ax, ay) är rutan med lägst koordinat och grannen ligger på +x eller +y.
-     *  - 'side':  båda rutorna gränsar till samma väg. Entrén vetter mot den vägen.
-     *  - 'depth': den främre rutan gränsar till en väg och rutan bakom till en annan väg.
-     *             Entrén vetter mot vägen vid den främre rutan.
+     *  - 'side':    båda rutorna gränsar till samma väg. Entrén vetter mot den vägen.
+     *  - 'through': den främre rutan gränsar till en väg och rutan bakom till en annan väg.
+     *  - 'depth':   den främre rutan gränsar till en väg och rutan bakom ligger i andra raden.
+     * På djupet vetter entrén alltid mot vägen vid den främre rutan.
      * Går det att välja väljs en sida som syns på kartan. Returnerar { kind, front } eller null.
      */
     layout(world, ax, ay, bx, by) {
@@ -30,16 +31,15 @@
       const perp = alongX ? [1, 3] : [0, 2];
       const ends = alongX ? [0, 2] : [1, 3];
       const side = (d) => (road(A, d) && road(B, d) ? { kind: 'side', front: d } : null);
-      const depth = (d) => {
+      const depth = (d) => (road(d < 2 ? B : A, d) ? { kind: 'depth', front: d } : null);
+      const through = (d) => {
         const front = d < 2 ? B : A;
         const rear = d < 2 ? A : B;
-        if (!road(front, d)) return null;
-        // Den bakre rutan ska ha en egen väg, i bortre änden eller längs en sida där den främre saknar väg
-        const back = (d + 2) % 4;
-        const own = road(rear, back) || perp.some((p) => road(rear, p) && !road(front, p));
-        return own ? { kind: 'depth', front: d } : null;
+        // Den bakre rutan har en egen väg, i bortre änden eller längs en sida där den främre saknar väg
+        const own = road(rear, (d + 2) % 4) || perp.some((p) => road(rear, p) && !road(front, p));
+        return own && road(front, d) ? { kind: 'through', front: d } : null;
       };
-      return side(perp[0]) || depth(ends[0]) || side(perp[1]) || depth(ends[1]);
+      return side(perp[0]) || through(ends[0]) || side(perp[1]) || through(ends[1]) || depth(ends[0]) || depth(ends[1]);
     },
 
     /** Har huset den trivsel och utvecklingspotential som krävs? */
@@ -63,7 +63,9 @@
           continue;
         }
         if (used.has(a.id) || !this.ready(sim, a)) continue;
-        for (const d of [0, 1]) {
+        // Grannarna prövas i slumpad ordning, så att hus slås samman lika ofta längs vägen som på djupet
+        const first = sim.rnd() < 0.5 ? 0 : 1;
+        for (const d of [first, 1 - first]) {
           const b = w.buildingAt(a.x + DIRS[d][0], a.y + DIRS[d][1]);
           if (!b || b.type !== a.type || b.level !== a.level || used.has(b.id) || !this.ready(sim, b)) continue;
           if (w.zoneAt(a.x, a.y) !== w.zoneAt(b.x, b.y)) continue;
@@ -104,7 +106,11 @@
       sim.netDirty = true;
       if (!sim.flags.firstMerge || !sim.cooldowns.merge) {
         const name = BM.buildingName(m).toLowerCase();
-        const why = lay.kind === 'side' ? 'De ligger bredvid varandra längs samma väg.' : 'Huset går genom kvarteret och har entrén mot den främre vägen.';
+        const why = {
+          side: 'De låg bredvid varandra längs samma väg.',
+          through: 'Huset går genom kvarteret och har entrén mot den främre vägen.',
+          depth: 'De låg bakom varandra. Entrén vetter mot vägen vid den främre rutan.'
+        }[lay.kind];
         sim.notify('merge', 'Två hus (' + before + ') har slagits samman till ' + name + ' med plats för fler. ' + (sim.flags.firstMerge ? '' : why), m.x, m.y);
         sim.flags.firstMerge = true;
         sim.cooldowns.merge = 30;

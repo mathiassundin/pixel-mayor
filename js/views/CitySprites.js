@@ -563,6 +563,7 @@
   BM.CitySprites = {
     /** Antal utseenden för varje sammanslagen byggnad. */
     MERGED_LOOKS: 4,
+    parts: { doorOpt, walkway, canopy },
     build(add) {
       for (const type in MERGED)
         for (const level in MERGED[type]) for (const door of ['L', 'R', 'N']) for (let v = 0; v < this.MERGED_LOOKS; v++) add(type + '_m' + level + door + '_' + v, MERGED[type][level](door, v));

@@ -50,6 +50,7 @@
     library: floors('library', [1900])
   };
 
+  const NO_MONEY = 'Inte tillräckligt med pengar i kassan.';
   const pct = (f) => '+' + Math.round((f - 1) * 100) + ' %';
 
   BM.Upgrades = {
@@ -137,6 +138,135 @@
       return text.charAt(0).toUpperCase() + text.slice(1);
     },
 
+    /** Byggnaden så som den blir med en påbyggnad till, som en kopia som inte påverkar staden. */
+    _with(b, u) {
+      const copy = Object.assign({}, b);
+      if (u.level) copy.level = u.level;
+      else copy.ups = (b.ups || 0) | (1 << this.list(b.type).indexOf(u));
+      return copy;
+    },
+
+    /**
+     * Stadens täckning för en tjänst om byggnaden b ersätts av as. Räknas ut på samma sätt som i spelet
+     * (BM.Services), men utan att något i staden ändras.
+     */
+    _coverage(sim, b, as) {
+      const w = sim.world;
+      const key = BM.BUILDINGS[b.type].service.key;
+      const out = { cov: new Map(), roads: null, people: 0, served: 0, unmet: 0 };
+      const consumers = [];
+      const providers = [];
+      for (const q of w.buildings.values()) {
+        const def = BM.BUILDINGS[q.type];
+        if (def.growable && q.level > 0 && q.constr === 0) consumers.push(q);
+        else if (def.service && def.service.key === key && (q === b || q.constr === 0)) providers.push(q);
+      }
+      if (key === 'depot') out.roads = new Uint8Array(w.n);
+      let mine = null;
+      for (const q of providers) {
+        const p = Object.assign({}, q === b ? as : q, { constr: 0 });
+        BM.Services.setup(sim, p);
+        let near = null;
+        if (out.roads) BM.Services.maintain(w, p, out.roads);
+        else near = BM.Services.serve(p, consumers, (c) => out.cov.get(c) || 0, (c, v) => out.cov.set(c, v));
+        out.served += p.served;
+        if (q === b) {
+          out.radius = p.radiusEff;
+          out.full = p.served >= p.capacity - 0.5; // alla platser är upptagna
+          mine = near;
+        }
+      }
+      // Hus i närheten av byggnaden som saknar plats när alla byggnader av samma slag är inräknade
+      for (const [, c] of mine || []) out.unmet += BM.Services.units(c, key) * (1 - (out.cov.get(c) || 0));
+      for (const [c, v] of out.cov) if (BM.BUILDINGS[c.type].kind === 'res') out.people += c.occ * v;
+      return out;
+    },
+
+    /**
+     * Vad en påbyggnad skulle ge just nu, innan den byggs.
+     * Returnerar { radius: [före, efter] eller null, homes: hus som får bättre täckning, tiles: nya underhållna vägrutor,
+     * rows: [{ label, text, gain }] } där gain är sant när värdet blir bättre.
+     */
+    preview(sim, b, id) {
+      const u = this.list(b.type).find((x) => x.id === id);
+      if (!u || this.has(b, id)) return null;
+      const svc = BM.BUILDINGS[b.type].service;
+      // En våning jämförs med våningen under, även om den inte är byggd ännu
+      const missing = this._missing(b, u);
+      const now = missing ? Object.assign({}, b, { level: u.level - 1 }) : b;
+      const as = this._with(now, u);
+      const num = BM.formatNumber;
+      const rows = [];
+      const row = (label, text, gain) => rows.push({ label: label, text: text, gain: gain !== false });
+      const out = { id: id, name: u.name, radius: null, homes: [], tiles: [], rows: rows };
+      const plus = (n, unit, from, to) => '+' + num(n) + (unit ? ' ' + unit : '') + ' (' + num(from) + ' → ' + num(to) + ')';
+      if (missing) row('Kräver först', missing.name, false);
+      if (u.buses) {
+        const from = this.buses(b);
+        row('Bussar', plus(u.buses, '', from, from + u.buses));
+        // Linjen använder högst en buss per två hållplatser
+        const stops = b.line ? b.line.stops.length : 0;
+        const use = Math.max(0, Math.min(from + u.buses, Math.ceil(stops / 2)) - Math.min(from, Math.ceil(stops / 2)));
+        row('Linjen i dag', use ? num(use) + (use === 1 ? ' buss till' : ' bussar till') + ' i trafik direkt' : 'Kräver fler än ' + from * 2 + ' hållplatser (nu ' + stops + ')', use > 0);
+        return out;
+      }
+      const before = this._coverage(sim, b, now);
+      const after = this._coverage(sim, b, as);
+      // Varför ingen fler får hjälp: platserna är slut, eller så är alla redan täckta
+      const none = (all) => 'Inga fler just nu. ' + (after.full && (after.unmet >= 1 || after.roads) ? 'Kapaciteten är redan full' : all);
+      const people = Math.round(after.people) - Math.round(before.people);
+      const served = Math.round(after.served) - Math.round(before.served);
+      if (u.radius) {
+        out.radius = [before.radius, after.radius];
+        row('Räckvidd', BM.formatDec(before.radius) + ' → ' + BM.formatDec(after.radius) + ' rutor');
+      }
+      if (u.speed) row('Fordon', Math.round((u.speed - 1) * 100) + ' % snabbare');
+      for (const label in u.vehicles || {}) {
+        const from = this.vehicles(b).find((v) => v.label === label).count;
+        row(label, plus(u.vehicles[label], '', from, from + u.vehicles[label]));
+      }
+      if (u.seats || u.capacity) {
+        const from = this.capacity(now);
+        const to = this.capacity(as);
+        const seats = BM.BUILDINGS[b.type].kind === 'edu' && svc.key !== 'library' ? { barn: 'barnplatser', elever: 'elevplatser', studenter: 'studieplatser' }[svc.unit] : 'platser';
+        row('Kapacitet', plus(to - from, svc.key === 'depot' ? 'vägrutor' : seats, from, to));
+      }
+      if (u.radius || u.seats || u.capacity) {
+        if (svc.key === 'depot') {
+          row('Underhållna vägar', served > 0 ? plus(served, 'rutor', before.served, after.served) : none('Alla vägar inom räckvidd underhålls redan'), served > 0);
+          for (let k = 0; k < after.roads.length; k++) if (after.roads[k] && !before.roads[k]) out.tiles.push(k);
+        } else {
+          for (const [c, v] of after.cov) if (v > (before.cov.get(c) || 0) + 0.02) out.homes.push(c);
+          if (u.seats) {
+            // Skolor räknar elever och bibliotek räknar besökare
+            const who = svc.unit.charAt(0).toUpperCase() + svc.unit.slice(1);
+            row(who + ' som får plats', served > 0 ? plus(served, '', before.served, after.served) : none('Alla i närheten har redan plats'), served > 0);
+            if (before.unmet >= 0.5) row('Saknar plats', num(before.unmet) + ' → ' + num(after.unmet) + ' ' + svc.unit, after.unmet < before.unmet - 0.5);
+          } else if (svc.key === 'elderly') row('Äldre som får plats', served > 0 ? plus(served, '', before.served, after.served) : none('Alla inom räckvidd har redan plats'), served > 0);
+          else row('Täckta invånare', people > 0 ? plus(people, '', before.people, after.people) : none('Alla inom räckvidd är redan täckta'), people > 0);
+        }
+      } else if (u.vehicles) {
+        // Fler fordon ändrar inte täckningen, men hjälper alla som bor inom räckvidd
+        let near = 0;
+        for (const q of sim.world.buildings.values()) {
+          if (BM.BUILDINGS[q.type].kind === 'res' && Math.hypot(q.x + q.w / 2 - b.x - b.w / 2, q.y + q.h / 2 - b.y - b.h / 2) <= before.radius) near += q.occ;
+        }
+        row('Inom räckvidd', num(near) + ' invånare. Fler uppdrag kan köras samtidigt', near >= 1);
+      }
+      return out;
+    },
+
+    /** Påbyggnadens läge: 'done' (byggd), 'busy' (byggs), 'ready' (går att bygga), 'poor' (för lite pengar) eller 'wait' (något annat krävs först). */
+    state(sim, b, id) {
+      if (this.has(b, id)) return { id: 'done' };
+      if (b.upg && b.upg.id === id) return { id: 'busy', days: b.upg.days };
+      const reason = this.blocked(sim, b, id);
+      if (!reason) return { id: 'ready' };
+      const u = this.list(b.type).find((x) => x.id === id);
+      if (reason !== NO_MONEY) return { id: 'wait', reason: reason };
+      return { id: 'poor', reason: reason, missing: Math.ceil(u.cost - sim.cash) };
+    },
+
     buildDays(b) {
       return BM.Growth.siteDays(BM.BUILDINGS[b.type]);
     },
@@ -150,7 +280,7 @@
       if (first) return 'Bygg ' + first.name.toLowerCase() + ' först.';
       if (b.upg) return 'En annan påbyggnad byggs just nu.';
       if (BM.Events.activeAt(sim, b.id)) return 'Vänta tills händelsen i byggnaden är över.';
-      if (!sim.canAfford(u.cost)) return 'Inte tillräckligt med pengar i kassan.';
+      if (!sim.canAfford(u.cost)) return NO_MONEY;
       return null;
     },
 

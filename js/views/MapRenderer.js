@@ -58,6 +58,8 @@
       this.snowStage = 0;
       // Servicetyp som lyfts fram när en ny servicebyggnad ska placeras (övriga byggnader tonas ned)
       this.focusService = null;
+      // Utbyggnad som förhandsvisas: { cx, cy, radius: [före, efter] eller null, homes, tiles }
+      this.upgradePreview = null;
       this.weather = null;
       this.showWeather = true;
       this.wp = [];
@@ -95,6 +97,7 @@
       this.particles.length = 0;
       this.selectedId = null;
       this.preview = null;
+      this.upgradePreview = null;
       world.onChange((x, y, layer) => {
         if (layer === 'pipe' || layer === 'power' || layer === 'sector') return;
         if (layer === 'snowall') {
@@ -560,6 +563,7 @@
         this._drawPreviewTints(ctx);
         this._drawSelection(ctx);
         this._drawCoverage(ctx);
+        this._drawUpgradeTiles(ctx);
         this._drawObjects(ctx, range, inView, o);
         this._drawParticles(ctx);
         this._drawStatusIcons(ctx, inView);
@@ -567,6 +571,7 @@
         this._drawEventIcons(ctx, inView);
         this._drawPreviewGhost(ctx);
       }
+      this._drawUpgradePreview(ctx);
       this._drawCursor(ctx);
       if (o.emit !== false) this._tickEmitters(dt, inView, o);
 
@@ -661,6 +666,63 @@
         const b = this.world.buildings.get(this.selectedId);
         const def = b && BM.BUILDINGS[b.type];
         if (def && def.service) this._circle(ctx, b.x + b.w / 2, b.y + b.h / 2, b.radiusEff || def.service.radius, false);
+      }
+    }
+
+    /** Rutor som får bättre service av utbyggnaden som förhandsvisas. Ritas under husen. */
+    _drawUpgradeTiles(ctx) {
+      const u = this.upgradePreview;
+      if (!u) return;
+      const img = this.sp.s.tint_green;
+      const S = this.world.size;
+      const tile = (x, y) => {
+        const tt = this.tileTop(x, y);
+        ctx.drawImage(img, tt[0] - 16, tt[1]);
+      };
+      for (const b of u.homes) for (let j = 0; j < b.h; j++) for (let i = 0; i < b.w; i++) tile(b.x + i, b.y + j);
+      for (const k of u.tiles) tile(k % S, (k / S) | 0);
+    }
+
+    /** Streckad guldcirkel med den nya räckvidden och glada gubbar över husen som får bättre service. */
+    _drawUpgradePreview(ctx) {
+      const u = this.upgradePreview;
+      if (!u) return;
+      if (u.radius) {
+        const c = this.tileCenter(u.cx, u.cy);
+        const k = Math.SQRT2 * 16;
+        const ring = (r) => {
+          ctx.moveTo(c[0] + r * k, c[1]);
+          ctx.ellipse(c[0], c[1], r * k, (r * k) / 2, 0, 0, Math.PI * 2);
+        };
+        const px = 1 / this.cam.zoom;
+        // Området som tillkommer mellan den gamla och den nya cirkeln
+        ctx.beginPath();
+        ring(u.radius[0]);
+        ring(u.radius[1]);
+        ctx.fillStyle = 'rgba(255,210,63,0.2)';
+        ctx.fill('evenodd');
+        // Mörk kant under strecken, så att cirkeln syns även på snö
+        ctx.beginPath();
+        ring(u.radius[1]);
+        ctx.lineWidth = 5 * px;
+        ctx.strokeStyle = 'rgba(27,20,12,0.85)';
+        ctx.stroke();
+        ctx.setLineDash([12 * px, 7 * px]);
+        ctx.lineDashOffset = this.reducedMotion ? 0 : -this.time * 16 * px;
+        ctx.lineWidth = 3 * px;
+        ctx.strokeStyle = this.highContrast ? '#ffe600' : '#ffd23f';
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.lineDashOffset = 0;
+      }
+      if (this.mode === 'pipes') return;
+      const e = this.sp.s.emoji;
+      for (const b of u.homes) {
+        if (BM.BUILDINGS[b.type].kind !== 'res') continue;
+        const spr = this.sp.buildingSprite(b);
+        const tt = this.tileTop(b.x, b.y);
+        const c = this.tileCenter(b.x + b.w / 2, b.y + b.h / 2);
+        ctx.drawImage(e, Math.round(c[0] - e.width / 2), Math.round(tt[1] + (spr ? spr.topY : -16) - e.height - 1));
       }
     }
 

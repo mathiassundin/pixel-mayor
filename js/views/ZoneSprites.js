@@ -1103,9 +1103,11 @@
 
     /** Antal olika utseenden för en zontyp och nivå. */
     count(type, level) {
+      if (type === 'tech') return BM.TechSprites.count(level);
       return BASE[type][level] + MORE[type][level].length;
     },
     ROWS: ROWS_BASE + 2,
+    parts: { block, solid, shrub, rail, snowTop },
 
     /**
      * Väljer utseende efter husets plats på kartan, så att ett hus alltid ser likadant ut.

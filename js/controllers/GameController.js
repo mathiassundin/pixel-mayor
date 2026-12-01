@@ -72,6 +72,7 @@
             this.startUpgrade(+bid, key);
           }
         },
+        onUpgradeHover: (key, announce) => this.previewUpgrade(key, announce),
         onTool: (id) => {
           this.tools.select(id);
           if (this.tools.tool) this.renderer.canvas.focus({ preventScroll: true });
@@ -128,6 +129,9 @@
       this.acc = 0;
       this.autosaveTimer = 0;
       this.selectedId = null;
+      this.upgHover = null; // utbyggnad som förhandsvisas: "byggnadens id:utbyggnad"
+      this.hud.setUpgradePreview(null);
+      this.renderer.upgradePreview = null;
       this.cursor = null;
       this.viewMode = 'normal';
       this.autoPipeView = false;
@@ -309,6 +313,8 @@
           const info = BM.buildingInfoHTML(b, this.sim);
           document.getElementById('info-title').textContent = info.title;
           this.hud.updateInfoBody(info.html);
+          // Siffrorna i förhandsvisningen följer staden dag för dag
+          if (this.upgHover && this._upgDay !== this.sim.date.day) this._showUpgradePreview();
         } else this.clearSelection();
       }
       if (this.viewMode === 'pipes') {
@@ -480,6 +486,28 @@
       this.hud.announce(text);
     }
 
+    /**
+     * Förhandsvisar en utbyggnad i inforutan och på kartan. key = "byggnadens id:utbyggnad", eller null för att dölja.
+     * announce: läs även upp effekten (när utbyggnaden nås med tangentbordet).
+     */
+    previewUpgrade(key, announce) {
+      if (!this.sim || (key || null) === this.upgHover) return;
+      this.upgHover = key || null;
+      const p = this._showUpgradePreview();
+      if (p && announce) this.hud.announce(p.name + ': ' + p.rows.map((r) => r.label + ' ' + r.text).join('. ') + '.');
+    }
+
+    _showUpgradePreview() {
+      const [bid, id] = this.upgHover ? this.upgHover.split(':') : [];
+      const b = bid && this.selectedId === +bid ? this.sim.world.buildings.get(+bid) : null;
+      const p = b ? BM.Upgrades.preview(this.sim, b, id) : null;
+      if (!p) this.upgHover = null;
+      this._upgDay = this.sim.date.day;
+      this.hud.setUpgradePreview(p);
+      this.renderer.upgradePreview = p && { cx: b.x + b.w / 2, cy: b.y + b.h / 2, radius: p.radius, homes: p.homes, tiles: p.tiles };
+      return p;
+    }
+
     /** Påbörjar en påbyggnad från byggnadens inforuta. */
     startUpgrade(bid, key) {
       const b = this.sim.world.buildings.get(bid);
@@ -495,11 +523,13 @@
       BM.Upgrades.start(this.sim, b, key);
       this.sound.build();
       this.renderer.spawnDust(b.x, b.y, b.w, b.h);
+      this.previewUpgrade(null);
       this.hud.announce(u.name + ' byggs för ' + BM.formatMoney(u.cost) + ' och är klar om ' + b.upg.days + ' dagar. Byggnaden är öppen som vanligt under tiden.');
       this.refreshHud();
     }
 
     select(b) {
+      this.previewUpgrade(null);
       this.selectedId = b.id;
       this.renderer.selectedId = b.id;
       const info = BM.buildingInfoHTML(b, this.sim);
@@ -508,6 +538,7 @@
     }
 
     clearSelection() {
+      this.previewUpgrade(null);
       this.selectedId = null;
       this.renderer.selectedId = null;
       this.hud.hideInfo();
@@ -856,7 +887,7 @@
         html += '</li>';
       });
       html += '</ol>';
-      if (sim.mayorHouse.unlocked) html += '<p>' + (sim.mayorHouse.built ? '<span class="ok">Borgmästarens hus är byggt.</span>' : '<span class="gold">Borgmästarens hus väntar på dig under Service – helt gratis!</span>') + '</p>';
+      if (sim.mayorHouse.unlocked) html += '<p>' + (sim.world.uniques.mayor ? '<span class="ok">Borgmästarens hus är byggt.</span>' : '<span class="gold">Borgmästarens hus väntar på dig under Stadsbyggnader – helt gratis!</span>') + '</p>';
       this.dialog.open({ title: 'Milstolpar – ' + sim.cityName, html: html, wide: true, actions: [{ label: 'Stäng', kind: 'primary' }] });
     }
 

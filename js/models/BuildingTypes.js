@@ -4,13 +4,14 @@
   const BM = (window.BM = window.BM || {});
 
   /**
-   * kind: 'res' | 'com' | 'off' | 'ind' (växande tomter), 'power', 'water', 'treatment', 'service', 'edu', 'transit', 'leisure'
+   * kind: 'res' | 'com' | 'off' | 'ind' | 'tech' (växande tomter), 'power', 'water', 'treatment', 'service', 'civic', 'edu', 'transit', 'leisure'
    * unlock: index för milstolpen som låser upp byggnaden (0 = tillgänglig från start)
    * service: { key, radius, capacity (tal eller per nivå), unit, fee, vehicles }
    * eduReq: krav på utbildningsnivå (0–1) för full effektivitet (kunskapseffektivitet)
    * seasonal: 'summer' | 'winter' – årstiden då fritidsområdet är öppet för fullt
    * menu: namn med mjukt bindestreck för de smala knapparna i byggmenyn
    * noFire: byggnaden kan inte börja brinna. hidden: syns inte i byggmenyn
+   * unique: får bara finnas en gång i staden. civic: effekter i hela staden (se BM.Civic)
    * merged (i levels): namn när två likadana hus har slagits samman till en byggnad på två rutor
    */
   BM.BUILDINGS = {
@@ -56,6 +57,16 @@
         { name: 'Storindustri', merged: 'Industrianläggning', cap: 40, power: 3.0, water: 20, pollution: 0.9 }
       ]
     },
+    tech: {
+      id: 'tech', name: 'Hi-tech-industri', cat: 'zones', kind: 'tech', growable: true, w: 1, h: 1, cost: 150, upkeep: 0, unlock: 4, eduReq: 0.75,
+      desc: 'Tomt för ren teknik- och forskningsindustri. Ger höga skatteintäkter utan utsläpp, men kräver gymnasium, universitet och hög utbildningsnivå.',
+      levels: [
+        { name: 'Obebyggd hi-tech-tomt', cap: 0, power: 0, water: 0 },
+        { name: 'Utvecklingslabb', cap: 12, power: 1.2, water: 5 },
+        { name: 'Teknikcenter', merged: 'Teknikpark', cap: 26, power: 2.4, water: 9 },
+        { name: 'Forskningscampus', merged: 'Innovationscentrum', cap: 54, power: 4.4, water: 18 }
+      ]
+    },
 
     /* ---------------- El ---------------- */
     wind: { id: 'wind', name: 'Vindkraftverk', cat: 'power', kind: 'power', w: 1, h: 1, cost: 2000, upkeep: 75, produce: 6, unlock: 0, noRoad: true, noFlip: true, desc: 'Ren el. Producerar mer på blåsiga kustkartor. Kräver ingen väg intill.' },
@@ -85,7 +96,14 @@
     garbage: { id: 'garbage', name: 'Sopstation & återvinning', cat: 'service', kind: 'service', w: 2, h: 2, cost: 4000, upkeep: 320, powerUse: 1, water: 4, unlock: 1, service: { key: 'garbage', radius: 18, capacity: 2500, unit: 'invånare', fee: null, vehicles: [{ label: 'Sopbilar', count: 2 }] }, desc: 'Hämtar sopor. Utebliven sophämtning sänker trivseln och ökar föroreningarna.' },
     church: { id: 'church', name: 'Kyrka', cat: 'service', kind: 'service', w: 1, h: 1, cost: 3000, upkeep: 120, powerUse: 0.3, water: 2, unlock: 1, service: { key: 'culture', radius: 12, capacity: 2000, unit: 'besökare', fee: 'culture', vehicles: [] }, desc: 'Kulturell samlingsplats som höjer trivseln.' },
     cemetery: { id: 'cemetery', name: 'Kyrkogård', cat: 'service', kind: 'service', w: 2, h: 2, cost: 2500, upkeep: 100, unlock: 2, noFire: true, service: { key: 'cemetery', radius: 22, capacity: 3000, unit: 'invånare', fee: 'culture', vehicles: [] }, desc: 'Stillhet och plats för stadens livscykel. Behövs när staden växer.' },
-    mayor: { id: 'mayor', name: 'Borgmästarens hus', cat: 'service', kind: 'service', w: 2, h: 2, cost: 0, upkeep: 0, unique: true, unlock: 1, service: { key: 'mayor', radius: 11, capacity: 0, unit: 'hushåll', fee: null, vehicles: [] }, desc: 'Unik belöning. Ger en tydlig trivselbonus till bostäderna runt omkring. Max ett per stad.' },
+
+    /* ---------------- Stadsbyggnader (en av varje, låses upp av milstolparna) ---------------- */
+    mayor: { id: 'mayor', name: 'Borgmästarens hus', menu: 'Borg\u00ADmästarens hus', cat: 'civic', kind: 'service', w: 2, h: 2, cost: 0, upkeep: 0, unique: true, unlock: 1, service: { key: 'mayor', radius: 11, capacity: 0, unit: 'hushåll', fee: null, vehicles: [] }, desc: 'Unik belöning. Ger en tydlig trivselbonus till bostäderna runt omkring. Max ett per stad.' },
+    stadshus: { id: 'stadshus', name: 'Stadshus', cat: 'civic', kind: 'civic', w: 2, h: 2, cost: 12000, upkeep: 120, powerUse: 0.8, water: 6, unique: true, noFire: true, unlock: 2, civic: { upkeep: 0.1 }, desc: 'Stadens förvaltning samlas under ett tak, så att service och skolor blir billigare att driva.' },
+    skattekontor: { id: 'skattekontor', name: 'Skattekontor', cat: 'civic', kind: 'civic', w: 2, h: 2, cost: 22000, upkeep: 250, powerUse: 0.8, water: 5, unique: true, noFire: true, unlock: 3, civic: { tax: 0.08, calm: 0.4 }, desc: 'Skatterna ger mer, och invånarna har lättare att godta en högre skatt.' },
+    tingsratt: { id: 'tingsratt', name: 'Tingsrätt', cat: 'civic', kind: 'civic', w: 2, h: 2, cost: 40000, upkeep: 500, powerUse: 1, water: 6, unique: true, noFire: true, unlock: 4, civic: { crime: 0.4, happy: 2 }, desc: 'Domstolen minskar brottsligheten och gör hela staden tryggare.' },
+    museum: { id: 'museum', name: 'Stadsmuseum', cat: 'civic', kind: 'civic', w: 3, h: 3, cost: 75000, upkeep: 900, powerUse: 2, water: 15, unique: true, noFire: true, unlock: 5, civic: { edu: 0.05, move: 0.1, happy: 2 }, service: { key: 'culture', radius: 32, capacity: 9000, unit: 'besökare', fee: 'culture', vehicles: [] }, desc: 'Konst, historia och teknik under glaskupolen. Ger kultur åt en stor del av staden, höjer utbildningsnivån och lockar nya invånare.' },
+    palats: { id: 'palats', name: 'Regeringspalats', menu: 'Regerings\u00ADpalats', cat: 'civic', kind: 'civic', w: 3, h: 3, cost: 140000, upkeep: 1600, powerUse: 2.5, water: 20, unique: true, noFire: true, unlock: 6, civic: { happy: 6, move: 0.25 }, desc: 'Stadens pampigaste byggnad. Invånarna blir stolta, och fler vill flytta hit.' },
 
     /* ---------------- Utbildning (byggs ut på höjden av spelaren) ---------------- */
     preschool: { id: 'preschool', name: 'Förskola', cat: 'edu', kind: 'edu', w: 1, h: 1, cost: 2000, upkeep: 150, powerUse: 0.3, water: 4, maxLevel: 3, unlock: 1, service: { key: 'preschool', radius: 10, capacity: [40, 80, 120], unit: 'barn', fee: 'school', share: 0.06, vehicles: [] }, desc: 'Barnomsorg för de yngsta.' },
@@ -166,8 +184,13 @@
     { key: 'residential', name: 'Bostäder', std: 9, max: 20 },
     { key: 'commercial', name: 'Butiker', std: 9, max: 20 },
     { key: 'office', name: 'Kontor', std: 9, max: 20 },
-    { key: 'industry', name: 'Tung industri', std: 9, max: 20 }
+    { key: 'industry', name: 'Tung industri', std: 9, max: 20 },
+    { key: 'tech', name: 'Hi-tech-industri', std: 9, max: 20 }
   ];
+  /** Standardnivå för alla skatter. Högre skatt ogillas och lägre uppskattas. */
+  BM.TAX_STD = 9;
+  /** Skatten som varje zontyp betalar. */
+  BM.TAX_OF = { res: 'residential', com: 'commercial', off: 'office', ind: 'industry', tech: 'tech' };
   // use: andel av underlaget som betalar varje månad (kvartalsavgifter betalas in med en tredjedel i månaden)
   const QUARTER = 1 / 3;
   BM.FEE_KEYS = [
@@ -211,6 +234,7 @@
     com: { id: 'com', mode: 'area', label: 'Butiker', building: 'com' },
     off: { id: 'off', mode: 'area', label: 'Kontor', building: 'off' },
     ind: { id: 'ind', mode: 'area', label: 'Industri', building: 'ind' },
+    tech: { id: 'tech', mode: 'area', label: 'Hi-tech', building: 'tech' },
     farm: { id: 'farm', mode: 'area', label: 'Jordbruk', farm: true },
     district: { id: 'district', mode: 'area', label: 'Stadsdel', district: true },
     district_erase: { id: 'district_erase', mode: 'area', label: 'Sudda stadsdel', district: true },
@@ -229,12 +253,13 @@
   }
 
   BM.CATEGORIES = [
-    { id: 'zones', label: 'Zoner', icon: 'cat_zones', tools: ['res', 'com', 'off', 'ind', 'farm', 'district', 'district_erase'] },
+    { id: 'zones', label: 'Zoner', icon: 'cat_zones', tools: ['res', 'com', 'off', 'ind', 'tech', 'farm', 'district', 'district_erase'] },
     { id: 'roads', label: 'Vägar', icon: 'cat_roads', tools: ['road_gravel', 'road_asphalt', 'road_avenue'] },
     { id: 'transit', label: 'Trafik', icon: 'cat_transit', tools: ['busdepot', 'busstop'] },
     { id: 'water', label: 'Vatten', icon: 'cat_water', tools: ['pipe', 'pump', 'tower', 'sewage'] },
     { id: 'power', label: 'El', icon: 'cat_power', tools: ['powerline', 'wind', 'solar', 'coal', 'hydro', 'nuclear'] },
-    { id: 'service', label: 'Service', icon: 'cat_service', tools: ['mayor', 'fire_s', 'fire_l', 'police_s', 'police_l', 'clinic', 'hospital', 'elderly', 'depot', 'garbage', 'church', 'cemetery'] },
+    { id: 'service', label: 'Service', icon: 'cat_service', tools: ['fire_s', 'fire_l', 'police_s', 'police_l', 'clinic', 'hospital', 'elderly', 'depot', 'garbage', 'church', 'cemetery'] },
+    { id: 'civic', label: 'Stadsbyggnader', menu: 'Stads\u00ADbyggnader', icon: 'cat_civic', tools: ['mayor', 'stadshus', 'skattekontor', 'tingsratt', 'museum', 'palats'] },
     { id: 'edu', label: 'Utbildning', icon: 'cat_edu', tools: ['preschool', 'primary', 'secondary', 'upper', 'university', 'library'] },
     { id: 'leisure', label: 'Fritid', icon: 'cat_leisure', tools: ['park_s', 'lekplats', 'park_l', 'koloni', 'strandbad', 'skatepark', 'isbana', 'football', 'tennis', 'simhall', 'hockey', 'scen'] },
     { id: 'deco', label: 'Dekor & statyer', icon: 'cat_deco', tools: ['blomster', 'bankhorna', 'kungastaty', 'borgstaty', 'stadstorg'] },
@@ -297,7 +322,7 @@
     return Math.round((BM.BUILDINGS[b.type].cost * (b.merged ? 2 : 1) + BM.Upgrades.spent(b)) * BM.REFUND);
   };
 
-  const TAX_YIELD = { res: 0.24, com: 0.31, off: 0.38, ind: 0.34 };
+  const TAX_YIELD = { res: 0.24, com: 0.31, off: 0.38, ind: 0.34, tech: 0.7 };
   /** Månatlig skatteintäkt från en växande byggnad vid en viss skattesats. */
   BM.taxYield = function (b, rate) {
     return b.occ * rate * TAX_YIELD[BM.BUILDINGS[b.type].kind] * (b.merged ? BM.MERGE.tax : 1);
@@ -366,6 +391,11 @@
       });
       if (veh.length) out.push(veh.join(' och '));
     }
+    if (def.civic) {
+      out.push(...BM.Civic.effects(type));
+      out.push('Påverkar hela staden, oavsett var du bygger');
+    }
+    if (def.unique) out.push('Får bara finnas en gång i staden');
     if (def.seasonal) out.push(def.seasonal === 'winter' ? 'Öppen december–februari, stängd mars–november' : 'Högsäsong på sommaren, nästan tomt på vintern');
     const ups = BM.Upgrades.list(type);
     if (ups.length) out.push('Kan byggas ut med ' + ups.map((u) => u.name.toLowerCase()).join(', '));

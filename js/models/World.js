@@ -26,6 +26,7 @@
       this.startSector = { sx: 0, sy: 0 };
 
       this.buildings = new Map();
+      this.uniques = {}; // unika byggnader som finns i staden: typ -> byggnadens id
       this.nextId = 1;
 
       // Härledda simuleringslager
@@ -235,6 +236,7 @@
       else b.flip = o.flip != null ? !!o.flip : this.facingFlip(def, x, y);
       if (b.id >= this.nextId) this.nextId = b.id + 1;
       this.buildings.set(b.id, b);
+      if (def.unique) this.uniques[type] = b.id;
       for (let j = 0; j < b.h; j++) {
         for (let i = 0; i < b.w; i++) {
           const k = this.idx(x + i, y + j);
@@ -270,6 +272,7 @@
         }
       }
       this.buildings.delete(id);
+      if (this.uniques[b.type] === id) delete this.uniques[b.type];
       if (BM.BUILDINGS[b.type].cluster) this._refreshClusters(b.x, b.y, b.w, b.h);
       return b;
     }
@@ -392,6 +395,33 @@
         if (this.hasRoad(x - 1, y + j) || this.hasRoad(x + w, y + j)) return true;
       }
       return false;
+    }
+
+    /**
+     * Vägar som nås via en markruta intill fotavtrycket. Så når husen i andra raden sin väg.
+     * Vatten mellan huset och vägen räknas inte.
+     */
+    roadsBeyond(x, y, w, h) {
+      const out = [];
+      const via = (xx, yy) => {
+        if (!this.inB(xx, yy) || this.isWater(xx, yy)) return;
+        for (let d = 0; d < 4; d++) for (const k of this.roadsOnSide(xx, yy, 1, 1, d)) if (out.indexOf(k) < 0) out.push(k);
+      };
+      for (let i = 0; i < w; i++) {
+        via(x + i, y - 1);
+        via(x + i, y + h);
+      }
+      for (let j = 0; j < h; j++) {
+        via(x - 1, y + j);
+        via(x + w, y + j);
+      }
+      return out;
+    }
+
+    /** Hur långt från en väg en tomt eller ett hus ligger: 1 = intill, 2 = i andra raden, 0 = längre bort. */
+    roadDepth(x, y, w, h) {
+      if (this.roadAdjacent(x, y, w, h)) return 1;
+      return this.roadsBeyond(x, y, w, h).length ? 2 : 0;
     }
 
     /** Finns det vatten inom 1 ruta (8-grannar) runt fotavtrycket? */

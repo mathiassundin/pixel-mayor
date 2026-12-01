@@ -45,7 +45,10 @@
       }
     }
 
-    /** Vägrutor direkt intill en byggnads fotavtryck. Sammanslagna hus nås från vägen vid huvudentrén. */
+    /**
+     * Vägrutor direkt intill en byggnads fotavtryck. Sammanslagna hus nås från vägen vid huvudentrén,
+     * och hus i andra raden från vägen framför grannrutan.
+     */
     entrances(b) {
       const w = this.sim.world;
       if (b.merged && b.front >= 0) {
@@ -64,7 +67,7 @@
         add(b.x + b.w, b.y + j);
         add(b.x - 1, b.y + j);
       }
-      return out;
+      return out.length || !BM.BUILDINGS[b.type].growable ? out : w.roadsBeyond(b.x, b.y, b.w, b.h);
     }
 
     /** Vägrutor inom r rutor från en ruta (för läckor och el-fel som inte ligger vid en byggnad). */

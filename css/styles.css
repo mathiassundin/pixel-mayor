@@ -909,15 +909,115 @@ body.in-menu #game-canvas {
 .upg li.busy {
   border-color: var(--warn);
 }
-.upg .btn {
+/* Vad utbyggnaden under muspekaren ger. Höjden är reserverad så att knapparna inte flyttar sig. */
+.upg-preview {
+  min-height: 112px;
+  margin-bottom: 6px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  font-size: 13px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 2px dashed #6f655b;
+  border-radius: 4px;
+}
+.upg-preview.on {
+  justify-content: flex-start;
+  background: #33290f;
+  border-color: var(--gold);
+}
+.upg-preview > strong {
+  color: var(--gold);
+}
+.upg-preview .irow {
+  align-items: flex-start;
+  line-height: 1.25;
+}
+.upg-preview .ik {
+  flex: none;
+  max-width: 45%;
+}
+.upg li.shown {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold);
+}
+.upg li.done {
+  background: rgba(60, 130, 60, 0.28);
+}
+.upg li > .upg-done {
+  color: #9af29d;
+  font-weight: 700;
   white-space: nowrap;
 }
-.upg .btn.locked {
-  opacity: 0.55;
+/* Knappens läge visas med både färg och text: går att bygga, saknar pengar eller måste vänta */
+.upg .btn {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  min-width: 78px;
+  padding: 4px 8px 6px;
+  white-space: nowrap;
+  line-height: 1.15;
+  text-shadow: none;
 }
-body.hc .upg li {
+.upg .btn small {
+  font-size: 12px;
+  font-weight: 700;
+}
+.upg .btn .px-icon {
+  width: 12px;
+  height: 12px;
+  vertical-align: -1px;
+}
+.upg .btn[aria-disabled='true'] {
+  opacity: 1;
+  cursor: not-allowed;
+}
+.upg .btn.upg-ready {
+  color: #ffffff;
+  background: linear-gradient(180deg, #23803c, #17602b);
+  border-color: #8ff0a0;
+}
+.upg .btn.upg-ready:hover,
+.upg .btn.upg-ready:focus-visible {
+  filter: none;
+  background: linear-gradient(180deg, #1f7536, #135024);
+  border-color: #ffffff;
+}
+.upg .btn.upg-poor {
+  color: #ffd9d2;
+  background: #4a1f1a;
+  border: 2px dashed #ff9484;
+  box-shadow: none;
+}
+.upg .btn.upg-wait {
+  color: #e4dccb;
+  background: #2f3540;
+  border: 2px dashed #96a0b0;
+  box-shadow: none;
+}
+body.hc .upg li,
+body.hc .upg-preview {
   background: #000;
   border-color: #fff;
+}
+body.hc .upg-preview.on,
+body.hc .upg li.shown {
+  border-color: #ffe600;
+}
+body.hc .upg .btn.upg-ready {
+  background: #0b5a22 !important;
+}
+.civic-fx h3 {
+  margin: 0 0 2px;
+  font-size: 14px;
+  color: var(--gold);
+}
+.civic-fx ul {
+  margin: 0;
+  padding-left: 18px;
 }
 .info-demolish {
   margin-top: 8px;
@@ -992,6 +1092,13 @@ body.hc .upg li {
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.22), inset 0 -3px 0 rgba(0, 0, 0, 0.3), 0 2px 0 #000;
   font-weight: 700;
   text-shadow: 0 1px 0 #000;
+}
+/* Tolv kategorier får plats bredvid inforutan */
+.cat-btn {
+  width: 80px;
+}
+.categories {
+  gap: 4px;
 }
 .tool-btn:hover {
   filter: brightness(1.12);
@@ -1436,6 +1543,13 @@ body.rm *::after {
 .tool-btn.locked {
   filter: grayscale(0.85) brightness(0.75);
 }
+.tool-btn.built {
+  background: linear-gradient(180deg, #4c6b48, #304a2d);
+  cursor: default;
+}
+.tool-btn.built .tool-cost {
+  color: #9af29d;
+}
 .tool-btn.locked .tool-cost {
   color: #ffb3a0;
 }
@@ -1445,6 +1559,9 @@ body.rm *::after {
   right: 3px;
   width: 18px;
   height: 18px;
+}
+.rci-bar.t .rci-fill {
+  background: #2fd0c4;
 }
 .rci-bar.o .rci-fill {
   background: #b07ae0;
@@ -1832,6 +1949,9 @@ body.hc .milestones .ms {
 .tool-btn.cat-edu {
   background: linear-gradient(180deg, #a0603e, #6d3e24);
 }
+.tool-btn.cat-civic {
+  background: linear-gradient(180deg, #9c4470, #672848);
+}
 .irow.event-row {
   background: rgba(224, 68, 54, 0.16);
   border-left: 3px solid var(--bad);
@@ -1906,6 +2026,7 @@ body.hc .irow.event-row {
 body.hc .tool-btn.cat-transit,
 body.hc .tool-btn.cat-leisure,
 body.hc .tool-btn.cat-service,
+body.hc .tool-btn.cat-civic,
 body.hc .tool-btn.cat-edu {
   background: #000 !important;
 }

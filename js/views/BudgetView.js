@@ -347,12 +347,12 @@
       const row = (k, v, cls) => '<tr><th scope="row">' + k + '</th><td class="' + cls + '">' + (cls === 'bad' && v ? '−' : cls === 'ok' && v ? '+' : '') + BM.formatMoney(v) + '</td></tr>';
       p.innerHTML =
         '<div class="eco-grid"><section><h3>Intäkter (prognos)</h3><table class="eco">' +
-        row('Skatt bostäder', b.incRes, 'ok') + row('Skatt butiker', b.incCom, 'ok') + row('Skatt kontor', b.incOff, 'ok') + row('Skatt industri', b.incInd, 'ok') + row('Jordbruk', b.incFarm, 'ok') +
+        row('Skatt bostäder', b.incRes, 'ok') + row('Skatt butiker', b.incCom, 'ok') + row('Skatt kontor', b.incOff, 'ok') + row('Skatt industri', b.incInd, 'ok') + row('Skatt hi-tech', b.incTech, 'ok') + row('Jordbruk', b.incFarm, 'ok') +
         row('Avgift skola & förskola', b.feeSchool, 'ok') + row('Avgift vård & omsorg', b.feeHealth, 'ok') + row('Avgift räddning & polis', b.feeRescue, 'ok') + row('Avgift driftdepå', b.feeDepot, 'ok') + row('Avgift kultur', b.feeCulture, 'ok') + row('Entré sportarenor', b.feeSport, 'ok') + row('Biljettintäkter buss', b.incTransit, 'ok') +
         row('Eltaxa', b.utilPower, 'ok') + row('Vattentaxa', b.utilWater, 'ok') + row('Avloppstaxa', b.utilSewage, 'ok') + row('Sophämtning', b.utilGarbage, 'ok') +
         '<tr class="sum"><th scope="row">Summa</th><td class="ok">' + BM.formatMoney(est.income) + '</td></tr></table></section>' +
         '<section><h3>Kostnader (prognos)</h3><table class="eco">' +
-        row('Kraftverk & vattenverk', b.upBuild, 'bad') + row('Service & skolor', b.upService, 'bad') + row('Kollektivtrafik', b.upTransit, 'bad') + row('Parker, sport & dekor', b.upLeisure, 'bad') + row('Vägar', b.upRoads, 'bad') + row('Broar', b.upBridges, 'bad') + row('Kraftledningar', b.upLines, 'bad') + row('Vattenrör', b.upPipes, 'bad') +
+        row('Kraftverk & vattenverk', b.upBuild, 'bad') + row('Service & skolor', b.upService, 'bad') + row('Stadsbyggnader', b.upCivic, 'bad') + row('Kollektivtrafik', b.upTransit, 'bad') + row('Parker, sport & dekor', b.upLeisure, 'bad') + row('Vägar', b.upRoads, 'bad') + row('Broar', b.upBridges, 'bad') + row('Kraftledningar', b.upLines, 'bad') + row('Vattenrör', b.upPipes, 'bad') +
         row('Amortering på lån', b.loanAmort, 'bad') + row('Ränta på lån', b.loanInterest, 'bad') +
         '<tr class="sum"><th scope="row">Summa</th><td class="bad">' + BM.formatMoney(est.expense) + '</td></tr>' +
         '<tr class="sum"><th scope="row">Netto</th><td class="' + (est.income - est.expense >= 0 ? 'ok' : 'bad') + '">' + BM.formatMoney(est.income - est.expense) + '</td></tr></table></section></div>';

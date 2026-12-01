@@ -5,7 +5,7 @@
 
   BM.C = {
     GAME_ID: 'borgmastaren',
-    SAVE_VERSION: 5,
+    SAVE_VERSION: 6,
     SAVE_KEY: 'borgmastaren_saves_v1',
     SETTINGS_KEY: 'borgmastaren_settings_v1',
     MAX_SLOTS: 3,
@@ -123,6 +123,11 @@
     return Math.round(n)
       .toString()
       .replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  };
+
+  /** Lista i löpande text, t.ex. "gymnasium, universitet och 2 500 invånare". */
+  BM.listText = function (items) {
+    return items.length < 2 ? items.join('') : items.slice(0, -1).join(', ') + ' och ' + items[items.length - 1];
   };
 
   BM.clamp = function (v, a, b) {

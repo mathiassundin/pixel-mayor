@@ -44,7 +44,8 @@
     { kind: 'res', label: 'Bostäder' },
     { kind: 'com', label: 'Butiker' },
     { kind: 'off', label: 'Kontor' },
-    { kind: 'ind', label: 'Industri' }
+    { kind: 'ind', label: 'Industri' },
+    { kind: 'tech', label: 'Hi-tech' }
   ];
 
   BM.Citizens = {
@@ -96,7 +97,7 @@
         power: pop ? powered / pop : 0,
         water: pop ? watered / pop : 0,
         jobs: 1 - (s.unemployment || 0),
-        taxes: BM.clamp(0.6 + (9 - resTax) * 0.08, 0, 1),
+        taxes: BM.clamp(0.6 - BM.Civic.taxOver(sim, resTax) * 0.08, 0, 1),
         air: pop ? BM.clamp(1 - (pol / pop) * 2.2, 0, 1) : 1,
         health: cov.health || 0,
         police: BM.clamp((cov.police || 0) * 0.7 + (1 - Math.min(1, (s.crime || 0) * 4)) * 0.3, 0, 1),

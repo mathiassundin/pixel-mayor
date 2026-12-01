@@ -37,7 +37,7 @@
         const m = BM.MILESTONES[BM.Milestones.unlockIndex(t.building) - 1];
         return 'Låses upp vid milstolpen ' + m.name + ' (' + BM.Milestones.reqText(m) + ').';
       }
-      if (BM.BUILDINGS[t.building].unique && sim.mayorHouse.built) return BM.BUILDINGS[t.building].name + ' är redan byggt. Det får bara finnas ett i staden.';
+      if (this.world.uniques[t.building]) return BM.BUILDINGS[t.building].name + ' finns redan. Det får bara finnas en sådan byggnad i staden.';
       return null;
     }
 
@@ -100,7 +100,7 @@
           if (this.tool === 'district') return 'Dra över ett område för att måla stadsdelen.';
           if (this.tool === 'district_erase') return 'Dra över ett område för att ta bort stadsdelsindelning.';
           if (this.tool === 'farm') return 'Dra över ett större område (minst ' + BM.FARM.minArea + ' rutor). Det räcker att en ruta ligger intill en väg – gård och åkrar kommer av sig själva.';
-          return this.tool === 'bulldozer' ? (this.g.viewMode === 'pipes' ? 'Underjordisk rivning – river endast vattenrör.' : 'Dra över ett område för att riva (även zonindelning).') : (this.tool !== 'res' && this.sim.stats.population <= 0 ? 'Dra över ett område för att måla tomter intill väg. Byggs först när de första invånarna har flyttat in.' : 'Dra över ett område för att måla tomter intill väg. Det går bra att måla över kraftledningar.');
+          return this.tool === 'bulldozer' ? (this.g.viewMode === 'pipes' ? 'Underjordisk rivning – river endast vattenrör.' : 'Dra över ett område för att riva (även zonindelning).') : 'Dra över ett område för att måla tomter, upp till två rutor från en väg. ' + (this.tool !== 'res' && this.sim.stats.population <= 0 ? 'Byggs först när de första invånarna har flyttat in.' : 'Det går bra att måla över kraftledningar.');
         case 'building':
           if (BM.BUILDINGS[t.building].noRoad) return 'Klicka för att placera. Behöver ingen väg intill.';
           if (BM.BUILDINGS[t.building].cluster) return 'Klicka för att placera. Bygg flera intill varandra så växer de ihop – det räcker att en når en väg.';
@@ -166,7 +166,7 @@
       // Obebyggda zontomter som en servicebyggnad (eller annan byggnad) får ersätta
       const lots = [];
       if (!BM.Milestones.isUnlocked(this.sim, type)) return { ok: false, reason: 'Låst – nås vid en senare milstolpe' };
-      if (def.unique && this.sim.mayorHouse.built) return { ok: false, reason: 'Får bara byggas en gång' };
+      if (w.uniques[type]) return { ok: false, reason: 'Får bara byggas en gång' };
       for (let j = 0; j < def.h; j++)
         for (let i = 0; i < def.w; i++) {
           const xx = x + i;
@@ -191,6 +191,8 @@
         }
       if (def.cluster) {
         if (!w.clusterRoad(type, x, y, def.w, def.h)) return { ok: false, reason: 'Kräver väg intill eller en ' + def.name.toLowerCase() + ' som når en väg' };
+      } else if (def.growable) {
+        if (!w.roadDepth(x, y, def.w, def.h)) return { ok: false, reason: 'För långt från vägen. Zoner får vara högst två rutor djupa' };
       } else if (!def.noRoad && !w.roadAdjacent(x, y, def.w, def.h)) return { ok: false, reason: 'Kräver väg intill' };
       if (def.needsShore && !w.waterAdjacent(x, y, def.w, def.h)) return { ok: false, reason: 'Måste placeras intill vatten' };
       return { ok: true, cost: def.cost, replace: replace, lots: lots };
@@ -653,8 +655,7 @@
       this.r.spawnSparkle(a.x + def.w / 2, a.y + def.h / 2);
       let extra = '';
       if (def.unique) {
-        this.sim.mayorHouse.built = true;
-        this.sim.notify('milestone', def.name + ' har placerats i ' + this.sim.cityName + '! Grannarna jublar.', a.x, a.y);
+        this.sim.notify('milestone', def.name + ' har placerats i ' + this.sim.cityName + '! ' + (type === 'mayor' ? 'Grannarna jublar.' : 'Byggnaden börjar göra nytta när den är färdig.'), a.x, a.y);
       }
       if (def.service) {
         // Glada gröna emojis över byggnaderna inom räckvidden – svagare mot kanten

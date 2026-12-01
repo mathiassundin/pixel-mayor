@@ -75,7 +75,7 @@
     /** Hur många nya invånare som vill flytta in per dag. */
     rate(sim) {
       const G = BM.GROWTH;
-      return (G.moveBase + G.moveRoot * Math.sqrt(sim.stats.population)) * this.moodFactor(sim) * this.demandFactor(sim);
+      return (G.moveBase + G.moveRoot * Math.sqrt(sim.stats.population)) * this.moodFactor(sim) * this.demandFactor(sim) * (1 + sim.civic.move);
     },
 
     /** Lediga bostadsplatser, även i hus som byggs, minus dem som redan väntar på bostad. */

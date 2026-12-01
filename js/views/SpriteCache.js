@@ -804,6 +804,7 @@
       add('lot_res', S.lot('res'));
       add('lot_com', S.lot('com'));
       add('lot_ind', S.lot('ind'));
+      add('lot_tech', S.lot('tech'));
       add('constr_1x1', S.construction(1, 1));
       add('constr_2x2', S.construction(2, 2));
       add('constr_3x3', S.construction(3, 3));
@@ -811,6 +812,8 @@
       BM.ExtraSprites.build(add);
       BM.CitySprites.build(add);
       BM.ZoneSprites.build(add);
+      BM.TechSprites.build(add);
+      BM.CivicSprites.build(add);
       BM.StationSprites.build(add);
       BM.FarmSprites.build(add);
     },
@@ -1019,6 +1022,9 @@
           break;
         case 'off':
           cv = this._fitIcon(this.b.off_2_0.canvas, 40);
+          break;
+        case 'tech':
+          cv = this._fitIcon(this.b.tech_2_0.canvas, 40);
           break;
         case 'farm':
           cv = this._fitIcon(this.b.gard_1_0.canvas, 40);

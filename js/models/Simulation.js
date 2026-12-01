@@ -13,10 +13,10 @@
 
   /** Högsta tillåtna nivå per stadsdelsprofil. */
   const PROFILE_MAX = {
-    free: { res: 3, com: 3, off: 3, ind: 3 },
-    dense: { res: 4, com: 3, off: 3, ind: 3 },
-    suburb: { res: 2, com: 1, off: 1, ind: 1 },
-    green: { res: 3, com: 3, off: 3, ind: 1 }
+    free: { res: 3, com: 3, off: 3, ind: 3, tech: 3 },
+    dense: { res: 4, com: 3, off: 3, ind: 3, tech: 3 },
+    suburb: { res: 2, com: 1, off: 1, ind: 1, tech: 1 },
+    green: { res: 3, com: 3, off: 3, ind: 1, tech: 3 }
   };
 
   class Simulation {
@@ -30,10 +30,12 @@
       this.paused = false;
 
       this.taxes = Simulation.migrateTaxes(meta.taxes);
-      this.districts = Array.isArray(meta.districts) ? meta.districts.map((d) => Object.assign({ taxOverride: false, taxes: Object.assign({}, this.taxes.global) }, d)) : [];
+      // Äldre stadsdelar saknar skatter som har tillkommit senare. De följer då stadens skatt.
+      this.districts = Array.isArray(meta.districts) ? meta.districts.map((d) => Object.assign({ taxOverride: false }, d, { taxes: Object.assign({}, this.taxes.global, d.taxes) })) : [];
       this.activeDistrict = this.districts.length ? this.districts[0].id : 0;
       this.milestones = (meta.milestones || []).filter((id) => BM.MILESTONES.some((m) => m.id === id));
-      this.mayorHouse = Object.assign({ unlocked: false, built: false }, meta.mayorHouse || {});
+      this.mayorHouse = { unlocked: !!(meta.mayorHouse && meta.mayorHouse.unlocked) };
+      this.civic = BM.Civic.none(); // stadsbyggnadernas effekter just nu
       this.weather = BM.Weather.normalize(meta.weather, this.date.month);
       this.events = BM.Events.normalize(meta.events, world);
       this.fleet = new BM.Fleet(this);
@@ -60,7 +62,7 @@
         workers: 0,
         unemployment: 0,
         workerRatio: 0,
-        demand: { res: 1, com: 0.3, off: 0, ind: 1 },
+        demand: { res: 1, com: 0.3, off: 0, ind: 1, tech: 0 },
         power: { supply: 0, demand: 0, served: 0, unpowered: 0, shortage: false },
         water: { supply: 0, demand: 0, served: 0, pressure: 0, coverage: 0, unwatered: 0, leaks: 0, treated: 0 },
         coverage: {},
@@ -203,6 +205,7 @@
       BM.Weather.daily(this);
       this.computePower();
       this.computeWater();
+      BM.Civic.refresh(this);
       if (d.day % 2 === 0) BM.Services.compute(this, 2);
       if (d.day % 10 === 1) this.computePollution();
       this.updateDemand();
@@ -719,6 +722,7 @@
       let comJobs = 0;
       let offJobs = 0;
       let indJobs = 0;
+      let techJobs = 0;
       let jobs = 0;
       let happySum = 0;
       let eduSum = 0;
@@ -737,6 +741,7 @@
           if (def.kind === 'com') comJobs += cap;
           else if (def.kind === 'off') offJobs += cap;
           else if (def.kind === 'ind') indJobs += cap;
+          else if (def.kind === 'tech') techJobs += cap;
         }
       }
       const workers = pop * 0.6;
@@ -753,13 +758,15 @@
       s.workers = workers;
       s.unemployment = workers > 0 ? Math.max(0, workers - allJobs) / workers : 0;
       const tax = this.taxes.global;
-      const taxAdj = (t) => (9 - t) * 0.04;
+      const taxAdj = (t) => -BM.Civic.taxOver(this, t) * 0.04;
       // Kollektivtrafik utökar invånarnas räckvidd till jobb – fler vill flytta hit och handla
       const tr = (s.coverage && s.coverage.transit) || 0;
       s.demand.res = BM.clamp((allJobs + 40 - workers) / (workers * 0.5 + 40) + taxAdj(tax.residential) + tr * 0.08, -1, 1);
       s.demand.com = BM.clamp((pop * 0.22 + 10 - comJobs) / (comJobs * 0.5 + 20) + taxAdj(tax.commercial) + tr * 0.05, -1, 1);
       s.demand.off = BM.clamp((workers * 0.35 * (0.2 + s.education) + 5 - offJobs) / (offJobs * 0.5 + 20) + taxAdj(tax.office), -1, 1);
-      s.demand.ind = BM.clamp((pop * 0.38 + 25 - indJobs - farmJobs * BM.FARM.indShare) / (indJobs * 0.5 + 25) + taxAdj(tax.industry) - s.education * 0.25, -1, 1);
+      // Jordbruk och hi-tech sysselsätter en del av dem som annars skulle arbeta i den tunga industrin
+      s.demand.ind = BM.clamp((pop * 0.38 + 25 - indJobs - farmJobs * BM.FARM.indShare - techJobs * BM.TECH.indShare) / (indJobs * 0.5 + 25) + taxAdj(tax.industry) - s.education * 0.25, -1, 1);
+      s.demand.tech = BM.Milestones.isUnlocked(this, 'tech') ? BM.clamp(BM.HighTech.demand(this, workers, techJobs) + taxAdj(tax.tech), -1, 1) : -1;
       s.workerRatio = jobs > 0 ? Math.min(1, workers / jobs) : 0;
     }
 
@@ -786,7 +793,8 @@
       t += b.powered ? 10 : -25;
       t += b.watered ? 10 : -12;
       t -= pol * 38 * (prof === 'green' ? 1.3 : 1);
-      t -= (this.taxFor(b, 'residential') - 9) * 2.5;
+      t -= BM.Civic.taxOver(this, this.taxFor(b, 'residential')) * 2.5;
+      t += this.civic.happy;
       t += feeMood;
       if (s.unemployment > 0.15) t -= 10;
       if (this.nearAvenue(b)) t += 6;
@@ -831,12 +839,10 @@
       const crimeOn = BM.Milestones.isUnlocked(this, 'police_s');
       const G = BM.GROWTH;
       const day = BM.Growth.beginDay(this);
-      let mayorExists = false;
       for (const b of w.buildings.values()) {
         const def = BM.BUILDINGS[b.type];
         b.age++;
         b.levelAge++;
-        if (b.type === 'mayor') mayorExists = true;
         if (b.constr > 0) {
           b.constr--;
           if (b.constr === 0) {
@@ -858,10 +864,10 @@
 
         // Utbildning och brottslighet (bostäder)
         if (def.kind === 'res') {
-          const target = BM.Services.eduTarget(b);
+          const target = Math.min(1, BM.Services.eduTarget(b) + this.civic.edu);
           b.edu = b.edu < target ? Math.min(target, b.edu + G.eduUp) : Math.max(target, b.edu - G.eduDown);
           const base = 0.05 + b.level * 0.03 + s.unemployment * 0.3 + (prof === 'dense' ? 0.04 : 0);
-          b.crime = crimeOn ? base * (1 - 0.85 * (cov.police || 0)) : 0;
+          b.crime = crimeOn ? base * (1 - 0.85 * (cov.police || 0)) * (1 - this.civic.crime) : 0;
         }
 
         // Trivsel
@@ -870,8 +876,7 @@
         else if (def.kind === 'res') target = this.resHappiness(b, pol, feeMood);
         else {
           target = 55 + (b.powered ? 10 : -25) + (b.watered ? 10 : -12) - pol * 10 + 4 * (cov.fire || 0) + 4 * (cov.police || 0);
-          const key = def.kind === 'com' ? 'commercial' : def.kind === 'off' ? 'office' : 'industry';
-          target -= (this.taxFor(b, key) - 9) * 2;
+          target -= BM.Civic.taxOver(this, this.taxFor(b, BM.TAX_OF[def.kind])) * 2;
           target = BM.clamp(target, 0, 100);
         }
         b.happy += (target - b.happy) * 0.12;
@@ -889,19 +894,21 @@
             BM.Growth.started(day, b, capBefore);
           };
           const ripe = b.levelAge > G.levelAge[b.level];
+          const techOk = () => def.kind !== 'tech' || !BM.HighTech.missing(this, b.level + 1).length;
           if (b.level === 0) {
             const eduOk = def.kind !== 'off' || s.education >= 0.1;
             // Butiker, kontor och industri byggs först när någon har flyttat in i staden
             const popOk = def.kind === 'res' || s.population > 0;
-            if (b.powered && dem > 0 && eduOk && popOk) start();
+            if (b.powered && dem > 0 && eduOk && popOk && techOk()) start();
           } else if (b.level === 1) {
             const popReq = def.kind === 'res' ? 0 : def.kind === 'com' ? 120 : def.kind === 'off' ? 600 : 80;
-            if (b.powered && b.watered && b.happy >= 55 && dem > 0.05 && ripe && s.population >= popReq) start();
+            if (b.powered && b.watered && b.happy >= 55 && dem > 0.05 && ripe && s.population >= popReq && techOk()) start();
           } else if (b.level === 2) {
             const popReq = def.kind === 'res' ? 250 : def.kind === 'com' ? 600 : def.kind === 'off' ? 1500 : 450;
             let ok = b.powered && b.watered && b.happy >= 68 && dem > 0.15 && ripe && s.population >= popReq;
             if (def.kind === 'res') ok = ok && b.edu >= 0.15;
             if (def.kind === 'off') ok = ok && s.education >= 0.35;
+            ok = ok && techOk();
             if (prof === 'green' && def.kind === 'res') ok = ok && pol < 0.15 && (w.greenery(b.x, b.y, 3) >= 3 || (cov.park || 0) > 0.5);
             if (ok) start();
           } else if (b.level === 3 && def.kind === 'res') {
@@ -946,7 +953,7 @@
               } else b.occ = Math.max(desired, b.occ - 1 - rnd.int(Math.ceil(cap * 0.08)));
             }
           } else {
-            // Kontor arbetar med lägre kapacitet om staden saknar utbildning
+            // Kontor och hi-tech arbetar med lägre kapacitet om staden saknar utbildning
             if (def.eduReq) cap = cap * BM.Services.knowledgeEff(this, def);
             const ratio = b.powered ? s.workerRatio : s.workerRatio * 0.3;
             const desired = Math.round(cap * ratio);
@@ -956,7 +963,6 @@
         }
       }
       BM.Growth.endDay(this, day);
-      this.mayorHouse.built = mayorExists;
       this.updateDemand();
       // Befolkningsnotiser
       const marks = [100, 250, 500, 1000, 2000, 3500, 5000, 7500, 10000, 15000, 20000];
@@ -1005,7 +1011,7 @@
         BM.Loans.onMilestone(this);
         if (m.unlocks.indexOf('mayor') >= 0 && !this.mayorHouse.unlocked) {
           this.mayorHouse.unlocked = true;
-          this.notify('milestone', 'Borgmästarens hus är upplåst och kan byggas helt gratis (0 kr) under Service. Det finns kvar i byggmenyn tills du placerar det.');
+          this.notify('milestone', 'Borgmästarens hus är upplåst och kan byggas helt gratis (0 kr) under Stadsbyggnader. Det finns kvar i byggmenyn tills du placerar det.');
         }
         this.emit('milestone', m);
       }
@@ -1016,28 +1022,26 @@
       const w = this.world;
       const tx = this.taxes;
       const B = {
-        incRes: 0, incCom: 0, incOff: 0, incInd: 0, incFarm: 0,
+        incRes: 0, incCom: 0, incOff: 0, incInd: 0, incTech: 0, incFarm: 0,
         feeSchool: 0, feeHealth: 0, feeRescue: 0, feeDepot: 0, feeCulture: 0, feeSport: 0, incTransit: 0,
         utilPower: 0, utilWater: 0, utilSewage: 0, utilGarbage: 0,
-        upBuild: 0, upService: 0, upTransit: 0, upLeisure: 0, upRoads: 0, upBridges: 0, upLines: 0, upPipes: 0,
+        upBuild: 0, upService: 0, upCivic: 0, upTransit: 0, upLeisure: 0, upRoads: 0, upBridges: 0, upLines: 0, upPipes: 0,
         loanAmort: 0, loanInterest: 0
       };
       // Hur stor del av underlaget som betalar varje månad, per avgift och taxa
       const use = {};
       for (const k of BM.FEE_KEYS.concat(BM.UTILITY_KEYS)) use[k.key] = k.use || 1;
+      const taxRow = { res: 'incRes', com: 'incCom', off: 'incOff', ind: 'incInd', tech: 'incTech' };
       const feeMap = { school: 'feeSchool', health: 'feeHealth', rescue: 'feeRescue', depot: 'feeDepot', culture: 'feeCulture', sport: 'feeSport' };
       for (const b of w.buildings.values()) {
         const def = BM.BUILDINGS[b.type];
         if (def.growable) {
-          if (b.level === 0) continue;
-          if (def.kind === 'res') B.incRes += BM.taxYield(b, this.taxFor(b, 'residential'));
-          else if (def.kind === 'com') B.incCom += BM.taxYield(b, this.taxFor(b, 'commercial'));
-          else if (def.kind === 'off') B.incOff += BM.taxYield(b, this.taxFor(b, 'office'));
-          else B.incInd += BM.taxYield(b, this.taxFor(b, 'industry'));
+          if (b.level > 0) B[taxRow[def.kind]] += BM.Civic.taxIncome(this, b, this.taxFor(b, BM.TAX_OF[def.kind]));
           continue;
         }
         const extra = BM.Upgrades.upkeep(b);
-        if (def.kind === 'service' || def.kind === 'edu') B.upService += (def.upkeep || 0) + extra;
+        if (def.cat === 'civic') B.upCivic += def.upkeep || 0;
+        else if (def.kind === 'service' || def.kind === 'edu') B.upService += BM.Civic.serviceCost(this, (def.upkeep || 0) + extra);
         else if (def.kind === 'transit') B.upTransit += (def.upkeep || 0) + extra + (b.line ? b.line.buses * BM.BUS_UPKEEP : 0);
         else if (def.kind === 'leisure') B.upLeisure += def.upkeep || 0;
         else B.upBuild += def.upkeep || 0;
@@ -1070,8 +1074,8 @@
       B.loanAmort = loans.amort;
       B.loanInterest = loans.interest;
       for (const k in B) B[k] = Math.round(B[k]);
-      const income = B.incRes + B.incCom + B.incOff + B.incInd + B.incFarm + B.feeSchool + B.feeHealth + B.feeRescue + B.feeDepot + B.feeCulture + B.feeSport + B.incTransit + B.utilPower + B.utilWater + B.utilSewage + B.utilGarbage;
-      const expense = B.upBuild + B.upService + B.upTransit + B.upLeisure + B.upRoads + B.upBridges + B.upLines + B.upPipes + B.loanAmort + B.loanInterest;
+      const income = B.incRes + B.incCom + B.incOff + B.incInd + B.incTech + B.incFarm + B.feeSchool + B.feeHealth + B.feeRescue + B.feeDepot + B.feeCulture + B.feeSport + B.incTransit + B.utilPower + B.utilWater + B.utilSewage + B.utilGarbage;
+      const expense = B.upBuild + B.upService + B.upCivic + B.upTransit + B.upLeisure + B.upRoads + B.upBridges + B.upLines + B.upPipes + B.loanAmort + B.loanInterest;
       return { income: income, expense: expense, breakdown: B };
     }
 
@@ -1203,7 +1207,7 @@
           season: this.season.id,
           weather: Object.assign({}, this.weather),
           milestones: this.milestones.slice(),
-          mayorHouse: Object.assign({}, this.mayorHouse),
+          mayorHouse: { unlocked: this.mayorHouse.unlocked, built: !!w.uniques.mayor },
           taxes: JSON.parse(JSON.stringify(this.taxes)),
           districts: JSON.parse(JSON.stringify(this.districts)),
           history: this.history.slice(),
@@ -1271,7 +1275,8 @@
       for (let i = 0; i < n; i++) if (!world.road[i]) world.roadSnow[i] = 0;
       for (let i = 0; i < world.sectors.length; i++) world.sectors[i] = data.sectors[i] ? 1 : 0;
       for (const bd of data.buildings) {
-        if (!BM.BUILDINGS[bd.type]) continue;
+        // Okända byggnader hoppas över, och en unik byggnad kan bara finnas en gång
+        if (!BM.BUILDINGS[bd.type] || world.uniques[bd.type]) continue;
         const def = BM.BUILDINGS[bd.type];
         const merged = !!bd.merged && def.growable;
         const level = def.growable ? BM.clamp(bd.level | 0, merged ? BM.MERGE.minLevel : 0, def.levels.length - 1) : def.maxLevel ? BM.clamp(bd.level | 0, 1, def.maxLevel) : 1;
@@ -1335,13 +1340,20 @@
       sim.computePower();
       sim.computeWater();
       sim.updateDemand();
+      BM.Civic.refresh(sim);
       sim.refreshServices();
       sim.computePollution();
       sim.updateDemand();
       BM.Weather.updateStats(sim);
       if (BM.Population.normalize(data.people)) BM.Population.reconcile(sim);
       else BM.Population.seed(sim);
+      BM.Civic.refresh(sim);
       sim.updateForecast();
+      // Äldre sparfiler (före v6): berätta vad som har tillkommit för städer som redan har nått milstolparna
+      if (data.saveVersion < 6) {
+        const news = Object.keys(BM.BUILDINGS).filter((t) => (BM.BUILDINGS[t].kind === 'civic' || t === 'tech') && BM.Milestones.isUnlocked(sim, t));
+        if (news.length) sim.notify('milestone', 'Nytt att bygga för städer som har kommit så här långt: ' + news.map((t) => BM.BUILDINGS[t].name).join(', ') + '. Borgmästarens hus har flyttat till Stadsbyggnader.');
+      }
       return sim;
     }
   }
