@@ -90,9 +90,12 @@
       },
       {
         id: 'season',
-        label: 'Årstider & kortkommandon',
+        label: 'Bilar, årstider & tangenter',
         icon: 'sun',
         html:
+          '<h4>Bilarna</h4><p>Varje bil hör till ett hushåll. Den kör till jobbet, affären, skolan, en fritidsaktivitet eller vänner, står parkerad där en stund och kör sedan hem igen. En del handlar på vägen hem från jobbet. En bubbla visar ärendet när bilen startar och när den är framme. Klicka på en bil för att se vart den ska och vilken väg den tar.</p>' +
+          '<p>Det blir fler bilar när staden och vägnätet växer, och färre när fler har nära till en buss. De kortaste sträckorna går invånarna i stället.</p>' +
+          '<h4>Årstider</h4>' +
           '<ul><li><strong>Väder:</strong> det regnar vår, sommar och höst. Snö faller bara i december–februari. Sol och vind påverkar hur mycket solceller och vindkraftverk producerar.</li>' +
           '<li><strong>Snö på vägarna</strong> gör trafik och utryckningar långsammare. Driftdepåns plogbilar röjer vägarna inom sin räckvidd.</li>' +
           '<li><strong>Strandbadet</strong> är populärast på sommaren. <strong>Skridskobanan</strong> är öppen i december–februari och stängd resten av året.</li></ul>' +

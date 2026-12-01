@@ -160,7 +160,7 @@
         return;
       }
       if (this.mode === 'tool') this.g.tools.end(tile);
-      else if (this.mode === 'pan-click' && !this.moved) this.g.inspectAt(tile);
+      else if (this.mode === 'pan-click' && !this.moved) this.g.inspectAt(tile, p);
       else if (this.mode === 'pan-deselect' && !this.moved) this.g.deselect();
       this.mode = null;
       if (e.pointerType !== 'mouse') this.g.renderer.hover = null;

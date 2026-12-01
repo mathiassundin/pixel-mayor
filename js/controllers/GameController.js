@@ -132,6 +132,7 @@
       this.upgHover = null; // utbyggnad som förhandsvisas: "byggnadens id:utbyggnad"
       this.hud.setUpgradePreview(null);
       this.renderer.upgradePreview = null;
+      this.renderer.selectedCar = null;
       this.cursor = null;
       this.viewMode = 'normal';
       this.autoPipeView = false;
@@ -252,6 +253,7 @@
       this.sound.stopWater();
       this.tools.tool = null;
       this.renderer.preview = null;
+      this.renderer.selectedCar = null;
       this.renderer.mode = 'normal';
       this.renderer.weather = null;
       this.renderer.focusService = null;
@@ -316,6 +318,16 @@
           // Siffrorna i förhandsvisningen följer staden dag för dag
           if (this.upgHover && this._upgDay !== this.sim.date.day) this._showUpgradePreview();
         } else this.clearSelection();
+      }
+      const car = this.renderer.selectedCar;
+      if (car && car.done) {
+        // Resan är slut, eller så har vägen eller hemmet rivits
+        if (car.state === 'in') this.hud.toast('Bilen är hemma igen.');
+        this.clearSelection();
+      } else if (car) {
+        const info = BM.carInfo(car, this.traffic, this.sim);
+        document.getElementById('info-title').textContent = info.title;
+        this.hud.updateInfoBody(info.html);
       }
       if (this.viewMode === 'pipes') {
         const wt = this.sim.stats.water;
@@ -437,8 +449,16 @@
     }
 
     /* ======================= Markering ======================= */
-    inspectAt(tile) {
+    /** Visar information om det som finns på en ruta. pos är platsen i fönstret när man klickar, så att även bilar går att träffa. */
+    inspectAt(tile, pos) {
       const w = this.sim.world;
+      if (this.viewMode === 'normal') {
+        const car = pos ? this.renderer.carAt(pos.x, pos.y, this.traffic) : this.traffic.carOnTile(tile.x, tile.y);
+        if (car) {
+          this.selectCar(car);
+          return;
+        }
+      }
       if (!w.inB(tile.x, tile.y)) {
         this.clearSelection();
         return;
@@ -528,8 +548,23 @@
       this.refreshHud();
     }
 
+    /** Är en byggnad eller en bil vald? */
+    get hasSelection() {
+      return this.selectedId != null || !!this.renderer.selectedCar;
+    }
+
+    /** Visar en bils ärende i inforutan och dess väg på kartan. */
+    selectCar(car) {
+      this.clearSelection();
+      this.renderer.selectedCar = car;
+      const info = BM.carInfo(car, this.traffic, this.sim);
+      this.hud.showInfo(info.title, info.html);
+      this.hud.announce(info.title + '. Resan visas i informationsrutan och på kartan.');
+    }
+
     select(b) {
       this.previewUpgrade(null);
+      this.renderer.selectedCar = null;
       this.selectedId = b.id;
       this.renderer.selectedId = b.id;
       const info = BM.buildingInfoHTML(b, this.sim);
@@ -541,6 +576,7 @@
       this.previewUpgrade(null);
       this.selectedId = null;
       this.renderer.selectedId = null;
+      this.renderer.selectedCar = null;
       this.hud.hideInfo();
     }
 
@@ -567,7 +603,7 @@
         return;
       }
       if (this.tools.deselect()) return;
-      if (this.selectedId != null) {
+      if (this.hasSelection) {
         this.clearSelection();
         return;
       }
@@ -582,7 +618,7 @@
         this.toggleNotifications(false);
         return;
       }
-      if (this.tools.tool || this.tools.drag || this.selectedId != null || this.hud.activeCat) {
+      if (this.tools.tool || this.tools.drag || this.hasSelection || this.hud.activeCat) {
         this.deselect();
         return;
       }
@@ -602,7 +638,7 @@
       r.showCursor = true;
       if (!this.tools.applyAt(this.cursor)) {
         this.inspectAt(this.cursor);
-        if (this.selectedId != null) this.hud.focusInfo();
+        if (this.hasSelection) this.hud.focusInfo();
       }
     }
 

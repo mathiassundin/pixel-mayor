@@ -611,6 +611,13 @@
     up_reach: ['....cccc....', '..cc....cc..', '.c........c.', '.c..kkkk..c.', 'c..kyyyyk..c', 'c..kyyyyk..c', 'c..kyyyyk..c', 'c..kyyyyk..c', '.c..kkkk..c.', '.c........c.', '..cc....cc..', '....cccc....'],
     cat_civic: ['.....krrrr..', '.....krrrr..', '.....kk.....', '...kkyykk...', '.kkyyyyyykk.', 'kkkkkkkkkkkk', '.kWkWkkWkWk.', '.kWkWkkWkWk.', '.kWkWkkWkWk.', '.kWkWnnWkWk.', 'kWWWWnnWWWWk', 'kkkkkkkkkkkk'],
     chip: ['...k..k..k..', '.kkkkkkkkkk.', '.kGGGGGGGGk.', 'kkGkkkkkkGkk', '.kGkccccgGk.', '.kGkccbbkGk.', 'kkGkcbbbkGkk', '.kGkcbbbkGk.', '.kGkkkkkkGk.', 'kkGGGGGGGGkk', '.kkkkkkkkkk.', '...k..k..k..'],
+    // Små ikoner (8×8) för bilarnas ärenden
+    trip_work: ['..kkkk..', '..k..k..', 'kkkkkkkk', 'knnnnnnk', 'kkkyykkk', 'knnnnnnk', 'knnnnnnk', 'kkkkkkkk'],
+    trip_shop: ['..kkkk..', '..k..k..', 'kkkkkkkk', 'kbbbbbbk', 'kwwwwwwk', 'kbbbbbbk', 'kbbbbbbk', 'kkkkkkkk'],
+    trip_school: ['...kk...', '.kkvvkk.', 'kvvvvvvk', '.kkvvkk.', '.kvkkvky', '.kvvvvky', '..kkkk.y', '........'],
+    trip_leisure: ['..kkkk..', '.kggggk.', 'kggggggk', 'kggggggk', '.kggggk.', '..knnk..', '..knnk..', '..kkkk..'],
+    trip_visit: ['.kk..kk.', 'kppkkppk', 'kppppppk', 'kppppppk', '.kppppk.', '..kppk..', '...kk...', '........'],
+    trip_home: ['...kk...', '..krrk..', '.krrrrk.', 'krrrrrrk', 'kkkkkkkk', '.kWnnWk.', '.kWnnWk.', '.kkkkkk.'],
     farm: ['.....kk.....', '....kyyk....', '.kk.kYYk.kk.', 'kyykkyykkyyk', 'kYYykYYkyYYk', '.kyYkyykYyk.', '..kykYYkyk..', '.kkkkyykkkk.', 'kyyykYYkyyyk', '.kYYykkyYYk.', '..kkkggkkk..', '....kggk....'],
     keyboard: ['............', '............', 'kkkkkkkkkkkk', 'kWkWkWkWkWWk', 'kkkkkkkkkkkk', 'kWWkWkWkWWWk', 'kkkkkkkkkkkk', 'kWWkWWWWkWWk', 'kkkkkkkkkkkk', '............', '............', '............']
   };

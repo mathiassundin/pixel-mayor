@@ -3,12 +3,7 @@
   'use strict';
   const BM = (window.BM = window.BM || {});
 
-  const DIRS = [
-    [1, 0],
-    [0, 1],
-    [-1, 0],
-    [0, -1]
-  ];
+  const DIRS = BM.RoadPath.DIRS;
 
   /** speed i rutor per spelsekund vid 1x. */
   const KINDS = {
@@ -28,46 +23,16 @@
       this.sim = sim;
       this.list = [];
       this.nextId = 1;
-      this.gen = 0;
+      this.paths = new BM.RoadPath();
     }
 
     reset() {
       this.list.length = 0;
     }
 
-    _ensure(n) {
-      if (!this.prev || this.prev.length !== n) {
-        this.prev = new Int32Array(n);
-        this.dist = new Int32Array(n);
-        this.seen = new Uint32Array(n);
-        this.queue = new Int32Array(n);
-        this.gen = 0;
-      }
-    }
-
-    /**
-     * Vägrutor direkt intill en byggnads fotavtryck. Sammanslagna hus nås från vägen vid huvudentrén,
-     * och hus i andra raden från vägen framför grannrutan.
-     */
+    /** Vägrutorna där fordon når en byggnad. */
     entrances(b) {
-      const w = this.sim.world;
-      if (b.merged && b.front >= 0) {
-        const front = w.roadsOnSide(b.x, b.y, b.w, b.h, b.front);
-        if (front.length) return front;
-      }
-      const out = [];
-      const add = (x, y) => {
-        if (w.hasRoad(x, y)) out.push(w.idx(x, y));
-      };
-      for (let i = 0; i < b.w; i++) {
-        add(b.x + i, b.y + b.h);
-        add(b.x + i, b.y - 1);
-      }
-      for (let j = 0; j < b.h; j++) {
-        add(b.x + b.w, b.y + j);
-        add(b.x - 1, b.y + j);
-      }
-      return out.length || !BM.BUILDINGS[b.type].growable ? out : w.roadsBeyond(b.x, b.y, b.w, b.h);
+      return BM.RoadPath.entrances(this.sim.world, b);
     }
 
     /** Vägrutor inom r rutor från en ruta (för läckor och el-fel som inte ligger vid en byggnad). */
@@ -85,64 +50,13 @@
       return out;
     }
 
-    /**
-     * Bredden-först-sökning längs vägnätet.
-     * goal(k) -> true när målet nåtts. within(k) -> false stänger av rutan. limit = max väglängd.
-     * Returnerar listan med rutindex från start till mål, eller null.
-     */
+    /** Vägsökning, se BM.RoadPath. */
     findPath(starts, goal, limit, within) {
-      const w = this.sim.world;
-      const S = w.size;
-      this._ensure(w.n);
-      let gen = ++this.gen;
-      if (gen >= 0xfffffff0) {
-        this.seen.fill(0);
-        gen = this.gen = 1;
-      }
-      const q = this.queue;
-      const prev = this.prev;
-      const dist = this.dist;
-      const seen = this.seen;
-      let head = 0;
-      let tail = 0;
-      for (const s of starts) {
-        if (s < 0 || !w.road[s] || seen[s] === gen) continue;
-        seen[s] = gen;
-        prev[s] = -1;
-        dist[s] = 0;
-        q[tail++] = s;
-      }
-      while (head < tail) {
-        const k = q[head++];
-        if (goal(k)) {
-          const path = [];
-          for (let c = k; c >= 0; c = prev[c]) path.push(c);
-          path.reverse();
-          return path;
-        }
-        if (limit && dist[k] >= limit) continue;
-        const x = k % S;
-        const y = (k / S) | 0;
-        for (let d = 0; d < 4; d++) {
-          const nx = x + DIRS[d][0];
-          const ny = y + DIRS[d][1];
-          if (nx < 0 || ny < 0 || nx >= S || ny >= S) continue;
-          const nk = ny * S + nx;
-          if (!w.road[nk] || seen[nk] === gen) continue;
-          if (within && !within(nk)) continue;
-          seen[nk] = gen;
-          prev[nk] = k;
-          dist[nk] = dist[k] + 1;
-          q[tail++] = nk;
-        }
-      }
-      return null;
+      return this.paths.find(this.sim.world, starts, goal, limit, within);
     }
 
     pathTo(starts, targets, limit) {
-      if (!starts.length || !targets.length) return null;
-      const set = new Set(targets);
-      return this.findPath(starts, (k) => set.has(k), limit || 0);
+      return this.paths.to(this.sim.world, starts, targets, limit);
     }
 
     activeCount(homeId, kind) {

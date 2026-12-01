@@ -636,6 +636,36 @@
     }
   }
 
+  /* ---------------- Information om en bil ---------------- */
+  BM.carInfo = function (car, traffic, sim) {
+    const E = BM.ERRANDS[car.errand];
+    const name = (ref) => {
+      const b = traffic.place(sim.world, ref);
+      const d = b && sim.districtAt(b.x, b.y);
+      return b ? esc(BM.buildingName(b)) + (d ? ' <span class="muted">(' + esc(d.name) + ')</span>' : '') : '<span class="muted">Byggnaden är borta</span>';
+    };
+    const left = traffic.tilesLeft(car);
+    const status = {
+      out: 'Kör iväg',
+      drive: 'Kör, ' + left + (left === 1 ? ' ruta' : ' rutor') + ' kvar',
+      stop: '<span class="ok">Framme</span>',
+      in: '<span class="ok">Framme</span>',
+      inside: '<span class="ok">Parkerad vid målet</span>'
+    };
+    const row = (k, v) => '<div class="irow"><span class="ik">' + k + '</span><span class="iv">' + v + '</span></div>';
+    // Hemmet visas bara när resan varken börjar eller slutar där, till exempel från jobbet till affären
+    const atHome = [car.from, car.to].some((ref) => ref.x === car.home.x && ref.y === car.home.y);
+    return {
+      title: car.state === 'inside' ? 'Parkerad bil' : E.title,
+      html:
+        row('Ärende', BM.iconImg(E.icon) + ' ' + E.name) +
+        row('Från', name(car.from)) +
+        row('Till', name(car.to)) +
+        (atHome ? '' : row('Hör hemma i', name(car.home))) +
+        row('Läge', status[car.state])
+    };
+  };
+
   /* ---------------- Byggnadsinformation ---------------- */
   BM.buildingInfoHTML = function (b, sim) {
     const def = BM.BUILDINGS[b.type];

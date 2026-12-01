@@ -34,6 +34,7 @@
       this.ctx = canvas.getContext('2d', { alpha: false });
       this.sp = sprites;
       this.cam = { x: 0, y: 0, zoom: 2, tx: null, ty: null, tz: 2, anchor: null };
+      this.selectedCar = null; // bil vars resa visas på kartan
       this.world = null;
       this.mode = 'normal';
       this.hover = null;
@@ -564,8 +565,10 @@
         this._drawSelection(ctx);
         this._drawCoverage(ctx);
         this._drawUpgradeTiles(ctx);
+        this._drawRouteTiles(ctx, o);
         this._drawObjects(ctx, range, inView, o);
         this._drawParticles(ctx);
+        this._drawRoute(ctx, o);
         this._drawStatusIcons(ctx, inView);
         this._drawUpgradeIcons(ctx, inView);
         this._drawEventIcons(ctx, inView);
@@ -999,10 +1002,10 @@
         }
       if (o.traffic) {
         for (const car of o.traffic.cars) {
-          const p = o.traffic.position(car);
-          const c = this.tileCenter(p.fx, p.fy);
+          if (car.state === 'inside') continue;
+          const c = this.tileCenter(car.fx, car.fy);
           if (!inView(c[0], c[1], 20, 20, 20)) continue;
-          list.push({ k: p.fx + p.fy, t: 2, car: car, fx: p.fx, fy: p.fy });
+          list.push({ k: car.fx + car.fy, t: 2, car: car, c: c });
         }
       }
       if (this.fleet) {
@@ -1041,12 +1044,102 @@
         else if (it.t === 3) this._drawVehicle(ctx, it);
         else if (it.t === 4) this._drawAnimal(ctx, it);
         else {
-          const car = it.car;
-          const spr = s.cars[car.dir][car.color];
-          const c = this.tileCenter(it.fx, it.fy);
-          ctx.drawImage(spr.canvas, Math.round(c[0] - spr.cx), Math.round(c[1] - spr.cy));
+          const spr = s.cars[it.car.dir][it.car.color];
+          ctx.globalAlpha = it.car.alpha;
+          ctx.drawImage(spr.canvas, Math.round(it.c[0] - spr.cx), Math.round(it.c[1] - spr.cy));
+          ctx.globalAlpha = 1;
+          this._drawTripBubble(ctx, it.car, it.c);
         }
       }
+    }
+
+    /* ---------------- Invånarnas bilar ---------------- */
+    /** Bilen närmast en punkt i fönstret, eller null. Bilar som är parkerade i ett hus går inte att klicka på. */
+    carAt(sx, sy, traffic) {
+      const [wx, wy] = this.screenToWorld(sx, sy);
+      const tile = this.screenToTile(sx, sy);
+      // Intill ett hus krävs en träff mitt på bilen, så att det går att klicka på huset
+      const onHouse = this.world.inB(tile.x, tile.y) && this.world.buildingAt(tile.x, tile.y);
+      let best = null;
+      let bd = onHouse ? 4 : Math.max(7, 14 / this.cam.zoom);
+      for (const car of traffic.cars) {
+        if (car.state === 'inside') continue;
+        const c = this.tileCenter(car.fx, car.fy);
+        const d = Math.hypot(c[0] - wx, c[1] - 2 - wy);
+        if (d < bd) {
+          bd = d;
+          best = car;
+        }
+      }
+      return best;
+    }
+
+    /** Bubbla ovanför en bil som visar dess ärende när den startar och när den är framme. */
+    _drawTripBubble(ctx, car, c) {
+      if (car.tag <= 0 || car === this.selectedCar || this.cam.zoom < 1 || this.menuMode || this.focusService || this.mode !== 'normal') return;
+      const img = this.sp.s[BM.ERRANDS[car.errand].icon];
+      ctx.globalAlpha = Math.min(1, car.tag * 2.5, car.state === 'out' ? car.alpha * 2 : 1);
+      ctx.drawImage(img, Math.round(c[0] - img.width / 2), Math.round(c[1] - 7 - img.height));
+      ctx.globalAlpha = 1;
+    }
+
+    /** Den valda bilens start och mål får gula rutor under husen. */
+    _drawRouteTiles(ctx, o) {
+      const car = this.selectedCar;
+      if (!car || !o.traffic) return;
+      const img = this.sp.s.tint_yellow;
+      for (const ref of car.state === 'inside' ? [car.to] : [car.from, car.to]) {
+        const b = o.traffic.place(this.world, ref);
+        if (!b) continue;
+        for (let j = 0; j < b.h; j++)
+          for (let i = 0; i < b.w; i++) {
+            const tt = this.tileTop(b.x + i, b.y + j);
+            ctx.drawImage(img, tt[0] - 16, tt[1]);
+          }
+      }
+    }
+
+    /** Den valda bilens väg: streckad linje till målet, ring runt bilen och bubbla över målets tak. Syns även bakom hus. */
+    _drawRoute(ctx, o) {
+      const car = this.selectedCar;
+      if (!car || !o.traffic || this.mode !== 'normal') return;
+      const px = 1 / this.cam.zoom;
+      const gold = this.highContrast ? '#ffe600' : '#ffd23f';
+      if (car.state !== 'inside') {
+        const at = this.tileCenter(car.fx, car.fy);
+        ctx.beginPath();
+        ctx.moveTo(at[0], at[1]);
+        for (let i = car.seg; i < car.pts.length; i++) ctx.lineTo(...this.tileCenter(car.pts[i].x, car.pts[i].y));
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = 5 * px;
+        ctx.strokeStyle = 'rgba(27,20,12,0.75)';
+        ctx.stroke();
+        ctx.setLineDash([9 * px, 6 * px]);
+        ctx.lineWidth = 3 * px;
+        ctx.strokeStyle = gold;
+        ctx.stroke();
+        ctx.setLineDash([]);
+        for (const [w, col] of [[5, 'rgba(27,20,12,0.75)'], [2.5, gold]]) {
+          ctx.beginPath();
+          ctx.ellipse(at[0], at[1], 11, 5.5, 0, 0, Math.PI * 2);
+          ctx.lineWidth = w * px;
+          ctx.strokeStyle = col;
+          ctx.stroke();
+        }
+        const spr = this.sp.cars[car.dir][car.color];
+        ctx.globalAlpha = car.alpha;
+        ctx.drawImage(spr.canvas, Math.round(at[0] - spr.cx), Math.round(at[1] - spr.cy));
+        ctx.globalAlpha = 1;
+      }
+      const b = o.traffic.place(this.world, car.to);
+      if (!b) return;
+      const spr = this.sp.buildingSprite(b);
+      const tt = this.tileTop(b.x, b.y);
+      const c = this.tileCenter(b.x + b.w / 2, b.y + b.h / 2);
+      const img = this.sp.s[BM.ERRANDS[car.errand].icon];
+      const bob = this.reducedMotion ? 0 : Math.round(Math.sin(this.time * 4) * 1.5);
+      // Dubbel storlek, så att målet är lätt att hitta
+      ctx.drawImage(img, Math.round(c[0]) - img.width, Math.round(tt[1] + (spr ? spr.topY : -16)) - img.height * 2 - 1 + bob, img.width * 2, img.height * 2);
     }
 
     /** Ko eller får. Djuren i samma hage är av samma sort. */

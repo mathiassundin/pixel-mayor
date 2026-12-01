@@ -845,6 +845,28 @@
       this.s.trash = BM.ExtraSprites.trashBags();
       for (const n of ['crime', 'health', 'trash', 'leak', 'fire']) this.s['icon_' + n] = BM.renderIcon(n, 1);
       this.s.icon_build = BM.renderIcon('cat_service', 1);
+      for (const k of Object.keys(BM.ERRANDS)) this.s[BM.ERRANDS[k].icon] = this._bubble(BM.renderIcon(BM.ERRANDS[k].icon, 1));
+    },
+
+    /** Ljus pratbubbla runt en liten ikon. Spetsen pekar nedåt. */
+    _bubble(icon) {
+      const W = icon.width + 4;
+      const H = icon.height + 4;
+      const out = document.createElement('canvas');
+      out.width = W;
+      out.height = H + 3;
+      const ctx = out.getContext('2d');
+      const m = W >> 1;
+      ctx.fillStyle = '#1b1a24';
+      ctx.fillRect(1, 0, W - 2, H);
+      ctx.fillRect(0, 1, W, H - 2);
+      ctx.fillRect(m - 2, H, 4, 1);
+      ctx.fillRect(m - 1, H + 1, 2, 1);
+      ctx.fillStyle = '#fff6df';
+      ctx.fillRect(1, 1, W - 2, H - 2);
+      ctx.fillRect(m - 1, H - 1, 2, 2);
+      ctx.drawImage(icon, 2, 2);
+      return out;
     },
 
     /** Var huvudentrén syns på ett sammanslaget hus: långsidan (L), kortsidan (R) eller på baksidan (N). */

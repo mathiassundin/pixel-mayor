@@ -66,7 +66,7 @@
       // Vattenrör aktiverar automatiskt den underjordiska vyn
       if (t && t.underground && this.g.viewMode !== 'pipes') this.g.setView('pipes', true);
       else if (t && !t.underground && this.g.viewMode === 'pipes' && this.g.autoPipeView && BM.UNDERGROUND_TOOLS.indexOf(id) < 0) this.g.setView('normal');
-      if (t && BM.TOOLS[id].building !== undefined && this.g.selectedId != null) this.g.clearSelection();
+      if (t && BM.TOOLS[id].building !== undefined && this.g.hasSelection) this.g.clearSelection();
       this.g.hud.setToolInfo(this.toolInfoHTML());
       this.g.refreshToolbar();
       this.g.hud.announce(t ? t.label + ' valt. ' + this.toolHint(true) + this._focusText() : 'Inget verktyg valt.');
