@@ -94,6 +94,7 @@
       if (!t) return '';
       switch (t.mode) {
         case 'line':
+          if (this.tool === 'powerline') return 'Dra för att bygga en ledning. Den kan dras över obebyggda tomter, och tomterna blir kvar.';
           return short ? 'Dra för att bygga en linje.' : 'Dra med musen för att bygga. Högerklick avmarkerar.';
         case 'area':
           if (this.tool === 'district') return 'Dra över ett område för att måla stadsdelen.';
@@ -225,9 +226,10 @@
         if (w.pipe[k]) return { ok: true, skip: true, cost: 0 };
         return { ok: true, cost: inf.cost };
       }
-      // Vägar kan dras över zontomter där inget har byggts ännu
+      // Vägar och kraftledningar kan dras över zontomter där inget har byggts ännu.
+      // Vägen ersätter tomten, men ledningen delar ruta med den tills huset börjar byggas.
       const b = w.buildingAt(x, y);
-      const lot = b && toolId !== 'powerline' && this._emptyLot(b) ? b : null;
+      const lot = b && this._emptyLot(b) ? b : null;
       if (b && !lot) return { ok: false, reason: b.type === 'ruin' ? 'Här ligger en ruin – röj den med bulldozern (X)' : 'Upptaget av en byggnad' };
       if (toolId === 'powerline') {
         if (w.powerLine[k]) return { ok: true, skip: true, cost: 0 };

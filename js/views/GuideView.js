@@ -31,7 +31,7 @@
         icon: 'district',
         html:
           '<p>Husen växer av sig själva när de har el, vatten, god trivsel och det finns efterfrågan. För de högsta nivåerna krävs även skolor. Obebyggda tomter kan bytas till en annan zon eller ersättas av en servicebyggnad eller väg.</p>' +
-          '<p>Du kan måla zoner, även jordbruk, över kraftledningar. När ett hus eller en bondgård byggs på rutan ersätter byggnaden ledningen och för elen vidare. Åkrar får ha ledningar ovanför sig.</p>' +
+          '<p>Du kan måla zoner, även jordbruk, över kraftledningar och dra ledningar över obebyggda tomter och åkrar. När ett hus eller en bondgård byggs på rutan ersätter byggnaden ledningen och för elen vidare. Åkrar får ha ledningar ovanför sig.</p>' +
           '<h4>Inflyttning</h4>' +
           '<p>Nya invånare flyttar in i jämn takt. Takten ökar när folk trivs, det finns jobb och staden växer. Nya bostadshus byggs först när de färdiga börjar fyllas, så fler tomter än staden behöver gör inte att den växer snabbare. Planera hellre kvarteren i lugn och ro.</p>' +
           '<ul><li>Klicka på <strong>Invånare</strong> i toppraden för att se takten, lediga bostäder och vad som bromsar inflyttningen.</li><li>De som förlorar sin bostad vid en brand, en rivning eller ett långt avbrott väntar på en ny och flyttar in före alla andra. Dröjer det länge ger några upp. Du kan alltså bygga om utan att tappa dem direkt.</li></ul>' +
