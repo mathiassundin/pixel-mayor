@@ -46,6 +46,8 @@
     church: [reach('Klockspel', 2200, 25)],
     cemetery: [extend('Minneslund', 1800, 25)],
     busdepot: [{ id: 'garage', name: 'Större busshall', icon: 'up_garage', cost: 7000, upkeep: 120, buses: 2 }],
+    // Busshållplats: fler resenärer får plats och fler hushåll når hållplatsen
+    busstop: [extend('Större väderskydd', 450, 12), reach('Realtidsskylt', 350, 8)],
     // Vatten: båda påbyggnaderna tillsammans dubblar pumpen (240 → 540 m³) och ger tornet 75 % mer (420 → 735 m³)
     pump: [water('motor', 'Starkare pumpmotor', 'bolt', 900, 40, 1.5), water('extra', 'Extra pumpaggregat', 'drop', 1400, 55, 1.5)],
     tower: [water('tank', 'Större tank', 'cat_water', 1800, 70, 1.4), water('booster', 'Tryckstegringsstation', 'up_reach', 1500, 60, 1.25)],

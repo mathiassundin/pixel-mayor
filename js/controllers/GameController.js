@@ -82,7 +82,7 @@
         onPaper: () => this.openPaper(),
         onDecisions: () => this.openDecisions(),
         onMapView: (mode) => this.toggleView(mode),
-        dayCycle: () => this.settings.data.dayCycle || 'day',
+        dayCycle: () => this.settings.data.dayCycle || 'auto',
         onDayCycle: (mode) => {
           this.settings.set('dayCycle', mode);
           this.app.sound.click();
@@ -317,8 +317,8 @@
       }
       this.input.update(dt);
       const gameDt = sim.paused ? 0 : dt * sim.speed;
-      // Dygnsrytm: väljs med en egen knapp i toppraden. Standard är alltid dag.
-      const mode = this.settings.data.dayCycle || 'day';
+      // Dygnsrytm: väljs med en egen knapp i toppraden. Standard är att dag och natt växlar.
+      const mode = this.settings.data.dayCycle || 'auto';
       BM.DayCycle.advance(this.dayClock, dt, sim.speed, sim.paused);
       this.light = BM.DayCycle.light(mode, this.dayClock, sim.season.id, this.renderer.highContrast);
       this.hud.dayLight = mode === 'day' ? null : this.light;

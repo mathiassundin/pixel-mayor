@@ -10,8 +10,8 @@
   const DAYLIGHT = { spring: 0.6, summer: 0.72, autumn: 0.56, winter: 0.44 };
 
   const MODES = [
-    { id: 'day', name: 'Alltid dag', desc: 'Standard. Kartan är alltid ljus.' },
-    { id: 'auto', name: 'Dag och natt växlar', desc: 'Det blir kväll och natt av sig själv. Gatlyktor och fönster tänds, och det är lugnare på gatorna på natten.' },
+    { id: 'auto', name: 'Dag och natt växlar', desc: 'Standard. Det blir kväll och natt av sig själv. Gatlyktor och fönster tänds, och det är lugnare på gatorna på natten.' },
+    { id: 'day', name: 'Alltid dag', desc: 'Kartan är alltid ljus.' },
     { id: 'evening', name: 'Alltid kväll', desc: 'Kvällsljus med tända fönster och gatlyktor hela tiden.' }
   ];
 

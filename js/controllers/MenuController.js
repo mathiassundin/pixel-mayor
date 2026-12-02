@@ -89,7 +89,7 @@
       r.cam.y = c[1] + Math.sin(this.t * 0.037 + 1) * 90;
       // Menyns bakgrundsstad följer också inställningen för dygnsrytm
       BM.DayCycle.advance(this.dayClock, dt, 1, false);
-      const light = BM.DayCycle.light(this.app.settings.data.dayCycle || 'day', this.dayClock, 'summer', r.highContrast);
+      const light = BM.DayCycle.light(this.app.settings.data.dayCycle || 'auto', this.dayClock, 'summer', r.highContrast);
       this.traffic.update(dt * 1.2, dt, this.demo, 900, 0, BM.DayCycle.activity(light, 'car'));
       this.walkers.update(dt * 1.2, dt, this.demo, 900, BM.DayCycle.activity(light, 'walk'));
       r.render(dt, { traffic: this.traffic, walkers: this.walkers, paused: false, speed: 1, light: light });

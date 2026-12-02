@@ -143,7 +143,9 @@
     sp.box(x, y, x1, y1, 0.6, 7, { left: body, right: body, top: Px.MODE.snow ? Px.solid('#e9eff6') : Px.solid('#e9e5dc') });
   }
 
-  function busstop() {
+  /** Busshållplats. u = påbyggnaderna i samma ordning som BM.UPGRADES.busstop: [större väderskydd, realtidsskylt]. */
+  function busstop(u) {
+    const [shelter, display] = u || [];
     const { mk, yard, finish } = h();
     const sp = mk(1, 1, 26);
     yard(sp, 'paved');
@@ -163,8 +165,26 @@
     const sc = sp.p(0.15, 0.78, 14.5);
     sp.buf.set(sc[0] - 1, sc[1], Px.col('#2a5a2a'));
     sp.buf.set(sc[0], sc[1], Px.col('#2a5a2a'));
-    // Papperskorg
-    sp.box(0.75, 0.75, 0.84, 0.84, 0, 3, { left: Px.solid('#3d8a3a'), right: Px.solid('#3d8a3a', 0.7), top: Px.solid('#2a2a2a') });
+    // Större väderskydd: ett tak på två stolpar med en bänk till
+    if (shelter) {
+      for (const x of [0.42, 0.86]) sp.line3([x, 0.66, 0], [x, 0.66, 8], Px.col('#5b6168'));
+      sp.box(0.38, 0.52, 0.9, 0.7, 8, 9, { left: Px.solid('#3c95e0', 0.95), right: Px.solid('#3c95e0', 0.7), top: Px.MODE.snow ? Px.solid('#eef3f8') : Px.solid('#5ab0f0') });
+      bench(sp, 0.5, 0.56, true);
+    }
+    // Realtidsskylt: svart tavla med orange text på en stolpe
+    if (display) {
+      sp.line3([0.92, 0.3, 0], [0.92, 0.3, 13], Px.col('#4a4f56'));
+      // Två rader orange text innanför en mörk ram, på båda sidorna
+      const board = (s, t, len, H) => {
+        const inside = s > 0.8 && s < len - 0.8 && t > 0.8 && t < H - 0.8;
+        const text = inside && (Math.floor(t) === 1 || Math.floor(t) === 3) && Math.floor(s * 1.5) % 3 !== 2;
+        return Px.col(text ? '#ffa23a' : '#1c1f24');
+      };
+      sp.box(0.84, 0.2, 0.98, 0.4, 10, 15, { left: board, right: board, top: Px.solid('#2a2e34') });
+    } else {
+      // Papperskorg
+      sp.box(0.75, 0.75, 0.84, 0.84, 0, 3, { left: Px.solid('#3d8a3a'), right: Px.solid('#3d8a3a', 0.7), top: Px.solid('#2a2a2a') });
+    }
     return finish(sp);
   }
 
@@ -711,6 +731,6 @@
     tree: tree,
     parts: { tree, path, bench, lamp, flowerBed },
     // Ritas av StationSprites med och utan påbyggnader
-    upgradable: { busdepot }
+    upgradable: { busdepot, busstop }
   };
 })();

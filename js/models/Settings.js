@@ -15,7 +15,7 @@
     largeText: false,
     announceVehicles: true,
     singleKeys: true,
-    dayCycle: 'day', // 'day' = alltid dag, 'auto' = dag och natt växlar, 'evening' = alltid kväll
+    dayCycle: 'auto', // 'auto' = dag och natt växlar (standard), 'day' = alltid dag, 'evening' = alltid kväll
     lastMapType: 'river',
     lastSize: 108
   };
@@ -23,8 +23,11 @@
   BM.Settings = {
     data: JSON.parse(JSON.stringify(DEFAULTS)),
     _listeners: [],
-    /** Har användaren själv valt högkontrast/animationer? Annars följer vi operativsystemet. */
-    explicit: { highContrast: false, reducedMotion: false },
+    /**
+     * Har användaren själv valt högkontrast, animationer eller dygnsrytm? Annars följer vi operativsystemet
+     * respektive standardvärdet.
+     */
+    explicit: { highContrast: false, reducedMotion: false, dayCycle: false },
 
     load() {
       try {
@@ -33,7 +36,9 @@
           const parsed = JSON.parse(raw);
           this.data = Object.assign(JSON.parse(JSON.stringify(DEFAULTS)), parsed);
           this.data.sound = Object.assign({}, DEFAULTS.sound, parsed.sound || {});
-          this.explicit = Object.assign({ highContrast: false, reducedMotion: false }, parsed._explicit || {});
+          this.explicit = Object.assign({ highContrast: false, reducedMotion: false, dayCycle: false }, parsed._explicit || {});
+          // Den som inte själv har valt dygnsrytm får standardvärdet, även om ett äldre standardvärde är sparat
+          if (!this.explicit.dayCycle) this.data.dayCycle = DEFAULTS.dayCycle;
         }
       } catch (e) {
         this.data = JSON.parse(JSON.stringify(DEFAULTS));
