@@ -545,6 +545,9 @@
       else if (cost > 0 || (def && def.unique)) costTxt = BM.formatMoney(cost);
       const built = costTxt === 'Byggt';
       if (lock && !built) costTxt = 'Låst';
+      // Driftskostnaden per månad syns direkt under priset
+      const upkeep = def && !built ? BM.monthlyUpkeep(def.id, sim) : 0;
+      const upTxt = upkeep > 0 ? BM.formatMoney(upkeep) + '/mån' : '';
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'tool-btn' + (active ? ' active' : '') + (toolId === 'bulldozer' ? ' danger' : '') + (built ? ' built' : lock ? ' locked' : '') + (toolId === this.pointTool ? ' guide-target' : '');
@@ -554,12 +557,13 @@
       const shortcut = toolId === 'bulldozer' ? ' (X)' : '';
       // Produktion/kapacitet visas redan innan byggnaden väljs (tooltip och skärmläsare)
       const facts = def ? BM.buildingFacts(t.building, sim) : [];
-      b.setAttribute('aria-label', t.label + (costTxt ? ', ' + costTxt.replace('kr/ruta', 'kronor per ruta') : '') + shortcut + (lock ? '. ' + lock : '') + (facts.length ? '. ' + facts.slice(0, 2).join('. ') : ''));
+      b.setAttribute('aria-label', t.label + (costTxt ? ', ' + costTxt.replace('kr/ruta', 'kronor per ruta') : '') + (upTxt ? ', drift ' + BM.formatMoney(upkeep) + ' i månaden' : '') + shortcut + (lock ? '. ' + lock : '') + (facts.length ? '. ' + facts.slice(0, 2).join('. ') : ''));
       b.innerHTML =
         '<img class="tool-img" src="' + this.sp.toolIcon(toolId) + '" alt="" aria-hidden="true"><span class="tool-label">' + esc((def && def.menu) || t.label) + '</span>' +
         (costTxt ? '<span class="tool-cost">' + esc(costTxt) + '</span>' : '') +
+        (upTxt ? '<span class="tool-upkeep">+' + esc(upTxt) + '</span>' : '') +
         (lock ? '<img class="lock-badge px-icon" src="' + BM.iconURL(built ? 'check' : 'lock', 2) + '" alt="" aria-hidden="true">' : '');
-      b.title = t.label + (costTxt ? ' – ' + costTxt : '') + (facts.length ? '\n' + facts.join('\n') : '') + (lock ? '\n' + lock : '');
+      b.title = t.label + (costTxt ? ' – ' + costTxt : '') + (upTxt ? '\nDriftskostnad ' + upTxt : '') + (facts.length ? '\n' + facts.join('\n') : '') + (lock ? '\n' + lock : '');
       b.addEventListener('click', () => this.h.onTool(toolId));
       return b;
     }

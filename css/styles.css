@@ -1141,6 +1141,23 @@ body.hc .upg .btn.upg-ready {
   font-size: 11px;
   color: var(--gold);
 }
+/* Driftskostnad per månad under priset */
+.tool-upkeep {
+  font-size: 11px;
+  line-height: 1;
+  color: #ffb3a0;
+}
+.tool-btn.locked .tool-upkeep {
+  display: none;
+}
+.tool-run {
+  color: #ffb3a0;
+  font-weight: 700;
+}
+body.hc .tool-upkeep,
+body.hc .tool-run {
+  color: #ff8a80;
+}
 .rci {
   display: flex;
   gap: 4px;

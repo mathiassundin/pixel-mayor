@@ -124,7 +124,8 @@
         const d = this.sim.districtById(this.sim.activeDistrict);
         costTxt = this.tool === 'district' && d ? d.name + ' · ' + BM.profileById(d.profile).name : 'gratis';
       } else costTxt = BM.formatMoney(cost) + (t.farm ? '/ruta' : '');
-      let html = '<strong>' + BM.esc(t.label) + '</strong> <span class="gold">(' + BM.esc(costTxt) + ')</span> <span class="muted">· ' + this.toolHint() + '</span>';
+      const upkeep = t.building ? BM.monthlyUpkeep(t.building, this.sim) : 0;
+      let html = '<strong>' + BM.esc(t.label) + '</strong> <span class="gold">(' + BM.esc(costTxt) + ')</span>' + (upkeep > 0 ? ' <span class="tool-run">Drift ' + BM.formatMoney(upkeep) + '/mån</span>' : '') + ' <span class="muted">· ' + this.toolHint() + '</span>';
       if (this.tool === 'buyland') {
         const owned = this.world.ownedCount();
         const max = BM.Milestones.maxSectors(this.sim);
@@ -411,7 +412,7 @@
           const affordable = this.sim.canAfford(def.cost);
           if (!c.ok) this.g.hud.showCursorTip(pointer.x, pointer.y, BM.esc(c.reason), true);
           else if (!affordable) this.g.hud.showCursorTip(pointer.x, pointer.y, 'Inte tillräckligt med pengar', true);
-          else this.g.hud.showCursorTip(pointer.x, pointer.y, BM.esc(def.name) + ' · <span class="gold">' + BM.formatMoney(def.cost) + '</span>' + cover + (c.lots.length ? ' · ersätter ' + (c.lots.length === 1 ? 'en obebyggd tomt' : c.lots.length + ' obebyggda tomter') : ''));
+          else this.g.hud.showCursorTip(pointer.x, pointer.y, BM.esc(def.name) + ' · <span class="gold">' + BM.formatMoney(def.cost) + '</span>' + (BM.monthlyUpkeep(t.building, this.sim) > 0 ? ' · drift ' + BM.formatMoney(BM.monthlyUpkeep(t.building, this.sim)) + '/mån' : '') + cover + (c.lots.length ? ' · ersätter ' + (c.lots.length === 1 ? 'en obebyggd tomt' : c.lots.length + ' obebyggda tomter') : ''));
         }
       } else if (t.mode === 'sector') {
         this.r.preview = null;

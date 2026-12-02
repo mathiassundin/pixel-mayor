@@ -279,6 +279,18 @@
     return 0;
   };
 
+  /**
+   * Vad en ny byggnad kostar i drift per månad, så som budgeten räknar.
+   * Service och skolor blir billigare med stadshusets och besluten effekter (se Civic.serviceCost).
+   */
+  BM.monthlyUpkeep = function (type, sim) {
+    const def = BM.BUILDINGS[type];
+    if (!def || def.growable) return 0;
+    const up = def.upkeep || 0;
+    if (sim && def.cat !== 'civic' && (def.kind === 'service' || def.kind === 'edu')) return Math.round(BM.Civic.serviceCost(sim, up));
+    return up;
+  };
+
   /** Ger serviceradie/kapacitet för en byggnad på en viss nivå. */
   BM.serviceCapacity = function (def, level) {
     const c = def.service.capacity;
