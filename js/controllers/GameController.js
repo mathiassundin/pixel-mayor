@@ -183,6 +183,7 @@
       r.showDistricts = false;
       this.hud.setDistrictView(false);
       this.hud.clearPops();
+      this._paperPopAt = null; // månaden då tidningens notis senast visades
       this.hud.setMilestoneBadge(false);
       if (camera && isFinite(camera.x)) {
         r.cam.x = camera.x;
@@ -206,8 +207,15 @@
       // Borgmästarens beslut och lokaltidningen
       sim.on('decision', (e) => this.onDecision(e.first));
       sim.on('election', (res) => this.showElection(res));
-      // Varje nytt nummer glider in som en mellanstor notis med förstasidans rubrik. Stora nyheter syns längre.
+      // Nya nummer glider in som en mellanstor notis med förstasidans rubrik: alltid vid stora nyheter, annars högst
+      // var tredje månad. Övriga månader gungar bara tidningsknappen till, så att det inte blir för många notiser.
       sim.on('paper', (ed) => {
+        const now = ed.year * 12 + ed.month;
+        if (!ed.big && this._paperPopAt != null && now - this._paperPopAt < 3) {
+          this.hud.nudge('btn-paper');
+          return;
+        }
+        this._paperPopAt = now;
         const a = ed.articles[0];
         const more = ed.articles.length - 1;
         this.hud.popCard({
