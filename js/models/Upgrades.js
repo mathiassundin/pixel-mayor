@@ -6,13 +6,16 @@
   /**
    * Påbyggnader per byggnadstyp. Ordningen styr vilken bild som visas (se StationSprites), så nya läggs till sist.
    * cost = pris, upkeep = extra driftskostnad per månad.
-   * radius, capacity, speed = faktor mot grundbyggnaden. vehicles = extra fordon per rubrik. buses = extra bussar.
+   * radius, capacity, speed, water, power, pollution = faktor mot grundbyggnaden (water = vattenproduktion, power = elproduktion).
+   * vehicles = extra fordon per rubrik. buses = extra bussar. needs = påbyggnaden som måste vara byggd först.
    * level = våningen som byggs på en skola. Våningarna byggs i ordning och sparas i byggnadens nivå (b.level).
    */
   const antenna = (name, cost, upkeep) => ({ id: 'antenna', name: name, icon: 'up_antenna', cost: cost, upkeep: upkeep, radius: 1.25, speed: 1.25 });
   const garage = (name, cost, upkeep, vehicles) => ({ id: 'garage', name: name, icon: 'up_garage', cost: cost, upkeep: upkeep, vehicles: vehicles });
   const extend = (name, cost, upkeep) => ({ id: 'extend', name: name, icon: 'up_floor', cost: cost, upkeep: upkeep, capacity: 1.5 });
   const reach = (name, cost, upkeep) => ({ id: 'reach', name: name, icon: 'up_reach', cost: cost, upkeep: upkeep, radius: 1.25 });
+  const water = (id, name, icon, cost, upkeep, factor) => ({ id: id, name: name, icon: icon, cost: cost, upkeep: upkeep, water: factor });
+  const power = (id, name, icon, cost, upkeep, factor, more) => Object.assign({ id: id, name: name, icon: icon, cost: cost, upkeep: upkeep, power: factor }, more);
 
   /** Våningar på en skola. Varje våning ger lika många platser som bottenvåningen för halva driftskostnaden. */
   const floors = (type, costs) => {
@@ -42,6 +45,13 @@
     church: [reach('Klockspel', 2200, 25)],
     cemetery: [extend('Minneslund', 1800, 25)],
     busdepot: [{ id: 'garage', name: 'Större busshall', icon: 'up_garage', cost: 7000, upkeep: 120, buses: 2 }],
+    // Vatten: båda påbyggnaderna tillsammans dubblar pumpen (240 → 540 m³) och ger tornet 75 % mer (420 → 735 m³)
+    pump: [water('motor', 'Starkare pumpmotor', 'bolt', 900, 40, 1.5), water('extra', 'Extra pumpaggregat', 'drop', 1400, 55, 1.5)],
+    tower: [water('tank', 'Större tank', 'cat_water', 1800, 70, 1.4), water('booster', 'Tryckstegringsstation', 'up_reach', 1500, 60, 1.25)],
+    // El (inte vind och sol): kol 60 → 117 MW, vattenkraft 32 → 62 MW, kärnkraft 170 → 510 MW med alla påbyggnader
+    coal: [power('boiler', 'Andra pannan', 'fire', 6000, 240, 1.5, { pollution: 1.3 }), power('turbine', 'Ny turbinhall', 'bolt', 5000, 160, 1.3)],
+    hydro: [power('turbines', 'Fler turbiner', 'bolt', 6000, 160, 1.5), power('dam', 'Högre damm', 'cat_water', 5000, 120, 1.3)],
+    nuclear: [power('reactor2', 'Andra reaktorn', 'bolt', 55000, 1400, 2), power('reactor3', 'Tredje reaktorn', 'bolt', 55000, 1400, 1.5, { needs: 'reactor2' })],
     preschool: floors('preschool', [1200, 1500]),
     primary: floors('primary', [3000, 3600]),
     secondary: floors('secondary', [4800, 5800]),
@@ -81,8 +91,9 @@
       return out;
     },
 
-    /** Våningen som måste byggas före den här, eller null. */
+    /** Våningen eller påbyggnaden som måste byggas före den här, eller null. */
     _missing(b, u) {
+      if (u.needs) return this.has(b, u.needs) ? null : this.list(b.type).find((x) => x.id === u.needs) || null;
       return u.level > b.level + 1 ? this.list(b.type).find((x) => x.level === u.level - 1) : null;
     },
     /** Nästa våning som kan byggas på en skola, eller null när alla är byggda. */
@@ -92,6 +103,18 @@
 
     _factor(b, key) {
       return this.owned(b).reduce((f, u) => f * (u[key] || 1), 1);
+    },
+    /** Elproduktionens faktor från påbyggnader på ett kraftverk (1 utan påbyggnader). */
+    powerFactor(b) {
+      return this._factor(b, 'power');
+    },
+    /** Utsläppens faktor från påbyggnader (1 utan påbyggnader). */
+    pollutionFactor(b) {
+      return this._factor(b, 'pollution');
+    },
+    /** Hur mycket vatten en vattenpump eller ett vattentorn ger, med påbyggnader (m³/mån). */
+    waterOut(b) {
+      return Math.round((BM.BUILDINGS[b.type].waterOut || 0) * this._factor(b, 'water'));
     },
     /** Räckvidd före avgifternas inverkan. */
     radius(b) {
@@ -128,6 +151,9 @@
       if (u.speed) out.push('fordonen kör ' + Math.round((u.speed - 1) * 100) + ' % snabbare');
       if (u.radius) out.push('räckvidd ' + pct(u.radius));
       if (u.capacity) out.push('kapacitet ' + pct(u.capacity));
+      if (u.water) out.push('vattenproduktion ' + pct(u.water));
+      if (u.power) out.push('elproduktion ' + pct(u.power));
+      if (u.pollution) out.push('utsläpp ' + pct(u.pollution));
       for (const label in u.vehicles || {}) {
         const n = u.vehicles[label];
         out.push('+' + n + ' ' + (n === 1 ? BM.VEHICLE_KINDS[BM.VEHICLE_LABELS[label]].name : label).toLowerCase());
@@ -193,7 +219,7 @@
       const svc = BM.BUILDINGS[b.type].service;
       // En våning jämförs med våningen under, även om den inte är byggd ännu
       const missing = this._missing(b, u);
-      const now = missing ? Object.assign({}, b, { level: u.level - 1 }) : b;
+      const now = missing ? (u.needs ? this._with(b, missing) : Object.assign({}, b, { level: u.level - 1 })) : b;
       const as = this._with(now, u);
       const num = BM.formatNumber;
       const rows = [];
@@ -201,6 +227,25 @@
       const out = { id: id, name: u.name, radius: null, homes: [], tiles: [], rows: rows };
       const plus = (n, unit, from, to) => '+' + num(n) + (unit ? ' ' + unit : '') + ' (' + num(from) + ' → ' + num(to) + ')';
       if (missing) row('Kräver först', missing.name, false);
+      if (u.power) {
+        const def = BM.BUILDINGS[b.type];
+        const from = def.produce * this.powerFactor(now);
+        const to = def.produce * this.powerFactor(as);
+        row('Elproduktion', '+' + BM.formatDec(to - from) + ' MW (' + BM.formatDec(from) + ' → ' + BM.formatDec(to) + ')');
+        if (def.eduReq) row('Utbildning', 'Full effekt kräver ' + Math.round(def.eduReq * 100) + ' % utbildningsnivå, precis som verket i övrigt', sim.stats.education >= def.eduReq);
+        if (u.pollution) row('Utsläpp', '+' + Math.round((u.pollution - 1) * 100) + ' % runt kraftverket', false);
+        const p = sim.stats.power;
+        row('Elnätet nu', BM.formatDec(p.demand) + ' av ' + BM.formatDec(p.supply) + ' MW används', p.demand >= p.supply * 0.8);
+        return out;
+      }
+      if (u.water) {
+        const from = this.waterOut(now);
+        const to = this.waterOut(as);
+        row('Vattenproduktion', plus(to - from, 'm³/mån', from, to));
+        const wt = sim.stats.water;
+        row('Vattennätet nu', num(wt.demand) + ' av ' + num(wt.supply) + ' m³ används', wt.demand >= wt.supply * 0.8);
+        return out;
+      }
       if (u.buses) {
         const from = this.buses(b);
         row('Bussar', plus(u.buses, '', from, from + u.buses));
@@ -307,7 +352,10 @@
         sim.notify('upgrade', BM.BUILDINGS[b.type].name + ' har byggts ut: ' + u.name.toLowerCase() + '. ' + this.effects(u) + '.', b.x, b.y);
         sim.emit('upgraded', { b: b, upgrade: u });
       }
-      if (done) sim.refreshServices();
+      if (done) {
+        sim.markNetworksDirty();
+        sim.refreshServices();
+      }
     }
   };
 })();

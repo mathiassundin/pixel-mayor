@@ -379,24 +379,35 @@
   }
 
   /* ======================= AVANCERADE VERK ======================= */
-  function hydro() {
+  /** Vattenkraftverk. u = påbyggnaderna i samma ordning som BM.UPGRADES.hydro: [fler turbiner, högre damm]. */
+  function hydro(u) {
+    const [turbines, high] = u || [];
     const { mk, yard, finish } = h();
-    const sp = mk(2, 2, 34);
+    const sp = mk(2, 2, 38);
     yard(sp, 'concrete');
+    const D = high ? 9 : 6;
     const dam = (s, t, len, H, px, py, side) => {
       const gate = Math.floor(s / 4) % 2 === 1 && t < 5;
       if (gate) return Px.col((Math.floor(t + s) % 3 === 0 ? '#e8f6ff' : '#5fb2f0'), L[side]);
       return Px.shadeD(Px.hex('#b8b4aa'), L[side] * (Math.floor(t) % 3 === 0 ? 0.9 : 1), px, py);
     };
-    sp.box(0.06, 0.06, 1.94, 1.94, 0, 6, { left: dam, right: dam, top: Px.flatRoof('#a19d94', '#c9c5bc') });
+    sp.box(0.06, 0.06, 1.94, 1.94, 0, D, { left: dam, right: dam, top: Px.flatRoof('#a19d94', '#c9c5bc') });
     const hall = W({ base: '#d8d4c8', windows: { rows: [3], w: 2, h: 6, gap: 3, margin: 2, glass: '#4b6d8e' } });
-    sp.box(0.3, 0.3, 1.5, 1.2, 6, 18, { left: hall, right: hall });
-    sp.gableX(0.3, 0.3, 1.5, 1.2, 18, 5, 0.04, R('#3f6c9a', { flatMetal: true }), W({ base: '#d8d4c8' }));
-    for (const y of [1.35, 1.55, 1.75]) sp.box(0.4, y, 1.7, y + 0.1, 6, 8, { left: Px.solid('#2f8ad8'), right: Px.solid('#2f8ad8', 0.7), top: Px.solid('#5fb2f0') });
+    sp.box(0.3, 0.3, 1.5, 1.2, D, D + 12, { left: hall, right: hall });
+    sp.gableX(0.3, 0.3, 1.5, 1.2, D + 12, 5, 0.04, R('#3f6c9a', { flatMetal: true }), W({ base: '#d8d4c8' }));
+    // Fler turbiner: ett turbinhus till och ett tilloppsrör till
+    if (turbines) {
+      const t2 = W({ base: '#c9d3dc', windows: { rows: [3], w: 2, h: 4, gap: 3, margin: 1.5, glass: '#4b6d8e' } });
+      sp.box(1.55, 0.3, 1.9, 1.2, D, D + 9, { left: t2, right: t2, top: Px.flatRoof('#3f6c9a', '#8fb0d0') });
+    }
+    const pipes = turbines ? [1.3, 1.46, 1.62, 1.78] : [1.35, 1.55, 1.75];
+    for (const y of pipes) sp.box(0.4, y, 1.7, y + 0.1, D, D + 2, { left: Px.solid('#2f8ad8'), right: Px.solid('#2f8ad8', 0.7), top: Px.solid('#5fb2f0') });
     return finish(sp);
   }
 
-  function nuclear() {
+  /** Kärnkraftverk. u = påbyggnaderna i samma ordning som BM.UPGRADES.nuclear: [andra reaktorn, tredje reaktorn]. */
+  function nuclear(u) {
+    const [r2, r3] = u || [];
     const { mk, yard, finish } = h();
     const sp = mk(3, 3, 92);
     yard(sp, 'concrete');
@@ -412,15 +423,20 @@
         return Px.shadeD(Px.hex('#e4e2dc'), f, px, py);
       });
     }
-    // Reaktorbyggnad med kupol
-    sp.cylinder(2.15, 1.05, 8, 0, 22, (t, hh, px, py, top) => (top ? null : Px.shadeD(Px.hex('#c9cdd2'), 1.1 - (t + 1) * 0.22, px, py)));
-    for (let k = 0; k <= 8; k++) {
-      const rr = 8 * Math.sqrt(1 - (k / 8) * (k / 8));
-      const c = sp.p(2.15, 1.05, 22 + k);
-      sp.buf.ellipse(c[0] + 0.5, c[1] + 0.5, Math.max(0.6, rr + 0.5), Math.max(0.4, rr / 2 + 0.5), (dx, dy, px, py) => Px.shadeD(Px.hex('#d9dde1'), 1.12 - dx * 0.25 - dy * 0.1, px, py));
-    }
+    // Reaktorbyggnader med kupol. Andra och tredje reaktorn står bakom och framför den första.
+    const reactor = (x, y, r, hgt) => {
+      sp.cylinder(x, y, r, 0, hgt, (t, hh, px, py, top) => (top ? null : Px.shadeD(Px.hex('#c9cdd2'), 1.1 - (t + 1) * 0.22, px, py)));
+      for (let k = 0; k <= r; k++) {
+        const rr = r * Math.sqrt(1 - (k / r) * (k / r));
+        const c = sp.p(x, y, hgt + k);
+        sp.buf.ellipse(c[0] + 0.5, c[1] + 0.5, Math.max(0.6, rr + 0.5), Math.max(0.4, rr / 2 + 0.5), (dx, dy, px, py) => Px.shadeD(Px.hex('#d9dde1'), 1.12 - dx * 0.25 - dy * 0.1, px, py));
+      }
+    };
+    if (r2) reactor(2.45, 0.35, 7, 20);
+    reactor(2.15, 1.05, 8, 22);
     const hall = W({ base: '#b9c2c9', corrugated: true, windows: { rows: [10], w: 3, h: 3, gap: 3, margin: 2 } });
     sp.box(1.3, 1.75, 2.85, 2.85, 0, 16, { left: hall, right: hall, top: Px.flatRoof('#7d858c', '#c9cfd4') });
+    if (r3) reactor(0.62, 2.3, 7, 20);
     const mesh = (s, t, len, H, px, py, side) => (Math.floor(s) % 3 === 0 || t > H - 1 ? Px.col('#9aa0a8', L[side]) : null);
     sp.wallL(0.02, 2.98, 2.98, 0, 4, mesh);
     sp.wallR(0.02, 2.98, 2.98, 0, 4, mesh);
@@ -483,6 +499,6 @@
     emoji: emoji,
     parts: { vehicle },
     // Ritas av StationSprites med och utan påbyggnader
-    upgradable: { church, cemetery }
+    upgradable: { church, cemetery, hydro, nuclear }
   };
 })();

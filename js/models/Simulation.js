@@ -40,6 +40,8 @@
       this.events = BM.Events.normalize(meta.events, world);
       this.fleet = new BM.Fleet(this);
       this.loans = BM.Loans.normalize(meta.loans);
+      // Lån som numera låses upp vid en tidigare milstolpe blir tillgängliga i äldre städer
+      if (BM.Loans.isOpen(this)) BM.Loans.unlockReached(this);
       this.onboarding = BM.Onboarding.normalize(meta.onboarding);
       this.people = BM.Population.normalize(meta.people) || BM.Population.create();
       // Nya städer börjar med några nybyggare som väntar på de första husen
@@ -276,7 +278,7 @@
       if (b.type === 'wind') out *= BM.mapTypeById(this.mapType).windBonus * BM.Weather.windFactor(this.weather);
       if (b.type === 'solar') out *= BM.Weather.solarFactor(this.weather, this.season.id);
       if (def.eduReq) out *= BM.Services.knowledgeEff(this, def);
-      return out;
+      return out * BM.Upgrades.powerFactor(b);
     }
 
     computePower() {
@@ -536,7 +538,7 @@
         if (def.needsShore && !w.waterAdjacent(b.x, b.y, b.w, b.h)) continue;
         const t = touchNet(b);
         if (t.found >= 0) {
-          nets[t.found].supply += def.waterOut;
+          nets[t.found].supply += BM.Upgrades.waterOut(b);
           for (const s of t.starts) nets[t.found].starts.push(s);
           b._wn = t.found;
         }
@@ -680,7 +682,7 @@
           p = BM.levelStats(b).pollution * polFx;
           r = 5;
         } else if (def.pollution) {
-          p = def.pollution * polFx;
+          p = def.pollution * polFx * BM.Upgrades.pollutionFactor(b);
           r = def.pollutionRadius || 6;
         } else if (def.growable && def.kind === 'res' && pop > 300 && b.level > 0 && b.cov && (b.cov.garbage || 0) < 0.5) {
           // Utebliven sophämtning ger lokal nedskräpning
@@ -1073,7 +1075,7 @@
         else if (def.kind === 'service' || def.kind === 'edu') B.upService += BM.Civic.serviceCost(this, (def.upkeep || 0) + extra);
         else if (def.kind === 'transit') B.upTransit += (def.upkeep || 0) + extra + (b.line ? b.line.buses * BM.BUS_UPKEEP : 0);
         else if (def.kind === 'leisure') B.upLeisure += def.upkeep || 0;
-        else B.upBuild += def.upkeep || 0;
+        else B.upBuild += (def.upkeep || 0) + extra;
         if (def.service && b.constr === 0) {
           const svc = def.service;
           if (svc.key === 'garbage') B.utilGarbage += (b.served || 0) * tx.utilities.garbage * use.garbage;
@@ -1187,7 +1189,7 @@
       const shortWater = wt.supply > 0 && wt.demand > wt.supply;
       if (shortWater && this.cooldowns.waterShort === 0) {
         const b = findBld((b) => !b.watered && b.constr === 0 && BM.BUILDINGS[b.type].growable && b.level > 0);
-        this.notify('water', 'Vattenbrist! Trycket i rörnätet är bara ' + Math.round(wt.pressure * 100) + ' %. Bygg fler vattenpumpar eller vattentorn.', b ? b.x : null, b ? b.y : null);
+        this.notify('water', 'Vattenbrist! Trycket i rörnätet är bara ' + Math.round(wt.pressure * 100) + ' %. Bygg fler vattenpumpar eller vattentorn, eller bygg ut de du har (klicka på dem).', b ? b.x : null, b ? b.y : null);
         this.cooldowns.waterShort = 120;
       } else if (!shortWater && wt.unwatered >= 4 && this.cooldowns.water === 0) {
         const b = findBld((b) => !b.watered && b.constr === 0 && BM.BUILDINGS[b.type].growable && b.level > 0);

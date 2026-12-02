@@ -433,7 +433,7 @@
       const debt = sim.loans.active.reduce((s, l) => s + l.remaining, 0);
       const tile = (k, v, cls) => '<div class="stat-tile"><span class="st-label">' + k + '</span><span class="st-value ' + (cls || '') + '">' + v + '</span></div>';
       let html =
-        '<p class="muted">Lånen betalas av automatiskt varje månad med amortering och ränta. Du kan ha ett lån av varje typ, högst ' + Ln.MAX_ACTIVE + ' samtidigt. När ett lån är betalt kan du ta det igen.</p>' +
+        '<p class="muted">Lånen betalas av automatiskt varje månad med amortering och ränta. Du kan ha ett lån av varje typ, högst ' + Ln.MAX_ACTIVE + ' samtidigt. Det du har betalat av på ett lån kan du låna igen, och när ett lån är betalt kan du ta det på nytt.</p>' +
         '<div class="tiles">' + tile('Aktiva lån', sim.loans.active.length + ' av ' + Ln.MAX_ACTIVE) + tile('Kvarvarande skuld', money(debt), debt ? 'bad' : '') + tile('Nästa amortering', money(cost.amort)) + tile('Nästa ränta', money(cost.interest)) + tile('Kassa', money(sim.cash), sim.cash < 0 ? 'bad' : '') + '</div>' +
         '<ul class="loan-list">';
       const target = this.pointLoan ? BM.LOANS.find((l) => !Ln.blocked(sim, l.id)) : null;
@@ -451,8 +451,15 @@
             '<p><strong>' + money(loan.remaining) + '</strong> kvar av ' + money(def.amount) + ' · ' + left + (left === 1 ? ' månad' : ' månader') + ' kvar</p>' +
             '<span class="meter wide" role="meter" aria-label="Avbetalat" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + done + '"><span class="good" style="width:' + done + '%"></span></span> <span>' + done + ' % avbetalat</span>' +
             '<p class="muted">Nästa månad: ' + money(pay.amort) + ' i amortering och ' + money(pay.interest) + ' i ränta (' + Math.round(def.rate * 100) + ' % per år). Betald ränta hittills: ' + money(loan.interest) + '.</p>' +
-            '<button type="button" class="btn" data-pay="' + def.id + '"' + (sim.cash < loan.remaining ? ' aria-disabled="true"' : '') + '>Betala av resterande skuld (' + money(loan.remaining) + ')</button>' +
-            (sim.cash < loan.remaining ? '<p class="muted small">Kassan räcker inte för att lösa lånet just nu.</p>' : '');
+            '<div class="loan-actions">' +
+            (Ln.topUpRoom(sim, def.id) > 0 ? '<button type="button" class="btn btn-primary" data-more="' + def.id + '">Låna ' + money(Ln.topUpRoom(sim, def.id)) + ' till</button>' : '') +
+            // Grön när kassan räcker. Annars röd och streckad, och texten säger hur mycket som saknas (inte bara färgen).
+            (sim.cash >= loan.remaining
+              ? '<button type="button" class="btn loan-pay ready" data-pay="' + def.id + '">Betala av resterande skuld (' + money(loan.remaining) + ')</button>'
+              : '<button type="button" class="btn loan-pay poor" data-pay="' + def.id + '" aria-disabled="true" aria-label="Betala av resterande skuld, ' + money(loan.remaining) + '. Går inte just nu: kassan saknar ' + money(Math.ceil(loan.remaining - Math.max(0, sim.cash))) + '.">' + BM.iconImg('lock') + ' Betala av skulden · saknas ' + money(Math.ceil(loan.remaining - Math.max(0, sim.cash))) + '</button>') +
+            '</div>' +
+            (Ln.topUpRoom(sim, def.id) > 0 ? '<p class="muted small">Låna till: skulden blir åter ' + money(def.amount) + ' med samma avbetalning per månad, så lånet löper ' + Math.ceil(def.amount / Math.ceil(def.amount / def.months)) + ' månader till.</p>' : '') +
+            (sim.cash < loan.remaining ? '<p class="muted small">Du kan betala av hela skulden när kassan räcker till ' + money(loan.remaining) + '.</p>' : '');
         } else {
           html +=
             '<p>' + esc(def.desc) + '</p><p><strong>' + money(def.amount) + '</strong> på ' + def.months + ' månader · ' + Math.round(def.rate * 100) + ' % ränta per år</p>' +
@@ -463,6 +470,20 @@
       }
       p.innerHTML = html + '</ul>';
       p.addEventListener('click', (e) => {
+        const more = e.target.closest('[data-more]');
+        if (more) {
+          const id = more.dataset.more;
+          const sum = Ln.topUpRoom(sim, id);
+          if (Ln.topUp(sim, id)) {
+            this.g.sound.coin();
+            this.g.hud.announce(Ln.byId(id).name + ' har utökats med ' + money(sum) + '.');
+            this.g.refreshHud();
+            this.show('loans', false);
+            const next = this.node.querySelector('[data-pay="' + id + '"]');
+            if (next) next.focus();
+          }
+          return;
+        }
         const b = e.target.closest('[data-take], [data-pay]');
         if (!b) return;
         const take = b.dataset.take;

@@ -20,7 +20,7 @@
           '<ol class="gd-steps">' +
           '<li><strong>Dra en väg</strong> under ' + path('Vägar') + '. Nästan alla byggnader måste ligga intill en väg, men zoner får vara två rutor djupa. Över vatten blir vägen automatiskt en bro.</li>' +
           '<li><strong>Bygg ett kraftverk</strong> under ' + path('El') + '. Elen sprids mellan byggnader som ligger inom 1–2 rutor från varandra. Längre sträckor klarar du med kraftledningar, som också når husen på andra sidan vägen. Kontrollera elnätet i el-vyn (E).</li>' +
-          '<li><strong>Ordna vatten</strong> under ' + path('Vatten') + '. Sätt en vattenpump vid vatten, eller ett vattentorn med el. Dra sedan rör i den underjordiska vyn (V). Byggnader får vatten inom 2 rutor från ett rör med vattenflöde.</li>' +
+          '<li><strong>Ordna vatten</strong> under ' + path('Vatten') + '. Sätt en vattenpump vid vatten, eller ett vattentorn med el. Pumpar och torn kan byggas ut för mer vatten, och kol-, vatten- och kärnkraftverk kan byggas ut för mer el, och från milstolpen ' + BM.MILESTONES[BM.BUILDINGS.pump_l.unlock - 1].name + ' finns en stor vattenpump som ger lika mycket som sex vanliga. Dra sedan rör i den underjordiska vyn (V). Byggnader får vatten inom 2 rutor från ett rör med vattenflöde.</li>' +
           '<li><strong>Måla bostäder</strong> under ' + path('Zoner') + ', och butiker och industri intill. De byggs när de första invånarna har flyttat in.</li>' +
           '<li><strong>Nå milstolpar</strong> (K). De ger statsbidrag, nya byggnader och rätt att köpa mer mark (L).</li>' +
           '</ol><p class="gd-tip">Håll muspekaren över en byggnad i menyn för att se vad den producerar och hur många hus den räcker till.</p>'
@@ -85,7 +85,7 @@
           '<p>Varje månad får staden skatter, avgifter och taxor, och betalar drift för allt du har byggt. Prognosen bredvid kassan visar om du går plus (▲) eller minus (▼). Detaljerna finns i budgeten (B).</p>' +
           '<p>Nästan alla byggnader kostar pengar varje månad, och service betalar sig sällan själv. Bygg det som behövs mest först, placera det så att många nås och spara till de stora byggnaderna. En byggnads driftskostnad visas när du klickar på den. Du kan bygga även när spelet är pausat (mellanslag).</p>' +
           '<h4>Skattejustering</h4><p>Reglagen för skatter, avgifter och taxor låses upp vid milstolpen ' + BM.Milestones.featureMilestone('taxes').name + '. Höga skatter ger mer pengar på kort sikt, men sänker trivseln och bromsar inflyttningen. Höga avgifter minskar servicebyggnadernas räckvidd.</p>' +
-          '<h4>Kommunala lån</h4><p>Lån är låsta tills kassan når 0 kr första gången. Upplåsta lån förblir upplåsta och kan tas igen när de är betalda. Du kan ha ett av varje typ, alltså högst ' + BM.Loans.MAX_ACTIVE + ' samtidigt:</p><ul>' + loans + '</ul>' +
+          '<h4>Kommunala lån</h4><p>Lån är låsta tills kassan når 0 kr första gången. Upplåsta lån förblir upplåsta och kan tas igen när de är betalda. Du kan ha ett av varje typ, alltså högst ' + BM.Loans.MAX_ACTIVE + ' samtidigt. Det du har betalat av på ett lån kan du låna igen med <strong>Låna till</strong>:</p><ul>' + loans + '</ul>' +
           '<p>Amortering och ränta dras automatiskt varje månad. Du kan när som helst betala av resten och slippa framtida ränta.</p>'
       },
       {

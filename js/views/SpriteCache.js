@@ -801,6 +801,7 @@
       add('coal_1_0', S.coal());
       add('pump_1_0', S.pump());
       add('tower_1_0', S.tower());
+      add('pump_l_1_0', S.pumpL());
       add('lot_res', S.lot('res'));
       add('lot_com', S.lot('com'));
       add('lot_ind', S.lot('ind'));

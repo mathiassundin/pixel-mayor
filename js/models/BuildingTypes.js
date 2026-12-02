@@ -78,6 +78,7 @@
     /* ---------------- Vatten ---------------- */
     pump: { id: 'pump', name: 'Vattenpump', cat: 'water', kind: 'water', w: 1, h: 1, cost: 1200, upkeep: 70, waterOut: 240, needsShore: true, unlock: 0, desc: 'Pumpar vatten ur sjö eller flod. Måste placeras intill vatten och anslutas till vattenrör.' },
     tower: { id: 'tower', name: 'Vattentorn', cat: 'water', kind: 'water', w: 1, h: 1, cost: 2500, upkeep: 130, waterOut: 420, needsPower: true, powerUse: 1.5, unlock: 0, noRoad: true, desc: 'Höjer vattentrycket i rörnätet. Kräver el men ingen väg intill.' },
+    pump_l: { id: 'pump_l', name: 'Stor vattenpump', menu: 'Stor vatten\u00ADpump', cat: 'water', kind: 'water', w: 2, h: 2, cost: 6500, upkeep: 260, waterOut: 1400, needsShore: true, needsPower: true, powerUse: 2, unlock: 1, noRoad: true, desc: 'Pumpstation som tar vatten ur sjö eller flod. Ger lika mycket vatten som sex vanliga pumpar. Måste placeras intill vatten, kräver el och ansluts till vattenrör.' },
     sewage: {
       id: 'sewage', name: 'Reningsverk', cat: 'water', kind: 'treatment', w: 2, h: 2, cost: 8000, upkeep: 420, needsPower: true, powerUse: 3, unlock: 2, eduReq: 0.3,
       treat: 900, cleanRadius: 10,
@@ -256,7 +257,7 @@
     { id: 'zones', label: 'Zoner', icon: 'cat_zones', tools: ['res', 'com', 'off', 'ind', 'tech', 'farm', 'district', 'district_erase'] },
     { id: 'roads', label: 'Vägar', icon: 'cat_roads', tools: ['road_gravel', 'road_asphalt', 'road_avenue'] },
     { id: 'transit', label: 'Trafik', icon: 'cat_transit', tools: ['busdepot', 'busstop'] },
-    { id: 'water', label: 'Vatten', icon: 'cat_water', tools: ['pipe', 'pump', 'tower', 'sewage'] },
+    { id: 'water', label: 'Vatten', icon: 'cat_water', tools: ['pipe', 'pump', 'pump_l', 'tower', 'sewage'] },
     { id: 'power', label: 'El', icon: 'cat_power', tools: ['powerline', 'wind', 'solar', 'coal', 'hydro', 'nuclear'] },
     { id: 'service', label: 'Service', icon: 'cat_service', tools: ['fire_s', 'fire_l', 'police_s', 'police_l', 'clinic', 'hospital', 'elderly', 'depot', 'garbage', 'church', 'cemetery'] },
     { id: 'civic', label: 'Stadsbyggnader', menu: 'Stads\u00ADbyggnader', icon: 'cat_civic', tools: ['mayor', 'stadshus', 'skattekontor', 'tingsratt', 'museum', 'palats'] },
@@ -268,7 +269,7 @@
   ];
 
   /** Verktygsrad i underjordisk vy (som i konceptbilden). */
-  BM.UNDERGROUND_TOOLS = ['pipe', 'pump', 'tower', 'sewage', 'powerline', 'bulldozer'];
+  BM.UNDERGROUND_TOOLS = ['pipe', 'pump', 'pump_l', 'tower', 'sewage', 'powerline', 'bulldozer'];
 
   BM.toolCost = function (toolId) {
     const t = BM.TOOLS[toolId];

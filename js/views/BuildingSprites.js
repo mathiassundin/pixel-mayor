@@ -428,7 +428,9 @@
     return finish(sp);
   }
 
-  function coal() {
+  /** Kolkraftverk. u = påbyggnaderna i samma ordning som BM.UPGRADES.coal: [andra pannan, ny turbinhall]. */
+  function coal(u) {
+    const [boiler2, turbine] = u || [];
     const sp = mk(3, 3, 80);
     yard(sp, 'concrete');
     // Kyltorn (bakre högra hörnet)
@@ -450,6 +452,12 @@
     };
     sp.cylinder(0.55, 0.5, 3, 0, 66, cyl('#b8b2a8'));
     sp.cylinder(1.3, 0.42, 3, 0, 58, cyl('#b8b2a8'));
+    // Andra pannan: en skorsten till och ett pannhus bakom huvudhallen
+    if (boiler2) {
+      sp.cylinder(0.92, 0.22, 3, 0, 62, cyl('#a9a399'));
+      const b2 = W({ base: '#9aa4ad', corrugated: true, windows: { rows: [12], w: 2, h: 3, gap: 3, margin: 2 } });
+      sp.box(0.2, 0.62, 1.15, 0.98, 0, 18, { left: b2, right: b2, top: Px.flatRoof('#6b737b', '#b9c0c6') });
+    }
     // Huvudhall
     const hall = W({ base: '#8f4a33', bricks: true, windows: { rows: [6], w: 3, h: 8, gap: 3, margin: 2, glass: '#4b6d8e' }, door: { at: 4, w: 5, h: 7, color: '#3b3f46', side: 'L' } });
     sp.box(0.15, 1.0, 1.95, 2.45, 0, 20, { left: hall, right: hall });
@@ -460,23 +468,33 @@
     // Transportband
     sp.line3([1.95, 2.0, 24], [2.2, 2.75, 4], Px.col('#4b4f55'));
     sp.line3([1.97, 2.02, 25], [2.22, 2.77, 5], Px.col('#7a8088'));
+    // Ny turbinhall framför huvudhallen. Kolhögen flyttar då åt sidan.
+    if (turbine) {
+      const th = W({ base: '#5d7f9e', corrugated: true, windows: { rows: [6], w: 2.4, h: 3, gap: 2.4, margin: 2, glass: '#bfe0f2' }, band: { z: 10, h: 1.2, color: '#f2c230' } });
+      sp.box(0.12, 2.5, 1.0, 2.92, 0, 12, { left: th, right: th, top: Px.flatRoof('#4a5560', '#9aa6b0') });
+    }
     // Kolhög
-    const cp = sp.p(0.75, 2.75, 0);
-    sp.buf.ellipse(cp[0], cp[1] - 3, 11, 5, (dx, dy, px, py) => Px.shadeD(Px.hex('#2b2b30'), 1.25 - dy * 0.3 - dx * 0.2 + (H2(px, py, 4) < 0.2 ? 0.3 : 0), px, py));
+    const cp = sp.p(turbine ? 1.42 : 0.75, 2.75, 0);
+    sp.buf.ellipse(cp[0], cp[1] - 3, turbine ? 8 : 11, turbine ? 4 : 5, (dx, dy, px, py) => Px.shadeD(Px.hex('#2b2b30'), 1.25 - dy * 0.3 - dx * 0.2 + (H2(px, py, 4) < 0.2 ? 0.3 : 0), px, py));
     const c1 = sp.p(0.55, 0.5, 68);
     const c2 = sp.p(1.3, 0.42, 60);
     const c3 = sp.p(2.25, 0.72, H + 2);
-    return finish(sp, {
-      emit: [
-        [c1[0], c1[1], 'smoke'],
-        [c2[0], c2[1], 'smoke'],
-        [c3[0], c3[1], 'steam']
-      ]
-    });
+    const emit = [
+      [c1[0], c1[1], 'smoke'],
+      [c2[0], c2[1], 'smoke'],
+      [c3[0], c3[1], 'steam']
+    ];
+    if (boiler2) {
+      const c4 = sp.p(0.92, 0.22, 64);
+      emit.push([c4[0], c4[1], 'smoke']);
+    }
+    return finish(sp, { emit: emit });
   }
 
   /* ======================= VATTEN ======================= */
-  function pump() {
+  /** Vattenpump. u = påbyggnaderna i samma ordning som BM.UPGRADES.pump: [starkare motor, extra pumpaggregat]. */
+  function pump(u) {
+    const [motor, extra] = u || [];
     const sp = mk(1, 1, 28);
     yard(sp, 'concrete', 0.08, 0.08, 0.92, 0.92);
     sp.shadow(0.35, 0.15, 0.85, 0.6, 12);
@@ -489,10 +507,51 @@
     sp.box(0.06, 0.66, 0.6, 0.78, 0, 2.6, { left: Px.solid('#2f8ad8', 0.95), right: Px.solid('#2f8ad8', 0.7), top: Px.solid('#5fb2f0') });
     const w = sp.p(0.3, 0.72, 4.5);
     sp.buf.ellipse(w[0], w[1], 2.5, 1.6, (dx, dy) => (dx * dx + dy * dy > 0.4 ? Px.col('#d8453a') : null));
+    // Starkare pumpmotor: grått motorhus med gul varningsrand vid pumphuset
+    if (motor) {
+      sp.box(0.1, 0.42, 0.34, 0.6, 0, 4, { left: Px.solid('#7d848c', 0.95), right: Px.solid('#7d848c', 0.72), top: Px.solid('#a3aab2') });
+      sp.box(0.1, 0.42, 0.34, 0.6, 4, 4.8, { left: Px.solid('#f2c230', 0.95), right: Px.solid('#f2c230', 0.72), top: Px.solid('#ffd84a') });
+    }
+    // Extra pumpaggregat: en blå tank till framför pumphuset
+    if (extra) {
+      sp.cylinder(0.7, 0.84, 2.4, 0, 5.5, (t, h, px, py, top) => (top ? Px.col('#7fc6ff') : Px.shadeD(Px.hex('#2f8ad8'), 1.1 - (t + 1) * 0.22, px, py)));
+      sp.box(0.58, 0.8, 0.66, 0.88, 0, 2, { left: Px.solid('#2f8ad8', 0.95), right: Px.solid('#2f8ad8', 0.7), top: Px.solid('#5fb2f0') });
+    }
     return finish(sp);
   }
 
-  function tower() {
+  /** Stor vattenpump: pumpstation i tegel med två intagsrör mot vattnet och två utjämningstankar. */
+  function pumpL() {
+    const sp = mk(2, 2, 46);
+    yard(sp, 'concrete', 0.08, 0.08, 1.92, 1.92);
+    sp.shadow(0.3, 0.2, 1.4, 1.15, 22);
+    // Två grova intagsrör ut mot vattnet
+    for (const y of [1.3, 1.6]) {
+      sp.box(0.06, y, 1.0, y + 0.16, 0, 3.4, { left: Px.solid('#2f8ad8', 0.95), right: Px.solid('#2f8ad8', 0.7), top: Px.solid('#5fb2f0') });
+      const v = sp.p(0.5, y + 0.08, 5.2);
+      sp.buf.ellipse(v[0], v[1], 3, 1.8, (dx, dy) => (dx * dx + dy * dy > 0.4 ? Px.col('#d8453a') : null));
+    }
+    // Pumphuset
+    const wl = W({ base: '#a5523c', bricks: true, door: { at: 'mid', w: 4, h: 7, color: '#2f6fb5', side: 'L' }, band: { z: 12, h: 1.4, color: '#e8e2d4' } });
+    const wr = W({ base: '#a5523c', bricks: true, windows: { rows: [4.5], w: 3, h: 4.4, gap: 2.4, margin: 2.4, glass: '#7fb8d8' }, band: { z: 12, h: 1.4, color: '#e8e2d4' } });
+    sp.box(0.3, 0.2, 1.4, 1.15, 0, 15, { left: wl, right: wr });
+    sp.gableY(0.3, 0.2, 1.4, 1.15, 15, 7, 0.05, R('#2f6fb5'), W({ base: '#a5523c', bricks: true }));
+    // Två utjämningstankar
+    const tank = (t, h, px, py, top) => {
+      if (top) return Px.col('#bfe2ff');
+      let f = 1.1 - (t + 1) * 0.22;
+      if (h > 0.45 && h < 0.53) f *= 0.8;
+      return Px.shadeD(Px.hex('#3d96e0'), f, px, py);
+    };
+    sp.cylinder(1.62, 0.5, 5, 0, 18, tank);
+    sp.cylinder(1.62, 1.12, 5, 0, 14, tank);
+    sp.box(1.36, 1.45, 1.86, 1.85, 0, 5, { left: Px.solid('#7d848c', 0.95), right: Px.solid('#7d848c', 0.72), top: Px.solid('#a3aab2') });
+    return finish(sp);
+  }
+
+  /** Vattentorn. u = påbyggnaderna i samma ordning som BM.UPGRADES.tower: [större tank, tryckstegringsstation]. */
+  function tower(u) {
+    const [bigTank, booster] = u || [];
     const sp = mk(1, 1, 64);
     yard(sp, 'grass', 0.15, 0.15, 0.85, 0.85);
     sp.flat(0.3, 0.3, 0.7, 0.7, 0.5, Px.solid('#a9a59c'));
@@ -516,16 +575,23 @@
     sp.line3([0.72, 0.28, 18], [0.72, 0.72, 28], legHi);
     sp.line3([0.72, 0.72, 0], [0.6, 0.6, 35], leg);
     void legs;
-    // Tank
-    sp.cylinder(0.5, 0.5, 8.5, 34, 47, (t, h, px, py, top) => {
+    // Tank: den större tanken är bredare och högre
+    const tr = bigTank ? 10.5 : 8.5;
+    const tz = bigTank ? 50 : 47;
+    sp.cylinder(0.5, 0.5, tr, 34, tz, (t, h, px, py, top) => {
       if (top) return Px.col('#bfc3c8');
       let f = 1.12 - (t + 1) * 0.24;
       if (h < 0.1 || (h > 0.48 && h < 0.56)) f *= 0.82;
-      return Px.shadeD(Px.hex('#cdd1d6'), f, px, py);
+      return Px.shadeD(Px.hex(bigTank ? '#c6d3dc' : '#cdd1d6'), f, px, py);
     });
     // Koniskt tak
-    sp.cone(0.5, 0.5, 9.5, 47, 9, (dx, dy, k, px, py) => Px.shadeD(Px.hex('#7a5844'), 1.12 - dx * 0.25 - k * 0.1 + (Math.floor(dx * 6) % 2 ? 0 : 0.05), px, py));
-    const f = sp.p(0.5, 0.5, 57);
+    sp.cone(0.5, 0.5, tr + 1, tz, 9, (dx, dy, k, px, py) => Px.shadeD(Px.hex('#7a5844'), 1.12 - dx * 0.25 - k * 0.1 + (Math.floor(dx * 6) % 2 ? 0 : 0.05), px, py));
+    // Tryckstegringsstation: litet pumphus med blå dörr vid foten
+    if (booster) {
+      const wl = W({ base: '#d8d4c8', planks: true, door: { at: 1, w: 2.4, h: 5, color: '#2f6fb5', side: 'L' } });
+      sp.box(0.04, 0.38, 0.22, 0.64, 0, 6, { left: wl, right: W({ base: '#d8d4c8', planks: true }), top: Px.solid('#2f6fb5') });
+    }
+    const f = sp.p(0.5, 0.5, tz + 10);
     sp.buf.set(f[0], f[1], Px.col('#3a2a20'));
     sp.buf.set(f[0], f[1] - 1, Px.col('#3a2a20'));
     return finish(sp);
@@ -671,6 +737,7 @@
     solar,
     coal,
     pump,
+    pumpL,
     tower,
     lot,
     construction,

@@ -1640,7 +1640,7 @@
         const b = it.b;
         const def = BM.BUILDINGS[b.type];
         if (def.kind === 'water' && b.constr === 0) {
-          const c = this.tileCenter(b.x + 0.5, b.y + 0.5);
+          const c = this.tileCenter(b.x + b.w / 2, b.y + b.h / 2);
           const active = this._sourceActive(b);
           const pulse = this.reducedMotion ? 1 : 0.75 + Math.sin(this.time * 3) * 0.25;
           const g = ctx.createRadialGradient(c[0], c[1], 1, c[0], c[1], 22);

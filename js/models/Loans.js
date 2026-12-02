@@ -7,11 +7,12 @@
    * amount = lånebelopp, months = löptid, rate = årsränta,
    * milestone = hur många milstolpar staden måste ha nått (utöver att kassan någon gång varit tom).
    * Varje lånetyp kan vara aktiv en gång åt gången, alltså högst tre aktiva lån.
+   * Ett aktivt lån som delvis är avbetalt kan fyllas på upp till hela beloppet igen (se topUp).
    */
   BM.LOANS = [
     { id: 'crisis', name: 'Litet krislån', amount: 20000, months: 48, rate: 0.12, milestone: 0, desc: 'En snabb livlina som täcker de närmaste månadernas drift.' },
-    { id: 'municipal', name: 'Mellanstort kommunlån', amount: 60000, months: 72, rate: 0.09, milestone: 2, desc: 'Räcker till ett nytt kraftverk eller flera servicebyggnader.' },
-    { id: 'development', name: 'Stort utvecklingslån', amount: 200000, months: 96, rate: 0.06, milestone: 4, desc: 'För stora satsningar som universitet, kärnkraft och nya stadsdelar.' }
+    { id: 'municipal', name: 'Mellanstort kommunlån', amount: 60000, months: 72, rate: 0.09, milestone: 1, desc: 'Räcker till ett nytt kraftverk eller flera servicebyggnader.' },
+    { id: 'development', name: 'Stort utvecklingslån', amount: 200000, months: 96, rate: 0.06, milestone: 3, desc: 'För stora satsningar som universitet, kärnkraft och nya stadsdelar.' }
   ];
 
   BM.Loans = {
@@ -125,6 +126,25 @@
       sim.cash += def.amount;
       sim.updateForecast();
       sim.notify('loan', def.name + ' på ' + BM.formatMoney(def.amount) + ' har betalats ut. Det betalas av automatiskt under ' + def.months + ' månader.');
+      return true;
+    },
+
+    /** Hur mycket som kan lånas till på ett aktivt lån: det som redan är avbetalt. */
+    topUpRoom(sim, id) {
+      const l = this.active(sim, id);
+      return l ? this.byId(id).amount - l.remaining : 0;
+    },
+
+    /** Lånar upp till hela beloppet igen på ett aktivt lån. Avbetalningen per månad är densamma, så löptiden blir längre. */
+    topUp(sim, id) {
+      const l = this.active(sim, id);
+      const more = this.topUpRoom(sim, id);
+      if (!l || more <= 0) return false;
+      const def = this.byId(id);
+      l.remaining = def.amount;
+      sim.cash += more;
+      sim.updateForecast();
+      sim.notify('loan', def.name + ' har utökats med ' + BM.formatMoney(more) + '. Skulden är åter ' + BM.formatMoney(def.amount) + ' och betalas av under ' + this.monthsLeft(l) + ' månader.');
       return true;
     },
 

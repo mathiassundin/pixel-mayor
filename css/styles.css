@@ -2733,6 +2733,43 @@ body.rm .guide-arrow {
 .loan.active {
   border-left-color: var(--warn);
 }
+.loan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 4px;
+}
+/* Betala av lånet: grön när kassan räcker, röd och streckad med texten "saknas" när den inte gör det */
+.btn.loan-pay.ready {
+  color: #ffffff;
+  background: linear-gradient(180deg, #23803c, #17602b);
+  border-color: #8ff0a0;
+}
+.btn.loan-pay.ready:hover,
+.btn.loan-pay.ready:focus-visible {
+  filter: none;
+  background: linear-gradient(180deg, #1f7536, #135024);
+  border-color: #ffffff;
+}
+.btn.loan-pay.poor {
+  opacity: 1;
+  color: #ffd9d2;
+  background: #4a1f1a;
+  border: 2px dashed #ff9484;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.btn.loan-pay.poor:hover {
+  filter: none;
+}
+.btn.loan-pay .px-icon {
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+}
+body.hc .btn.loan-pay.poor {
+  border-style: dashed !important;
+}
 .loan.locked {
   border-left-color: #59504a;
 }

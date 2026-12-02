@@ -10,7 +10,7 @@
    * grant: statsbidrag som betalas ut när milstolpen nås.
    */
   BM.MILESTONES = [
-    { id: 'byalag', name: 'Byalag', req: { pop: 150 }, sectors: 2, grant: 10000, unlocks: ['mayor', 'preschool', 'primary', 'fire_s', 'police_s', 'clinic', 'garbage', 'church', 'busdepot', 'busstop', 'park_l', 'koloni', 'skatepark', 'strandbad', 'isbana', 'kungastaty', 'borgstaty'] },
+    { id: 'byalag', name: 'Byalag', req: { pop: 150 }, sectors: 2, grant: 10000, unlocks: ['mayor', 'preschool', 'primary', 'fire_s', 'police_s', 'clinic', 'garbage', 'pump_l', 'church', 'busdepot', 'busstop', 'park_l', 'koloni', 'skatepark', 'strandbad', 'isbana', 'kungastaty', 'borgstaty'] },
     { id: 'smastad', name: 'Småstad', req: { pop: 500 }, sectors: 4, grant: 20000, unlocks: ['secondary', 'library', 'elderly', 'cemetery', 'off', 'hydro', 'sewage', 'football', 'tennis', 'simhall', 'stadstorg', 'stadshus'], features: ['taxes', 'districts'] },
     { id: 'kopstad', name: 'Köpstad', req: { pop: 1200, edu: 25 }, sectors: 6, grant: 30000, unlocks: ['upper', 'fire_l', 'police_l', 'hospital', 'hockey', 'scen', 'skattekontor'] },
     { id: 'stad', name: 'Stad', req: { pop: 2500, edu: 40, net: 0 }, sectors: 9, grant: 50000, unlocks: ['university', 'tech', 'nuclear', 'tingsratt'] },

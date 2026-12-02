@@ -657,7 +657,7 @@
       title: 'Konstig smak på kranvattnet',
       from: 'Boende {inArea}',
       icon: 'drop',
-      when: (q) => q.any(['pump', 'tower']) && q.pop >= 200,
+      when: (q) => q.any(['pump', 'pump_l', 'tower']) && q.pop >= 200,
       cooldown: 48,
       text: 'Flera hushåll {inArea} säger att kranvattnet smakar metall. De undrar om det är farligt att dricka.',
       options: [

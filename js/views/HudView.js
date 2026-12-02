@@ -1085,25 +1085,27 @@
       const out = sim.producerOutput(b);
       const bonus = b.type === 'wind' ? BM.mapTypeById(sim.mapType).windBonus : 1;
       if (b.fault) row('Status', '<span class="bad">El-fel – kraftverket har löst ut</span>');
-      row('Produktion', (b.fault ? 0 : out).toFixed(1) + ' MW' + (bonus > 1 ? ' <span class="ok">(+' + Math.round((bonus - 1) * 100) + ' % blåst)</span>' : ''));
+      const pf = BM.Upgrades.powerFactor(b);
+      row('Produktion', (b.fault ? 0 : out).toFixed(1) + ' MW' + (bonus > 1 ? ' <span class="ok">(+' + Math.round((bonus - 1) * 100) + ' % blåst)</span>' : '') + (pf > 1 ? ' <span class="ok">(+' + Math.round((pf - 1) * 100) + ' % med påbyggnader)</span>' : ''));
       if (b.type === 'wind' || b.type === 'solar') {
         const wf = b.type === 'wind' ? BM.Weather.windFactor(sim.weather) : BM.Weather.solarFactor(sim.weather, sim.season.id);
         row('Vädrets inverkan', '<span class="' + (wf >= 1 ? 'ok' : 'warn') + '">' + (wf >= 1 ? '+' : '−') + Math.abs(Math.round((wf - 1) * 100)) + ' % (' + esc(BM.Weather.type(sim.weather).name.toLowerCase()) + ')</span>');
       }
       const p = sim.stats.power;
       row('Elnätet', p.demand.toFixed(1) + ' / ' + p.supply.toFixed(1) + ' MW');
-      if (def.pollution) row('Utsläpp', '<span class="bad">Höga</span>');
+      if (def.pollution) row('Utsläpp', '<span class="bad">' + (BM.Upgrades.pollutionFactor(b) > 1 ? 'Mycket höga' : 'Höga') + '</span>');
       knowledge();
-      row('Driftskostnad', '<span class="bad">' + BM.formatMoney(def.upkeep) + '/mån</span>');
+      row('Driftskostnad', '<span class="bad">' + BM.formatMoney(def.upkeep + BM.Upgrades.upkeep(b)) + '/mån</span>');
     } else if (def.kind === 'water') {
       if (b.constr > 0) row('Status', '<span class="warn">Under uppbyggnad (' + b.constr + ' dagar kvar)</span>');
-      row('Kapacitet', def.waterOut + ' m³/mån');
+      const wout = BM.Upgrades.waterOut(b);
+      row('Kapacitet', BM.formatNumber(wout) + ' m³/mån' + (wout > def.waterOut ? ' <span class="ok">(+' + Math.round((wout / def.waterOut - 1) * 100) + ' % med påbyggnader)</span>' : ''));
       if (def.needsPower) row('El', b.powered ? yes : no);
       if (def.needsShore) row('Vid vatten', sim.world.waterAdjacent(b.x, b.y, b.w, b.h) ? yes : no);
       row('Ansluten till rör', b._wn != null && b._wn >= 0 ? yes : no);
       const wt = sim.stats.water;
       row('Vattentryck', Math.round(wt.pressure * 100) + ' %');
-      row('Driftskostnad', '<span class="bad">' + BM.formatMoney(def.upkeep) + '/mån</span>');
+      row('Driftskostnad', '<span class="bad">' + BM.formatMoney(def.upkeep + BM.Upgrades.upkeep(b)) + '/mån</span>');
     }
     // Familjerna som bor i huset
     if (def.kind === 'res' && b.level > 0 && b.occ > 0) rows.push(BM.familyHTML(sim, b, opts));
