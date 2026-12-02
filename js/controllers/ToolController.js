@@ -94,7 +94,7 @@
       if (!t) return '';
       switch (t.mode) {
         case 'line':
-          if (this.tool === 'powerline') return 'Dra för att bygga en ledning. Den kan dras över obebyggda tomter, och tomterna blir kvar.';
+          if (this.tool === 'powerline') return 'Dra för att bygga en ledning. Börja i det gula området, där det finns el. Ledningen når allt inom 2 rutor och kan dras över obebyggda tomter.';
           return short ? 'Dra för att bygga en linje.' : 'Dra med musen för att bygga. Högerklick avmarkerar.';
         case 'area':
           if (this.tool === 'district') return 'Dra över ett område för att måla stadsdelen.';

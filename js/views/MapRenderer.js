@@ -1651,6 +1651,15 @@
           ctx.drawImage(v === 1 ? s.tint_power : s.tint_powershort, tt[0] - 16, tt[1]);
         }
       ctx.globalAlpha = 1;
+      // Kraftledningar som inte är anslutna till ett nät med el, eller har ett el-fel, markeras i rött
+      for (let y = range.y0; y <= range.y1; y++)
+        for (let x = range.x0; x <= range.x1; x++) {
+          const k = w.idx(x, y);
+          if (!w.powerLine[k] || (w.lineLive[k] && !w.fault[k])) continue;
+          const tt = this.tileTop(x, y);
+          if (!inView(tt[0], tt[1], 20, 20, 20)) continue;
+          ctx.drawImage(s.tint_red, tt[0] - 16, tt[1]);
+        }
       // Kanten: där en täckt ruta gränsar till en otäckt
       ctx.lineWidth = Math.max(1, 1.5 / this.cam.zoom);
       ctx.strokeStyle = this.highContrast ? '#ffe600' : 'rgba(255,214,60,0.95)';

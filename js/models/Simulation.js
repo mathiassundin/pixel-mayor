@@ -292,8 +292,7 @@
         b.powered = false;
         b._pv = 0;
       }
-      // Var en ny byggnad skulle få el: inom 2 rutor från en byggnad i nätet, inom 1 ruta från en ledning
-      // och på andra sidan en väg från en ledning (samma regler som grannarna nedan)
+      // Var en ny byggnad skulle få el: inom 2 rutor från en byggnad eller en ledning i nätet (samma regler som grannarna nedan)
       const cover = (x, y, v) => {
         if (x < 0 || y < 0 || x >= S || y >= S) return;
         const k = y * S + x;
@@ -304,13 +303,7 @@
         if (node < n) {
           const x = node % S;
           const y = (node / S) | 0;
-          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) cover(x + dx, y + dy, v);
-          for (const [dx, dy] of N4) {
-            const rx = x + dx;
-            const ry = y + dy;
-            if (rx < 0 || ry < 0 || rx >= S || ry >= S || !w.road[ry * S + rx]) continue;
-            for (let s = -1; s <= 1; s++) cover(rx + dx + (dy ? s : 0), ry + dy + (dx ? s : 0), v);
-          }
+          for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) cover(x + dx, y + dy, v);
           return;
         }
         const b = w.buildings.get(node - n);
@@ -334,7 +327,9 @@
         return def.powerUse || 0;
       };
 
-      // Grannar: noder kodas som rutindex (kraftledning) eller n + byggnads-id
+      // Grannar: noder kodas som rutindex (kraftledning) eller n + byggnads-id.
+      // Ledningar hänger ihop med ledningar intill (4-grannar). Byggnader och ledningar når varandra inom 2 rutor,
+      // precis som byggnader når andra byggnader – så räcker det att ledningen börjar i det gula området i el-vyn.
       const neighbors = (node, out) => {
         out.length = 0;
         if (node < n) {
@@ -347,27 +342,14 @@
             const k = ny * S + nx;
             if (w.powerLine[k] && !w.fault[k]) out.push(k);
           }
-          for (let dy = -1; dy <= 1; dy++)
-            for (let dx = -1; dx <= 1; dx++) {
+          for (let dy = -2; dy <= 2; dy++)
+            for (let dx = -2; dx <= 2; dx++) {
               const nx = x + dx;
               const ny = y + dy;
               if (nx < 0 || ny < 0 || nx >= S || ny >= S) continue;
               const id = w.bldg[ny * S + nx];
-              if (id >= 0) out.push(n + id);
+              if (id >= 0 && out.indexOf(n + id) < 0) out.push(n + id);
             }
-          // Ledningen längs en väg försörjer även byggnaderna på andra sidan vägen
-          for (const [dx, dy] of N4) {
-            const rx = x + dx;
-            const ry = y + dy;
-            if (rx < 0 || ry < 0 || rx >= S || ry >= S || !w.road[ry * S + rx]) continue;
-            for (let s = -1; s <= 1; s++) {
-              const bx = rx + dx + (dy ? s : 0);
-              const by = ry + dy + (dx ? s : 0);
-              if (bx < 0 || by < 0 || bx >= S || by >= S) continue;
-              const id = w.bldg[by * S + bx];
-              if (id >= 0) out.push(n + id);
-            }
-          }
         } else {
           const b = w.buildings.get(node - n);
           if (!b) return out;
@@ -382,18 +364,7 @@
               }
               const id = w.bldg[k];
               if (id >= 0 && id !== b.id) out.push(n + id);
-              const near = xx >= b.x - 1 && xx <= b.x + b.w && yy >= b.y - 1 && yy <= b.y + b.h;
-              if (near && w.powerLine[k] && !w.fault[k]) out.push(k);
-              // Kraftledning på andra sidan en väg som byggnaden ligger vid
-              else if (!near && w.powerLine[k] && !w.fault[k]) {
-                const inX = xx >= b.x && xx < b.x + b.w;
-                const inY = yy >= b.y && yy < b.y + b.h;
-                if (inX !== inY) {
-                  const mx = inX ? xx : xx < b.x ? xx + 1 : xx - 1;
-                  const my = inY ? yy : yy < b.y ? yy + 1 : yy - 1;
-                  if (w.road[my * S + mx]) out.push(k);
-                }
-              }
+              if (w.powerLine[k] && !w.fault[k]) out.push(k);
             }
           }
         }

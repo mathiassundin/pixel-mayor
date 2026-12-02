@@ -390,8 +390,8 @@
             '<div class="irow"><span class="ik">Produktion</span><span class="iv ok">' + p.supply.toFixed(1) + ' MW</span></div>' +
             '<div class="irow"><span class="ik">Förbrukning</span><span class="iv ' + (p.demand > p.supply ? 'bad' : '') + '">' + p.demand.toFixed(1) + ' MW</span></div>' +
             '<div class="irow"><span class="ik">Strömlösa</span><span class="iv ' + (p.unpowered ? 'bad' : 'ok') + '">' + p.unpowered + ' byggnader</span></div>' +
-            legend([['#ffd63c', 'Här når elen'], ['#ff5a28', 'Nätet har för lite el'], ['#ff4646', 'Byggnad utan el']]) +
-            '<p class="muted small">Byggnader leder elen vidare till byggnader inom 2 rutor. En kraftledning når byggnader inom 1 ruta, och även på andra sidan en väg.</p>'
+            legend([['#ffd63c', 'Här når elen'], ['#ff5a28', 'Nätet har för lite el'], ['#ff4646', 'Byggnad eller ledning utan el']]) +
+            '<p class="muted small">Byggnader och kraftledningar leder elen vidare till allt inom 2 rutor. Börja en ny ledning i det gula området, så får den el.</p>'
         );
       } else if (this.viewMode === 'happy' || this.viewMode === 'pollution' || this.viewMode === 'crime') {
         const v = this._overlayStats(this.viewMode);
