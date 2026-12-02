@@ -23,12 +23,16 @@
       this.g = game;
     }
 
-    /** Öppnar fönstret. Returnerar ett löfte som uppfylls när det stängs. */
-    open() {
+    /**
+     * Öppnar fönstret. Returnerar ett löfte som uppfylls när det stängs.
+     * opts.lead: en ruta överst (första ärendet eller valår), opts.title: egen rubrik, opts.later: knappen heter "Svara senare".
+     */
+    open(opts) {
+      const o = opts || {};
       const sim = this.g.sim;
       const node = document.createElement('div');
       node.className = 'decisions';
-      node.innerHTML = this.html(sim);
+      node.innerHTML = (o.lead ? '<section class="dec-lead ' + (o.leadCls || '') + '">' + BM.iconImg(o.leadIcon || 'gavel', '', 3) + '<div>' + o.lead + '</div></section>' : '') + this.html(sim);
       node.addEventListener('click', (e) => {
         const c = e.target.closest('[data-choice]');
         if (c) {
@@ -43,10 +47,10 @@
         }
       });
       return this.g.dialog.open({
-        title: 'Borgmästarens beslut',
+        title: o.title || 'Borgmästarens beslut',
         node: node,
         wide: true,
-        actions: [{ label: 'Stäng', kind: 'primary' }],
+        actions: [{ label: o.later ? 'Svara senare' : 'Stäng', kind: o.later ? '' : 'primary' }],
         initialFocus: '[data-choice]'
       });
     }

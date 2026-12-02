@@ -128,7 +128,11 @@
         <div id="view-toggles" class="view-toggles" role="group" aria-label="Vyer">
           <button id="btn-pipeview" class="vbtn" type="button" aria-pressed="false" title="Underjordisk vy (V)">Underjordisk vy <span class="vicon" id="pipeview-icon"></span></button>
           <button id="btn-powerview" class="vbtn" type="button" aria-pressed="false" title="El-vy (E)">El-vy <span class="vicon" id="powerview-icon"></span></button>
-          <button id="btn-districtview" class="vbtn" type="button" aria-pressed="false" title="Visa stadsdelar (Z)">Stadsdelar <span class="vicon" id="districtview-icon"></span></button>
+          <div class="vmenu split-btn">
+            <button id="btn-districtview" class="vbtn" type="button" aria-pressed="false" title="Visa stadsdelar (Z)">Stadsdelar <span class="vicon" id="districtview-icon"></span></button>
+            <button id="btn-districtmenu" class="vbtn vbtn-caret" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="district-menu" aria-label="Lista med stadsdelar" title="Dina stadsdelar och deras regler"><span aria-hidden="true">▾</span></button>
+            <div id="district-menu" class="vmenu-list district-menu" role="menu" aria-label="Stadsdelar" hidden></div>
+          </div>
           <div class="vmenu">
             <button id="btn-mapview" class="vbtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="mapview-menu" title="Kartvyer: trivsel (T), utsläpp (U) och brottslighet (R)">
               <span class="vicon" id="mapview-icon"></span><span id="mapview-label">Kartvyer</span> <span aria-hidden="true">▾</span>
@@ -153,6 +157,28 @@
         </div>
 
         <div id="warning-ticker" class="ticker" hidden></div>
+
+        <!-- Syns mitt på skärmen när spelet är pausat. Skärmläsare får beskedet via utropen i stället. -->
+        <div id="pause-banner" class="pause-banner" aria-hidden="true">
+          <span class="pb-title"><span class="pb-bars"></span>Spelet är pausat</span>
+          <span class="pb-text">Du kan bygga och planera som vanligt. Tryck mellanslag eller ▶ för att fortsätta.</span>
+        </div>
+
+        <!-- Mellanstor notis: nytt nummer av tidningen eller ett nytt ärende. Pausar inte spelet. -->
+        <section id="pop-card" class="pop-card" hidden aria-labelledby="pc-title">
+          <div class="pc-icon" aria-hidden="true"></div>
+          <div class="pc-body">
+            <div class="pc-kicker" id="pc-kicker"></div>
+            <h2 class="pc-title" id="pc-title"></h2>
+            <p class="pc-text" id="pc-text"></p>
+            <div class="pc-actions">
+              <button id="pc-go" class="btn small btn-primary" type="button"></button>
+              <button id="pc-later" class="btn small" type="button">Senare</button>
+            </div>
+          </div>
+          <button class="close-x pc-close" id="pc-close" type="button" aria-label="Stäng notisen">✕</button>
+          <div class="pc-timer" aria-hidden="true"><span id="pc-timer-fill"></span></div>
+        </section>
 
         <section id="notif-panel" class="notif-panel wood-panel" hidden aria-labelledby="notif-title">
           <div class="panel-head">
@@ -195,6 +221,16 @@
 
         <div id="guide-arrow" class="guide-arrow" hidden aria-hidden="true"></div>
         <div id="cursor-tip" class="cursor-tip" hidden aria-hidden="true"></div>
+      </div>
+
+      <!-- Visas om något går fel i spelet. Spelet fortsätter, och texten går att skicka till utvecklarna. -->
+      <div id="error-banner" class="error-banner" role="alert" hidden>
+        <div>
+          <strong>Något gick fel, men spelet fortsätter.</strong>
+          <span id="error-text"></span>
+          <span class="muted">Exportera gärna staden (.json) och skicka den tillsammans med den här texten.</span>
+        </div>
+        <button class="close-x" id="error-close" type="button" aria-label="Stäng felmeddelandet">✕</button>
       </div>
 
       <!-- ===================== DIALOGER ===================== -->

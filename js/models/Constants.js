@@ -91,6 +91,19 @@
     return BM.C.PROFILES.find((p) => p.id === id) || BM.C.PROFILES[0];
   };
 
+  /**
+   * En stadsdels planering: en bebyggelsetyp (d.profile: fri, tät eller småhus, som utesluter varandra)
+   * och en miljöprofil (d.green) som går att kombinera med vilken bebyggelsetyp som helst.
+   */
+  BM.HEIGHT_PROFILES = ['free', 'dense', 'suburb'];
+  BM.districtPlan = function (d) {
+    const base = BM.profileById(BM.HEIGHT_PROFILES.indexOf(d.profile) >= 0 ? d.profile : 'free');
+    const green = BM.profileById('green');
+    if (!d.green) return { name: base.name, short: base.name, desc: base.desc };
+    if (base.id === 'free') return { name: green.name, short: 'Miljöprofil', desc: green.desc };
+    return { name: base.name + ' + miljöprofil', short: base.name + ' + miljö', desc: base.desc + ' ' + green.desc };
+  };
+
   BM.SEASONS = {
     spring: { id: 'spring', name: 'Vår' },
     summer: { id: 'summer', name: 'Sommar' },

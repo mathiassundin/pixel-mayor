@@ -33,7 +33,8 @@
     CIVIC_KEYS: CIVIC_KEYS,
 
     create() {
-      return { trust: START_TRUST, unlockedAt: -1, pending: null, next: -1, seen: {}, log: [], queue: [], mods: [], promises: [], term: 1, elections: [], flags: {} };
+      // introDone: det första ärendet har visats i ett eget fönster
+      return { trust: START_TRUST, unlockedAt: -1, pending: null, next: -1, seen: {}, log: [], queue: [], mods: [], promises: [], term: 1, elections: [], flags: {}, introDone: false };
     },
 
     normalize(d) {
@@ -46,6 +47,8 @@
       s.term = Math.max(1, num(d.term, 1));
       s.seen = d.seen && typeof d.seen === 'object' ? Object.assign({}, d.seen) : {};
       s.flags = d.flags && typeof d.flags === 'object' ? Object.assign({}, d.flags) : {};
+      // Städer som redan har svarat på ärenden behöver ingen introduktion
+      s.introDone = !!d.introDone || (Array.isArray(d.log) && d.log.length > 0);
       const known = (id) => !!BM.DECISIONS[id];
       if (d.pending && known(d.pending.id)) s.pending = { id: d.pending.id, ctx: Object.assign({}, d.pending.ctx), at: num(d.pending.at, 0), expires: num(d.pending.expires, 0) };
       if (Array.isArray(d.log)) s.log = d.log.filter((e) => e && known(e.id)).slice(0, 30);
@@ -149,7 +152,8 @@
         } else if (now >= st.next) {
           const id = this._pickNext(sim);
           if (id) this._open(sim, id, null);
-          st.next = now + 2 + Math.floor(sim.rnd2() * 3);
+          // Under valåret kommer ärendena tätare: var eller varannan månad i stället för var 2–4:e
+          st.next = now + (this.electionYear(sim) ? 1 + Math.floor(sim.rnd2() * 2) : 2 + Math.floor(sim.rnd2() * 3));
         }
       }
       if (sim.date.month === ELECTION_MONTH && sim.date.year % ELECTION_EVERY === 0 && now - st.unlockedAt >= 10) this._election(sim);
@@ -195,7 +199,10 @@
       st.seen[id] = now;
       const c = st.pending.ctx;
       sim.notify('decision', 'Nytt ärende på borgmästarens bord: ' + this.fill(def.title, c) + '. Öppna Beslut (F) för att svara.', c.x != null ? c.x : null, c.y != null ? c.y : null);
-      sim.emit('decision', st.pending);
+      // first: stadens allra första ärende, som visas med en förklaring i ett eget fönster
+      const first = !st.introDone;
+      st.introDone = true;
+      sim.emit('decision', { pending: st.pending, first: first });
     },
 
     /** Namn och siffror som ärendets text använder. Sparas med ärendet. */
@@ -329,6 +336,13 @@
       // Det första valet hålls tidigast tio månader efter att besluten låstes upp
       while (st.unlockedAt >= 0 && at - st.unlockedAt < 10) at += ELECTION_EVERY * 12;
       return { year: Math.floor(at / 12), months: Math.max(0, at - now) };
+    },
+
+    /** Är det valår? Från januari fram till valet i september, det år valet hålls. */
+    electionYear(sim) {
+      if (!this.unlocked(sim) || sim.mayor.unlockedAt < 0) return false;
+      const el = this.nextElection(sim);
+      return el.year === sim.date.year && el.months > 0;
     },
 
     _election(sim) {

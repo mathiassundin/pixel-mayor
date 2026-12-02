@@ -31,7 +31,7 @@
 
       this.taxes = Simulation.migrateTaxes(meta.taxes);
       // Äldre stadsdelar saknar skatter som har tillkommit senare. De följer då stadens skatt.
-      this.districts = Array.isArray(meta.districts) ? meta.districts.map((d) => Object.assign({ taxOverride: false }, d, { taxes: Object.assign({}, this.taxes.global, d.taxes) })) : [];
+      this.districts = Array.isArray(meta.districts) ? meta.districts.map((d) => Simulation.migrateDistrict(Object.assign({ taxOverride: false }, d, { taxes: Object.assign({}, this.taxes.global, d.taxes) }))) : [];
       this.activeDistrict = this.districts.length ? this.districts[0].id : 0;
       this.milestones = (meta.milestones || []).filter((id) => BM.MILESTONES.some((m) => m.id === id));
       this.mayorHouse = { unlocked: !!(meta.mayorHouse && meta.mayorHouse.unlocked) };
@@ -87,6 +87,17 @@
       this.netDirty = true;
       BM.Newspaper.attach(this);
       this.cooldowns = { power: 0, powerShort: 0, water: 0, waterShort: 0, cashLow: 0, health: 0, garbage: 0, crime: 0, school: 0, snow: 0, leak: 0, fault: 0, merge: 0 };
+    }
+
+    /** Äldre stadsdelar hade miljöprofilen som en egen planering. Nu är den ett tillägg till bebyggelsetypen. */
+    static migrateDistrict(d) {
+      if (d.profile === 'green') {
+        d.profile = 'free';
+        d.green = true;
+      }
+      if (BM.HEIGHT_PROFILES.indexOf(d.profile) < 0) d.profile = 'free';
+      d.green = !!d.green;
+      return d;
     }
 
     /** Migrerar skattestrukturen från sparformat v1 till v2. */
@@ -150,9 +161,15 @@
       const id = this.world.zoneAt(x, y);
       return id ? this.districtById(id) : null;
     }
+    /** Bebyggelsetypen där byggnaden står: 'free', 'dense' eller 'suburb'. */
     profileOf(b) {
       const d = this.districtAt(b.x, b.y);
-      return d ? d.profile : 'free';
+      return d && d.profile !== 'green' ? d.profile : 'free';
+    }
+    /** Står byggnaden i en stadsdel med miljöprofil? */
+    greenZone(b) {
+      const d = this.districtAt(b.x, b.y);
+      return !!(d && d.green);
     }
     taxFor(b, key) {
       const d = this.districtAt(b.x, b.y);
@@ -160,7 +177,9 @@
     }
     maxLevel(b) {
       const def = BM.BUILDINGS[b.type];
-      return PROFILE_MAX[this.profileOf(b)][def.kind] || 3;
+      const max = PROFILE_MAX[this.profileOf(b)][def.kind] || 3;
+      // Miljöprofilen stoppar tung industri, även ihop med en annan bebyggelsetyp
+      return this.greenZone(b) ? Math.min(max, PROFILE_MAX.green[def.kind] || 3) : max;
     }
     createDistrict() {
       if (this.districts.length >= C.MAX_DISTRICTS) return null;
@@ -168,7 +187,7 @@
       while (this.districtById(id)) id++;
       const used = new Set(this.districts.map((d) => d.name));
       const name = C.DISTRICT_NAMES.find((n) => !used.has(n)) || 'Stadsdel ' + id;
-      const d = { id: id, name: name, color: C.DISTRICT_COLORS[(id - 1) % C.DISTRICT_COLORS.length], profile: 'free', taxOverride: false, taxes: Object.assign({}, this.taxes.global) };
+      const d = { id: id, name: name, color: C.DISTRICT_COLORS[(id - 1) % C.DISTRICT_COLORS.length], profile: 'free', green: false, taxOverride: false, taxes: Object.assign({}, this.taxes.global) };
       this.districts.push(d);
       this.activeDistrict = id;
       this.syncZoneTaxes();
@@ -696,7 +715,7 @@
           }
         }
         if (p <= 0) continue;
-        if (this.profileOf(b) === 'green') p *= 0.5;
+        if (this.greenZone(b)) p *= 0.5;
         const cx = b.x + b.w / 2;
         const cy = b.y + b.h / 2;
         for (let y = Math.floor(cy - r); y <= Math.ceil(cy + r); y++) {
@@ -801,10 +820,11 @@
       const s = this.stats;
       const cov = b.cov || {};
       const prof = this.profileOf(b);
+      const green = this.greenZone(b);
       let t = 50;
       t += b.powered ? 10 : -25;
       t += b.watered ? 10 : -12;
-      t -= pol * 38 * (prof === 'green' ? 1.3 : 1);
+      t -= pol * 38 * (green ? 1.3 : 1);
       t -= BM.Civic.taxOver(this, this.taxFor(b, 'residential')) * 2.5;
       t += this.civic.happy;
       t += feeMood;
@@ -825,7 +845,7 @@
       t -= (b.crime || 0) * 25;
       if (prof === 'dense') t -= 3;
       else if (prof === 'suburb') t += 5;
-      else if (prof === 'green' && (this.world.greenery(b.x, b.y, 2) >= 3 || (cov.park || 0) > 0.5)) t += 5;
+      if (green && (this.world.greenery(b.x, b.y, 2) >= 3 || (cov.park || 0) > 0.5)) t += 5;
       return BM.clamp(t, 0, 100);
     }
 
@@ -888,6 +908,7 @@
 
         const pol = Math.min(1, w.pollution[w.idx(b.x, b.y)] || 0);
         const prof = this.profileOf(b);
+        const green = this.greenZone(b);
         b.prof = prof;
         const cov = b.cov || {};
 
@@ -938,7 +959,7 @@
             if (def.kind === 'res') ok = ok && b.edu >= 0.15;
             if (def.kind === 'off') ok = ok && s.education >= 0.35;
             ok = ok && techOk();
-            if (prof === 'green' && def.kind === 'res') ok = ok && pol < 0.15 && (w.greenery(b.x, b.y, 3) >= 3 || (cov.park || 0) > 0.5);
+            if (green && def.kind === 'res') ok = ok && pol < 0.15 && (w.greenery(b.x, b.y, 3) >= 3 || (cov.park || 0) > 0.5);
             if (ok) start();
           } else if (b.level === 3 && def.kind === 'res') {
             if (b.powered && b.watered && b.happy >= 74 && dem > 0.1 && ripe && s.population >= 1500 && b.edu >= 0.35) start();

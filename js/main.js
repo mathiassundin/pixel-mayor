@@ -35,6 +35,10 @@
       document.addEventListener('click', (e) => {
         if (e.target.closest && e.target.closest('button')) this.sound.click();
       });
+      // Bilder och kartan går inte att dra ut ur spelet (texten är omarkerbar via CSS)
+      document.addEventListener('dragstart', (e) => {
+        if (!e.target.closest || !e.target.closest('input, textarea')) e.preventDefault();
+      });
       window.addEventListener('resize', () => this.renderer.resize());
       if (window.visualViewport) window.visualViewport.addEventListener('resize', () => this.renderer.resize());
       document.addEventListener('visibilitychange', () => {
@@ -45,17 +49,41 @@
       });
 
       document.getElementById('loading').hidden = true;
+      BM.reportError = (e, where) => this.reportError(e, where);
+      document.getElementById('error-close').addEventListener('click', () => (document.getElementById('error-banner').hidden = true));
       this.toMenu();
       let last = performance.now();
       const loop = (now) => {
+        // Nästa bildruta beställs först, så att ett fel i en bildruta aldrig stoppar spelet
+        requestAnimationFrame(loop);
         const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
         last = now;
-        this.renderer.resize();
-        if (this.state === 'game') this.game.frame(dt);
-        else if (this.state === 'menu') this.menu.frame(dt);
-        requestAnimationFrame(loop);
+        try {
+          this.renderer.resize();
+          if (this.state === 'game') this.game.frame(dt);
+          else if (this.state === 'menu') this.menu.frame(dt);
+        } catch (e) {
+          this.reportError(e, this.state === 'game' ? 'spelets bildruta' : 'menyns bildruta');
+        }
       };
       requestAnimationFrame(loop);
+    },
+
+    /**
+     * Ett fel i spelet: skrivs i konsolen och visas en gång i en ruta, så att testare kan rapportera det.
+     * Spelet fortsätter. Samma fel visas bara en gång.
+     */
+    reportError(e, where) {
+      const msg = (e && e.message) || String(e);
+      const at = e && e.stack ? (String(e.stack).split(/\r?\n/).find((l) => /\.js:\d+/.test(l)) || '').trim().replace(/^at\s+/, '') : '';
+      const key = where + '|' + msg;
+      this._errors = this._errors || new Set();
+      if (this._errors.has(key)) return;
+      this._errors.add(key);
+      console.error('Borgmästaren – fel vid ' + where + ':', e);
+      const file = at.replace(/^.*\/(js\/[^)]+)\)?$/, '$1');
+      document.getElementById('error-text').textContent = 'Fel vid ' + where + ': ' + msg + (file ? ' (' + file + ')' : '') + '.';
+      document.getElementById('error-banner').hidden = false;
     },
 
     applyVisualSettings() {

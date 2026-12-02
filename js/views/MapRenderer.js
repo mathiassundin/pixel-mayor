@@ -637,10 +637,19 @@
 
     _drawDistricts(ctx, r, inView) {
       const w = this.world;
+      const S = w.size;
       const list = this._districtList();
       if (!list.length) return;
       const tints = {};
-      for (const d of list) tints[d.id] = this.sp.districtTint(d.color);
+      const colors = {};
+      for (const d of list) {
+        tints[d.id] = this.sp.districtTint(d.color);
+        colors[d.id] = d.color;
+      }
+      // Marken utanför stadsdelarna mörkas lite, så att färgerna sticker ut även på snö
+      ctx.fillStyle = this.highContrast ? 'rgba(0,0,0,0.45)' : 'rgba(12,16,30,0.28)';
+      this._mapPolygon(ctx, 34);
+      ctx.fill();
       for (let y = r.y0; y <= r.y1; y++)
         for (let x = r.x0; x <= r.x1; x++) {
           const z = w.zone[w.idx(x, y)];
@@ -649,6 +658,40 @@
           if (!inView(tt[0], tt[1], 20, 20, 20)) continue;
           ctx.drawImage(tints[z], tt[0] - 16, tt[1]);
         }
+      // Gränsen runt varje stadsdel: en mörk linje under en linje i stadsdelens färg
+      const zoneAt = (x, y) => (x < 0 || y < 0 || x >= S || y >= S ? 0 : w.zone[w.idx(x, y)]);
+      const edges = {};
+      for (let y = r.y0; y <= r.y1; y++)
+        for (let x = r.x0; x <= r.x1; x++) {
+          const z = zoneAt(x, y);
+          if (!z || !colors[z]) continue;
+          const a = this.tileTop(x, y);
+          if (!inView(a[0], a[1], 20, 20, 20)) continue;
+          const b = this.tileTop(x + 1, y);
+          const c = this.tileTop(x + 1, y + 1);
+          const d = this.tileTop(x, y + 1);
+          const segs = edges[z] || (edges[z] = []);
+          if (zoneAt(x, y - 1) !== z) segs.push(a, b);
+          if (zoneAt(x + 1, y) !== z) segs.push(b, c);
+          if (zoneAt(x, y + 1) !== z) segs.push(c, d);
+          if (zoneAt(x - 1, y) !== z) segs.push(d, a);
+        }
+      const lw = Math.max(1.5, 3 / this.cam.zoom);
+      ctx.lineCap = 'round';
+      for (const pass of [0, 1]) {
+        for (const z in edges) {
+          const segs = edges[z];
+          ctx.beginPath();
+          for (let i = 0; i < segs.length; i += 2) {
+            ctx.moveTo(segs[i][0], segs[i][1]);
+            ctx.lineTo(segs[i + 1][0], segs[i + 1][1]);
+          }
+          ctx.lineWidth = pass ? lw : lw + Math.max(1.5, 3 / this.cam.zoom);
+          ctx.strokeStyle = pass ? colors[z] : 'rgba(10,8,6,0.85)';
+          ctx.stroke();
+        }
+      }
+      ctx.lineCap = 'butt';
     }
 
     _drawDistrictLabels(ctx, r) {
@@ -675,14 +718,35 @@
         const s = this.worldToScreen(c[0], c[1]);
         const X = s[0] * this.dpr;
         const Y = s[1] * this.dpr;
-        const txt = d.name + ' · ' + BM.profileById(d.profile).name;
-        const wd = ctx.measureText(txt).width + 16 * this.dpr;
-        ctx.fillStyle = 'rgba(20,16,13,0.85)';
-        ctx.fillRect(X - wd / 2, Y - 12 * this.dpr, wd, 24 * this.dpr);
+        // Skylt med stadsdelens namn och planering på två rader, inramad i stadsdelens färg
+        const k = this.dpr;
+        const name = d.name;
+        const sub = BM.districtPlan(d).name + (d.taxOverride ? ' · egna skatter' : '');
+        ctx.font = '800 ' + Math.round(16 * k) + 'px system-ui, "Segoe UI", sans-serif';
+        const w1 = ctx.measureText(name).width;
+        ctx.font = '600 ' + Math.round(12 * k) + 'px system-ui, "Segoe UI", sans-serif';
+        const w2 = ctx.measureText(sub).width;
+        const wd = Math.max(w1, w2) + 30 * k;
+        const ht = 42 * k;
+        const L = Math.round(X - wd / 2);
+        const T = Math.round(Y - ht / 2);
+        ctx.fillStyle = '#000';
+        ctx.fillRect(L, T + 3 * k, wd, ht);
+        ctx.fillStyle = 'rgba(20,16,13,0.94)';
+        ctx.fillRect(L, T, wd, ht);
+        ctx.lineWidth = 2 * k;
+        ctx.strokeStyle = d.color;
+        ctx.strokeRect(L + k, T + k, wd - 2 * k, ht - 2 * k);
         ctx.fillStyle = d.color;
-        ctx.fillRect(X - wd / 2, Y - 12 * this.dpr, 4 * this.dpr, 24 * this.dpr);
+        ctx.fillRect(L + 6 * k, T + 8 * k, 8 * k, ht - 16 * k);
+        ctx.textAlign = 'left';
         ctx.fillStyle = '#fff3d0';
-        ctx.fillText(txt, X + 2 * this.dpr, Y);
+        ctx.font = '800 ' + Math.round(16 * k) + 'px system-ui, "Segoe UI", sans-serif';
+        ctx.fillText(name, L + 20 * k, T + 14 * k);
+        ctx.fillStyle = '#e6d8b8';
+        ctx.font = '600 ' + Math.round(12 * k) + 'px system-ui, "Segoe UI", sans-serif';
+        ctx.fillText(sub, L + 20 * k, T + 30 * k);
+        ctx.textAlign = 'center';
       }
     }
 
@@ -1082,52 +1146,80 @@
       const powerMode = this.mode === 'power';
       const ov = OVERLAYS[this.mode];
       for (const it of list) {
-        if (it.t === 0) {
-          let tint = null;
-          let dim = false;
-          if (ov) {
-            // Kartvyer: husen färgas efter trivsel, brottslighet eller luft. Övriga byggnader tonas ned.
-            const def = BM.BUILDINGS[it.b.type];
-            const v = ov.value(it.b, def, w);
-            if (v == null) ctx.globalAlpha = ov.focus && ov.focus(def) ? 1 : 0.42;
-            else tint = SCALE[Math.round(BM.clamp(v, 0, 1) * (SCALE.length - 1))];
-          }
-          // I el-vyn tonas byggnaderna ned så att gul/röd elmarkering syns igenom
-          else if (powerMode && BM.BUILDINGS[it.b.type].kind !== 'power') ctx.globalAlpha = 0.5;
-          // Ny servicebyggnad på gång: bara byggnader av samma servicetyp är fullt upplysta
-          else if (this.focusService) {
-            if (BM.serviceFocusKey(it.b.type) === this.focusService) this._outlineBuilding(ctx, it.b);
-            else {
-              // Övriga byggnader tonas ned och mörkas, så att snötäckta tak inte lyser lika starkt som de framhävda
-              ctx.globalAlpha = this.highContrast ? 0.25 : 0.45;
-              dim = true;
-            }
-          }
-          // Med stadsdelar synliga tonas byggnader i stadsdelar ned så att färgen syns
-          else if (this.showDistricts && w.zone[w.idx(it.b.x, it.b.y)]) ctx.globalAlpha = 0.55;
-          this._drawBuilding(ctx, it.b, false);
-          if (tint) this._tintBuilding(ctx, it.b, tint, 0.6);
-          if (dim) this._tintBuilding(ctx, it.b, 'rgb(12,16,30)', 0.3);
+        // Ett objekt som inte går att rita hoppas över, så att resten av staden ändå ritas och spelet fortsätter
+        try {
+          this._drawObject(ctx, it, w, s, powerMode, ov);
+        } catch (e) {
           ctx.globalAlpha = 1;
-        } else if (it.t === 1) {
-          if (this.focusService) ctx.globalAlpha = 0.3;
-          this._drawPole(ctx, it.x, it.y);
-          ctx.globalAlpha = 1;
-        }
-        else if (it.t === 3) this._drawVehicle(ctx, it);
-        else if (it.t === 4) this._drawAnimal(ctx, it);
-        else if (it.t === 5) this._drawWalker(ctx, it);
-        else {
-          const spr = s.cars[it.car.dir][it.car.color];
-          const X = Math.round(it.c[0] - spr.cx);
-          const Y = Math.round(it.c[1] - spr.cy);
-          ctx.globalAlpha = it.car.alpha;
-          ctx.drawImage(this._n(spr.canvas), X, Y);
-          if (this.lampA > 0.01) this._headlights(ctx, it.car.fx, it.car.fy, it.car.dir, 0.42, 'car');
-          ctx.globalAlpha = 1;
-          this._drawTripBubble(ctx, it.car, it.c);
+          this._objectError(e, it);
         }
       }
+    }
+
+    /** Ritar ett objekt på kartan: byggnad, stolpe, fordon, djur, fotgängare eller bil. */
+    _drawObject(ctx, it, w, s, powerMode, ov) {
+      if (it.t === 0) {
+        let tint = null;
+        let dim = false;
+        if (ov) {
+          // Kartvyer: husen färgas efter trivsel, brottslighet eller luft. Övriga byggnader tonas ned.
+          const def = BM.BUILDINGS[it.b.type];
+          const v = ov.value(it.b, def, w);
+          if (v == null) ctx.globalAlpha = ov.focus && ov.focus(def) ? 1 : 0.42;
+          else tint = SCALE[Math.round(BM.clamp(v, 0, 1) * (SCALE.length - 1))];
+        }
+        // I el-vyn tonas byggnaderna ned så att gul/röd elmarkering syns igenom
+        else if (powerMode && BM.BUILDINGS[it.b.type].kind !== 'power') ctx.globalAlpha = 0.5;
+        // Ny servicebyggnad på gång: bara byggnader av samma servicetyp är fullt upplysta
+        else if (this.focusService) {
+          if (BM.serviceFocusKey(it.b.type) === this.focusService) this._outlineBuilding(ctx, it.b);
+          else {
+            // Övriga byggnader tonas ned och mörkas, så att snötäckta tak inte lyser lika starkt som de framhävda
+            ctx.globalAlpha = this.highContrast ? 0.25 : 0.45;
+            dim = true;
+          }
+        }
+        // Med stadsdelar synliga färgas byggnaderna i stadsdelens färg. De ritas hela, så att inget lyser igenom.
+        else if (this.showDistricts) {
+          const z = w.zone[w.idx(it.b.x, it.b.y)];
+          const d = z && this.districtSource && this.districtSource.districtById(z);
+          if (d) tint = d.color;
+          else dim = true;
+        }
+        this._drawBuilding(ctx, it.b, false);
+        if (tint) this._tintBuilding(ctx, it.b, tint, ov ? 0.6 : 0.38);
+        if (dim) this._tintBuilding(ctx, it.b, 'rgb(12,16,30)', 0.3);
+        ctx.globalAlpha = 1;
+      } else if (it.t === 1) {
+        if (this.focusService) ctx.globalAlpha = 0.3;
+        this._drawPole(ctx, it.x, it.y);
+        ctx.globalAlpha = 1;
+      }
+      else if (it.t === 3) this._drawVehicle(ctx, it);
+      else if (it.t === 4) this._drawAnimal(ctx, it);
+      else if (it.t === 5) this._drawWalker(ctx, it);
+      else {
+        const spr = s.cars[it.car.dir][it.car.color];
+        const X = Math.round(it.c[0] - spr.cx);
+        const Y = Math.round(it.c[1] - spr.cy);
+        ctx.globalAlpha = it.car.alpha;
+        ctx.drawImage(this._n(spr.canvas), X, Y);
+        if (this.lampA > 0.01) this._headlights(ctx, it.car.fx, it.car.fy, it.car.dir, 0.42, 'car');
+        ctx.globalAlpha = 1;
+        this._drawTripBubble(ctx, it.car, it.c);
+      }
+    }
+
+    /** Rapporterar ett objekt som inte gick att rita, med vad det var och var det står. */
+    _objectError(e, it) {
+      let what = 'objekt';
+      if (it.t === 0 && it.b) what = 'byggnad ' + it.b.type + ' (id ' + it.b.id + ', nivå ' + it.b.level + ', utbyggnader ' + (it.b.ups || 0) + ') vid ' + it.b.x + ',' + it.b.y;
+      else if (it.t === 1) what = 'kraftledningsstolpe vid ' + it.x + ',' + it.y;
+      else if (it.t === 3 && it.v) what = 'fordon ' + it.v.kind + ' (riktning ' + it.v.dir + ')';
+      else if (it.t === 4) what = 'djur';
+      else if (it.t === 5) what = 'fotgängare';
+      else if (it.car) what = 'bil (riktning ' + it.car.dir + ', färg ' + it.car.color + ')';
+      if (BM.reportError) BM.reportError(e, 'ritning av ' + what);
     }
 
     /* ---------------- Invånarnas bilar ---------------- */
@@ -1996,7 +2088,7 @@
         }
         // Strålkastarna växlar färg
         if (!this.reducedMotion) {
-          const [lx, ly, step, n] = spr.lights;
+          const [lx, ly, step, n] = spr.rig;
           const pal = ['#ff5d8f', '#ffd23f', '#3dc7ff', '#4be08a', '#c06bff'];
           for (let k = 0; k < n; k++) {
             const c = at(lx + k * step, ly);

@@ -574,7 +574,8 @@
     sp.gableX(1.4, 1.6, 1.75, 1.85, 4, 2.5, 0.04, R('#f4f1e8'), W({ base: '#f4f1e8' }));
     lamp(sp, 0.12, 1.88, 10);
     lamp(sp, 1.88, 1.2, 10);
-    return finish(sp, { fx: 'stage', stage: [0.3, 0.25, 1.7, 0.6], crowd: [0.25, 0.9, 1.75, 1.55], lights: [0.3, 0.72, 0.175, 9] });
+    // rig = scenens strålkastare (start, höjd, avstånd, antal). Inte "lights", som är blinkande lampor på master.
+    return finish(sp, { fx: 'stage', stage: [0.3, 0.25, 1.7, 0.6], crowd: [0.25, 0.9, 1.75, 1.55], rig: [0.3, 0.72, 0.175, 9] });
   }
 
   /* ======================= FORDON ======================= */

@@ -65,6 +65,8 @@
       if (id) this.g.hud.clearPointer();
       // Vattenrör aktiverar automatiskt den underjordiska vyn
       if (t && t.underground && this.g.viewMode !== 'pipes') this.g.setView('pipes', true);
+      // Stadsdelar målas i normal vy, så att färgerna inte hamnar ovanpå el-vyn eller kartvyerna
+      else if (t && t.district && this.g.viewMode !== 'normal') this.g.setView('normal');
       else if (t && !t.underground && this.g.viewMode === 'pipes' && this.g.autoPipeView && BM.UNDERGROUND_TOOLS.indexOf(id) < 0) this.g.setView('normal');
       if (t && BM.TOOLS[id].building !== undefined && this.g.hasSelection) this.g.clearSelection();
       this.g.hud.setToolInfo(this.toolInfoHTML());
@@ -122,7 +124,7 @@
       else if (this.tool === 'bulldozer') costTxt = 'återbetalar ' + Math.round(BM.REFUND * 100) + ' %';
       else if (t.district) {
         const d = this.sim.districtById(this.sim.activeDistrict);
-        costTxt = this.tool === 'district' && d ? d.name + ' · ' + BM.profileById(d.profile).name : 'gratis';
+        costTxt = this.tool === 'district' && d ? d.name + ' · ' + BM.districtPlan(d).name : 'gratis';
       } else costTxt = BM.formatMoney(cost) + (t.farm ? '/ruta' : '');
       const upkeep = t.building ? BM.monthlyUpkeep(t.building, this.sim) : 0;
       let html = '<strong>' + BM.esc(t.label) + '</strong> <span class="gold">(' + BM.esc(costTxt) + ')</span>' + (upkeep > 0 ? ' <span class="tool-run">Drift ' + BM.formatMoney(upkeep) + '/mån</span>' : '') + ' <span class="muted">· ' + this.toolHint() + '</span>';
@@ -637,7 +639,7 @@
       if (n) {
         this.g.sound.place();
         const d = sim.districtById(id);
-        this.g.hud.announce(erase ? n + ' rutor togs bort ur stadsdelar.' : n + ' rutor tillhör nu ' + d.name + ' (' + BM.profileById(d.profile).name + ').');
+        this.g.hud.announce(erase ? n + ' rutor togs bort ur stadsdelar.' : n + ' rutor tillhör nu ' + d.name + ' (' + BM.districtPlan(d).name + ').');
         if (this.g.hud.activeCat === 'zones') this.g.refreshToolbar();
       }
     }

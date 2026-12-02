@@ -274,7 +274,12 @@
       for (let tries = 0; tries < n * 4 && this.cars.length < n; tries++) {
         const c = this._newTrip(world);
         if (!c) continue;
-        if (this.rnd() < 0.5) this._depart(world, c, this.place(world, c.to), this.place(world, c.home), 'home');
+        if (this.rnd() < 0.5) {
+          // Hälften är på väg hem, om både målet och hemmet finns kvar
+          const here = this.place(world, c.to);
+          const home = this.place(world, c.home);
+          if (here && home) this._depart(world, c, here, home, 'home');
+        }
         c.state = 'drive';
         c.alpha = 1;
         c.tag = 0;

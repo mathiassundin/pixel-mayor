@@ -97,6 +97,54 @@
       $('btn-msprogress').addEventListener('click', () => this.h.onMilestones());
       $('msprogress-icon').innerHTML = BM.iconImg('star');
       $('btn-districtview').addEventListener('click', () => this.h.onDistrictView());
+      // Stadsdelar: en lista med stadsdelarna, så att man snabbt kommer till deras regler
+      $('btn-districtmenu').addEventListener('click', () => this.toggleDistrictMenu());
+      $('district-menu').addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        this.toggleDistrictMenu(false);
+        if (b.dataset.district) this.h.onDistrictOpen(+b.dataset.district);
+        else if (b.dataset.dact === 'new') this.h.onDistrictNew();
+        else if (b.dataset.dact === 'manage') this.h.onDistrictManage();
+      });
+      $('district-menu').addEventListener('keydown', (e) => {
+        const items = Array.from($('district-menu').querySelectorAll('button'));
+        const i = items.indexOf(document.activeElement);
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          this.toggleDistrictMenu(false);
+          $('btn-districtmenu').focus();
+        } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
+        } else if (e.key === 'Tab') this.toggleDistrictMenu(false);
+      });
+      document.addEventListener('pointerdown', (e) => {
+        if (!$('district-menu').hidden && !e.target.closest('#district-menu, #btn-districtmenu')) this.toggleDistrictMenu(false);
+      });
+      // Mellanstor notis (tidningen och nya ärenden)
+      this._popQueue = [];
+      this._pop = null;
+      $('pc-go').addEventListener('click', () => {
+        const p = this._pop;
+        this._closePop();
+        if (p && p.onGo) p.onGo();
+      });
+      $('pc-later').addEventListener('click', () => this._closePop(true));
+      $('pc-close').addEventListener('click', () => this._closePop(true));
+      $('pop-card').addEventListener('pointerenter', () => (this._popHover = true));
+      $('pop-card').addEventListener('pointerleave', () => (this._popHover = false));
+      $('pop-card').addEventListener('focusin', () => (this._popHover = true));
+      $('pop-card').addEventListener('focusout', (e) => {
+        if (!$('pop-card').contains(e.relatedTarget)) this._popHover = false;
+      });
+      $('pop-card').addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        e.preventDefault();
+        e.stopPropagation();
+        this._closePop(true);
+      });
       $('btn-settings').innerHTML = BM.iconImg('gear');
       $('btn-exit').innerHTML = BM.iconImg('exit');
       $('btn-help').innerHTML = BM.iconImg('help');
@@ -204,6 +252,8 @@
       this.clearPointer();
       $('net-panel').hidden = true;
       this.hideCursorTip();
+      this.clearPops();
+      this.toggleDistrictMenu(false);
     }
 
     setCityName(name) {
@@ -256,6 +306,7 @@
         $('btn-msprogress').setAttribute('aria-label', 'Alla milstolpar är uppnådda. Öppna milstolpar.');
       }
       lv.ms = msKey;
+      this._placeStack();
       this._updateDecisions(sim);
       const paperKey = sim.paper.unread + '|' + sim.cityName;
       if (lv.paper !== paperKey) {
@@ -326,6 +377,7 @@
       b.setAttribute('aria-label', paused ? 'Starta (Mellanslag) – spelet är pausat' : 'Pausa (Mellanslag)');
       b.classList.toggle('active', paused);
       this.root.classList.toggle('is-paused', paused);
+      this._placeStack();
     }
 
     setSpeed(speed) {
@@ -355,6 +407,8 @@
       if (this._dLocked === locked) return;
       this._dLocked = locked;
       b.classList.toggle('locked', locked);
+      $('btn-districtmenu').classList.toggle('locked', locked);
+      $('btn-districtmenu').setAttribute('aria-label', locked ? 'Lista med stadsdelar – låst' : 'Lista med stadsdelar');
       if (locked) {
         const t = BM.Milestones.featureLockText('districts');
         b.setAttribute('aria-disabled', 'true');
@@ -463,6 +517,141 @@
         const sel = menu.querySelector('[aria-checked="true"]') || menu.querySelector('button');
         sel.focus();
       }
+    }
+
+    /**
+     * Listan under knappen Stadsdelar. list = [{ id, name, color, profile, tiles, own }], locked = text om stadsdelarna är låsta.
+     * Listan byggs när den öppnas, med stadsdelarna som finns just då.
+     */
+    toggleDistrictMenu(force) {
+      const menu = $('district-menu');
+      const open = force != null ? force : menu.hidden;
+      if (open) {
+        const info = this.h.districtList();
+        if (info.locked) {
+          this.h.onDistrictView();
+          return;
+        }
+        let html = '<div class="dm-head" aria-hidden="true">Dina stadsdelar</div>';
+        if (!info.list.length) html += '<p class="dm-empty">Inga stadsdelar ännu. Skapa en och måla ut den på kartan.</p>';
+        html += info.list
+          .map(
+            (d) =>
+              '<button type="button" role="menuitem" data-district="' + d.id + '" aria-label="' + esc(d.name + ', ' + d.profile + ', ' + d.tiles + ' rutor' + (d.own ? ', egna skattesatser' : '') + '. Visa på kartan och öppna reglerna') + '">' +
+              '<span class="dm-sw" style="background:' + d.color + '"></span>' +
+              '<span class="dm-text"><span>' + esc(d.name) + '</span><span class="dm-desc">' + esc(d.profile) + ' · ' + d.tiles + ' rutor' + (d.own ? ' · egna skatter' : '') + '</span></span>' +
+              '<span class="dm-go" aria-hidden="true">Regler ›</span></button>'
+          )
+          .join('');
+        html += '<hr aria-hidden="true">';
+        if (info.canAdd) html += '<button type="button" role="menuitem" data-dact="new"><span class="dm-text"><span>+ Ny stadsdel</span><span class="dm-desc">Skapa och måla ut på kartan</span></span></button>';
+        html += '<button type="button" role="menuitem" data-dact="manage"><span class="dm-text"><span>Alla regler och skatter</span><span class="dm-desc">Budget › Stadsdelar</span></span></button>';
+        menu.innerHTML = html;
+      }
+      menu.hidden = !open;
+      $('btn-districtmenu').setAttribute('aria-expanded', String(open));
+      if (open) {
+        const first = menu.querySelector('button');
+        if (first) first.focus();
+      }
+    }
+
+    /**
+     * Mellanstor notis som glider in under toppraden och försvinner av sig själv. Pausar inte spelet.
+     * p = { kind: 'paper'|'decision', icon, kicker, title, text, go, onGo, stamp, seconds, nudge: knappens id }.
+     * Kommer flera samtidigt visas de efter varandra.
+     */
+    popCard(p) {
+      this._popQueue.push(p);
+      if (!this._pop) this._nextPop();
+    }
+
+    _nextPop() {
+      const p = this._popQueue.shift();
+      this._pop = p || null;
+      const el = $('pop-card');
+      clearInterval(this._popTimer);
+      if (!p) {
+        el.hidden = true;
+        return;
+      }
+      el.className = 'pop-card ' + p.kind;
+      el.querySelector('.pc-icon').innerHTML = BM.iconImg(p.icon, '', 4);
+      $('pc-kicker').innerHTML = esc(p.kicker) + (p.stamp ? '<span class="pc-stamp">' + esc(p.stamp) + '</span>' : '');
+      $('pc-title').textContent = p.title;
+      $('pc-text').textContent = p.text || '';
+      $('pc-text').hidden = !p.text;
+      $('pc-go').textContent = p.go;
+      el.hidden = false;
+      // Starta animationen på nytt för varje notis
+      el.style.animation = 'none';
+      void el.offsetWidth;
+      el.style.animation = '';
+      this._popHover = false;
+      if (p.nudge) this.nudge(p.nudge);
+      this.announce(p.kicker + ': ' + p.title + '. ' + p.go + '.');
+      // Tiden räknas bara medan notisen syns: inte när muspekaren eller fokus är på den, och inte bakom en dialog
+      const total = (p.seconds || 12) * 1000;
+      let left = total;
+      const fill = $('pc-timer-fill');
+      fill.style.width = '100%';
+      this._placeStack();
+      this._popTimer = setInterval(() => {
+        this._placeStack();
+        if (this._popHover || (this.h.dialogOpen && this.h.dialogOpen())) return;
+        left -= 200;
+        fill.style.width = Math.max(0, (left / total) * 100) + '%';
+        if (left <= 0) this._closePop();
+      }, 200);
+    }
+
+    /**
+     * Överst i mitten staplas varningsremsan, pausskylten och notisen under varandra, så att de aldrig täcker varandra.
+     * Utan varning och paus ligger de på sina vanliga platser under vyknapparna.
+     */
+    _placeStack() {
+      const t = $('warning-ticker');
+      const tr = !t.hidden && t.getBoundingClientRect();
+      let below = tr && tr.height ? tr.bottom + 8 : 0;
+      // Varje ruta flyttas bara nedåt från sin vanliga plats, och bara när något ovanför är i vägen
+      const push = (el) => {
+        el.style.top = '';
+        const r = el.getBoundingClientRect();
+        if (!r.height) return;
+        const top = Math.max(r.top, below);
+        if (top > r.top) el.style.top = Math.round(top) + 'px';
+        below = top + r.height + 8;
+      };
+      push($('pause-banner'));
+      push($('pop-card'));
+    }
+
+    /** Stänger notisen och visar nästa i kön. refocus: lämna tillbaka fokus till kartan om fokus låg i notisen. */
+    _closePop(refocus) {
+      const had = $('pop-card').contains(document.activeElement);
+      this._pop = null;
+      this._popHover = false;
+      this._nextPop();
+      if (had && refocus && this.h.onPopClosed) this.h.onPopClosed();
+    }
+
+    /** Tömmer kön med notiser (när staden byts). */
+    clearPops() {
+      this._popQueue = [];
+      this._pop = null;
+      clearInterval(this._popTimer);
+      $('pop-card').hidden = true;
+    }
+
+    /** Låter en knapp gunga till några gånger, så att man ser var något nytt finns. */
+    nudge(id) {
+      const b = $(id);
+      if (!b) return;
+      b.classList.remove('nudge');
+      void b.offsetWidth;
+      b.classList.add('nudge');
+      clearTimeout(this['_nudge_' + id]);
+      this['_nudge_' + id] = setTimeout(() => b.classList.remove('nudge'), 3000);
     }
 
     /** Tidningens knapp visar när ett nytt nummer har kommit. */
@@ -644,7 +833,7 @@
       const id = 'district-select';
       let html = '<label for="' + id + '">Stadsdel att måla</label><div class="dp-row">';
       if (sim.districts.length) {
-        html += '<select id="' + id + '">' + sim.districts.map((d) => '<option value="' + d.id + '"' + (d.id === sim.activeDistrict ? ' selected' : '') + '>' + esc(d.name) + ' – ' + esc(BM.profileById(d.profile).name) + '</option>').join('') + '</select>';
+        html += '<select id="' + id + '">' + sim.districts.map((d) => '<option value="' + d.id + '"' + (d.id === sim.activeDistrict ? ' selected' : '') + '>' + esc(d.name) + ' – ' + esc(BM.districtPlan(d).name) + '</option>').join('') + '</select>';
         const cur = sim.districtById(sim.activeDistrict);
         if (cur) html += '<span class="dp-swatch" style="background:' + cur.color + '" aria-hidden="true"></span>';
       } else html += '<span class="muted">Inga stadsdelar ännu</span>';
@@ -925,7 +1114,7 @@
       const maxLv = sim.maxLevel(b);
       row('Typ', esc(def.name) + (b.level > 0 ? ' – nivå ' + b.level + '/' + maxLv : ''));
       const dist = sim.districtAt(b.x, b.y);
-      if (BM.Milestones.featureUnlocked(sim, 'districts')) row('Stadsdel', dist ? '<span class="dp-swatch" style="background:' + dist.color + '"></span> ' + esc(dist.name) + ' <span class="muted">(' + esc(BM.profileById(dist.profile).name) + ')</span>' : '<span class="muted">Ingen (fri utveckling)</span>');
+      if (BM.Milestones.featureUnlocked(sim, 'districts')) row('Stadsdel', dist ? '<span class="dp-swatch" style="background:' + dist.color + '"></span> ' + esc(dist.name) + ' <span class="muted">(' + esc(BM.districtPlan(dist).name) + ')</span>' : '<span class="muted">Ingen (fri utveckling)</span>');
       if (b.merged) {
         row('Sammanslagen', '<span class="ok">Två hus i ett – rymmer fler</span>');
         // +x och +y vetter mot betraktaren (nedåt på skärmen), -x och -y bort från den

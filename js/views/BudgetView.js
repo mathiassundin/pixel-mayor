@@ -245,10 +245,11 @@
       return this.g.sim;
     }
 
-    /** opts.point: peka ut det första lånet som går att ta (från onboardingen). */
+    /** opts.point: peka ut det första lånet som går att ta (från onboardingen). opts.district: visa och fokusera en stadsdel. */
     open(tab, opts) {
       if (tab) this.tab = tab;
       this.pointLoan = !!(opts && opts.point);
+      this.focusDistrict = (opts && opts.district) || null;
       const node = document.createElement('div');
       node.className = 'budget';
       node.innerHTML =
@@ -276,7 +277,7 @@
         cls: 'budget-dialog',
         actions: [{ label: 'Stäng', kind: 'primary' }],
         onOpen: () => this.show(this.tab, false),
-        initialFocus: '[role=tab][aria-selected="true"]',
+        initialFocus: this.focusDistrict ? '#dp-' + this.focusDistrict : '[role=tab][aria-selected="true"]',
         onClose: () => window.removeEventListener('resize', this._onResize)
       });
     }
@@ -515,7 +516,7 @@
         p.innerHTML = this._locked(this.g.app.sprites.toolIcon('feature_districts'), 'Stadsdelar är låsta', BM.Milestones.featureLockText('districts'), BM.FEATURES.districts.desc);
         return;
       }
-      let html = '<p class="muted">Måla stadsdelar med verktyget <strong>Stadsdel</strong> under Zoner. Varje stadsdel har en egen planeringsinriktning och kan ha egna skattesatser.</p>';
+      let html = '<p class="muted">Måla stadsdelar med verktyget <strong>Stadsdel</strong> under Zoner. Varje stadsdel har en bebyggelsetyp, kan ha miljöprofil och kan ha egna skattesatser.</p>';
       if (!sim.districts.length) html += '<p>Staden har inga stadsdelar ännu.</p>';
       html += '<div class="district-list">';
       for (const d of sim.districts) {
@@ -524,8 +525,7 @@
           '<section class="district-card" data-id="' + d.id + '"><div class="dc-head"><span class="dp-swatch" style="background:' + d.color + '" aria-hidden="true"></span>' +
           '<label class="sr-only" for="dn-' + d.id + '">Namn på stadsdel</label><input id="dn-' + d.id + '" class="dc-name" data-f="name" value="' + esc(d.name) + '" maxlength="20">' +
           '<span class="muted">' + tiles + ' rutor</span></div>' +
-          '<div class="dc-row"><label for="dp-' + d.id + '">Planering</label><select id="dp-' + d.id + '" data-f="profile">' + BM.C.PROFILES.map((pr) => '<option value="' + pr.id + '"' + (pr.id === d.profile ? ' selected' : '') + '>' + esc(pr.name) + '</option>').join('') + '</select></div>' +
-          '<p class="muted dc-desc">' + esc(BM.profileById(d.profile).desc) + '</p>' +
+          this._planHtml(d) +
           '<label class="check"><input type="checkbox" data-f="override"' + (d.taxOverride ? ' checked' : '') + '> Egna skattesatser i stadsdelen</label>' +
           '<div class="dc-taxes"' + (d.taxOverride ? '' : ' hidden') + '>' + BM.TAX_KEYS.map((k) => this._slider('d' + d.id, k, d.taxes[k.key], (v, def) => this._hint(v, def))).join('') + '</div>' +
           '<div class="dc-actions"><button type="button" class="btn small btn-primary" data-act="paint">Måla denna stadsdel</button><button type="button" class="btn small btn-danger" data-act="delete">Ta bort stadsdel</button></div></section>';
@@ -533,6 +533,13 @@
       html += '</div>';
       if (sim.districts.length < BM.C.MAX_DISTRICTS) html += '<button type="button" class="btn" data-act="new">+ Ny stadsdel</button>';
       p.innerHTML = html;
+      // Öppnad från listan under knappen Stadsdelar: markera stadsdelen och visa den
+      const focus = this.focusDistrict && p.querySelector('.district-card[data-id="' + this.focusDistrict + '"]');
+      this.focusDistrict = null;
+      if (focus) {
+        focus.classList.add('focus');
+        requestAnimationFrame(() => focus.scrollIntoView({ block: 'nearest' }));
+      }
       const card = (el) => sim.districtById(+el.closest('.district-card').dataset.id);
       p.addEventListener('change', (e) => {
         const el = e.target;
@@ -541,9 +548,11 @@
         const d = card(el);
         if (!d) return;
         if (f === 'name') d.name = el.value.trim() || d.name;
-        else if (f === 'profile') {
-          d.profile = el.value;
-          el.closest('.district-card').querySelector('.dc-desc').textContent = BM.profileById(d.profile).desc;
+        else if (f === 'profile' || f === 'green') {
+          if (f === 'profile') d.profile = el.value;
+          else d.green = el.checked;
+          el.closest('.district-card').querySelector('.dc-desc').textContent = BM.districtPlan(d).desc;
+          this.g.hud.announce(d.name + ': ' + BM.districtPlan(d).name + '.');
         } else if (f === 'override') {
           d.taxOverride = el.checked;
           el.closest('.district-card').querySelector('.dc-taxes').hidden = !el.checked;
@@ -584,6 +593,27 @@
           });
         }
       });
+    }
+
+    /**
+     * Planeringen för en stadsdel: en bebyggelsetyp (bara en åt gången, eftersom de säger emot varandra)
+     * och miljöprofilen, som går att lägga till på vilken bebyggelsetyp som helst.
+     */
+    _planHtml(d) {
+      const plan = BM.districtPlan(d);
+      const green = BM.profileById('green');
+      const opts = BM.HEIGHT_PROFILES.map((id) => {
+        const pr = BM.profileById(id);
+        const on = pr.id === d.profile;
+        return '<label class="plan-chip"><input type="radio" name="dpr-' + d.id + '" value="' + pr.id + '" data-f="profile"' + (on ? ' checked' : '') + (on ? ' id="dp-' + d.id + '"' : '') + '><span>' + esc(pr.name) + '</span></label>';
+      }).join('');
+      return (
+        '<fieldset class="dc-plan"><legend>Planering</legend>' +
+        '<div class="plan-group" role="radiogroup" aria-label="Bebyggelse, välj en"><span class="plan-label">Bebyggelse <span class="muted">(välj en)</span></span>' + opts + '</div>' +
+        '<div class="plan-group"><span class="plan-label">Tillägg <span class="muted">(går ihop med alla)</span></span>' +
+        '<label class="plan-chip plan-green"><input type="checkbox" data-f="green"' + (d.green ? ' checked' : '') + '><span>' + esc(green.name) + '</span></label></div>' +
+        '<p class="muted dc-desc">' + esc(plan.desc) + '</p></fieldset>'
+      );
     }
 
     /* ---------------- Service ---------------- */

@@ -104,7 +104,11 @@
         onDistrictNew: () => this.createDistrict(true),
         onDistrictManage: () => {
           if (this.districtsUnlocked()) this.budget.open('districts');
-        }
+        },
+        onDistrictOpen: (id) => this.openDistrict(id),
+        districtList: () => this.districtList(),
+        dialogOpen: () => this.dialog.isOpen,
+        onPopClosed: () => this.renderer.canvas.focus({ preventScroll: true })
       });
       this.hud.setSoundState(this.settings.data.sound.muted);
     }
@@ -178,6 +182,7 @@
       this.districtView = false;
       r.showDistricts = false;
       this.hud.setDistrictView(false);
+      this.hud.clearPops();
       this.hud.setMilestoneBadge(false);
       if (camera && isFinite(camera.x)) {
         r.cam.x = camera.x;
@@ -199,14 +204,24 @@
       });
       sim.on('onboarding', (o) => this.showOnboarding(o));
       // Borgmästarens beslut och lokaltidningen
-      sim.on('decision', () => {
-        this.hud.toast('Nytt ärende på borgmästarens bord.', { label: 'Svara (F)', onClick: () => this.openDecisions() });
-      });
+      sim.on('decision', (e) => this.onDecision(e.first));
       sim.on('election', (res) => this.showElection(res));
+      // Varje nytt nummer glider in som en mellanstor notis med förstasidans rubrik. Stora nyheter syns längre.
       sim.on('paper', (ed) => {
-        // Vanliga månader syns bara på tidningsknappen
-        if (!ed.big) return;
-        this.hud.toast('Nytt nummer av ' + BM.Newspaper.title(sim) + ': ' + (ed.articles[0] ? ed.articles[0].h : 'månadens nyheter') + '.', { label: 'Läs (P)', onClick: () => this.openPaper() });
+        const a = ed.articles[0];
+        const more = ed.articles.length - 1;
+        this.hud.popCard({
+          kind: 'paper',
+          icon: (a && a.icon) || 'paper',
+          kicker: 'Nytt nummer av ' + BM.Newspaper.title(sim),
+          stamp: ed.big ? 'Extra' : '',
+          title: a ? a.h : 'Månadens nyheter från ' + sim.cityName,
+          text: more > 0 ? 'Och ' + more + (more === 1 ? ' nyhet till' : ' nyheter till') + ' från ' + sim.cityName + '.' : '',
+          go: 'Läs tidningen (P)',
+          onGo: () => this.openPaper(),
+          nudge: 'btn-paper',
+          seconds: ed.big ? 18 : 12
+        });
       });
       sim.on('merged', (b) => {
         this.renderer.spawnSparkle(b.x + b.w / 2, b.y + b.h / 2);
@@ -296,6 +311,10 @@
     }
 
     /* ======================= Spelloop ======================= */
+    /**
+     * En bildruta: simulering, ritning och statusrad. De tre delarna fångar sina egna fel, så att ett fel i en del
+     * (till exempel en byggnad som inte går att rita) aldrig stoppar de andra. Felet visas i en ruta och skrivs i konsolen.
+     */
     frame(dt) {
       const sim = this.sim;
       if (!sim) return;
@@ -304,13 +323,41 @@
         this.acc += dt * sim.speed;
         let n = 0;
         // En popup kan pausa spelet mitt i bildrutan
-        while (this.acc >= step && n < 40 && !sim.paused) {
-          sim.step();
-          this.acc -= step;
-          n++;
+        try {
+          while (this.acc >= step && n < 40 && !sim.paused) {
+            this.acc -= step;
+            n++;
+            sim.step();
+          }
+        } catch (e) {
+          BM.reportError(e, 'simuleringen');
         }
         if (n >= 40) this.acc = 0;
       }
+      try {
+        this._renderFrame(dt, step);
+      } catch (e) {
+        BM.reportError(e, 'ritningen av kartan');
+      }
+      this.hudTimer -= dt;
+      if (this.hudTimer <= 0) {
+        this.hudTimer = 0.25;
+        try {
+          this.refreshHud();
+        } catch (e) {
+          BM.reportError(e, 'statusraden');
+        }
+      }
+      this.autosaveTimer += dt * 1000;
+      if (this.autosaveTimer >= C.AUTOSAVE_MS) {
+        this.autosaveTimer = 0;
+        this.save(false);
+      }
+    }
+
+    /** Nät, trafik, dygnsrytm och väder följer simuleringen, och kartan ritas. */
+    _renderFrame(dt, step) {
+      const sim = this.sim;
       // Bygge i pausat läge: räkna om el- och vattennät direkt så att rör och el syns
       if (sim.netDirty) {
         sim.computePower();
@@ -334,17 +381,6 @@
       const alpha = sim.paused ? 1 : BM.clamp(this.acc / step, 0, 1);
       this.renderer.powerFocus = this.viewMode === 'normal' && this.powerFocus();
       this.renderer.render(dt, { traffic: this.traffic, walkers: this.walkers, fleet: sim.fleet, events: sim.events, alpha: alpha, paused: sim.paused, speed: sim.speed, light: this.light });
-
-      this.hudTimer -= dt;
-      if (this.hudTimer <= 0) {
-        this.hudTimer = 0.25;
-        this.refreshHud();
-      }
-      this.autosaveTimer += dt * 1000;
-      if (this.autosaveTimer >= C.AUTOSAVE_MS) {
-        this.autosaveTimer = 0;
-        this.save(false);
-      }
     }
 
     refreshHud() {
@@ -371,15 +407,20 @@
         document.getElementById('info-title').textContent = info.title;
         this.hud.updateInfoBody(info.html);
       }
-      if (this.viewMode === 'pipes') {
+      if (this.viewMode === 'pipes' || (this.viewMode === 'normal' && this.waterFocus())) {
+        // Samma sammanfattning i underjordiska vyn och när Vatten-fliken eller en vattenbyggnad är vald
         const wt = this.sim.stats.water;
+        const under = this.viewMode === 'pipes';
         this.hud.showNet(
-          'Underjordisk vy',
+          under ? 'Underjordisk vy' : 'Vattennätet',
           '<div class="net-sub">Vattennät</div>' +
+            '<div class="irow"><span class="ik">Produktion</span><span class="iv ok">' + Math.round(wt.supply) + ' m³</span></div>' +
+            '<div class="irow"><span class="ik">Förbrukning</span><span class="iv ' + (wt.demand > wt.supply ? 'bad' : '') + '">' + Math.round(wt.demand) + ' m³</span></div>' +
             '<div class="irow"><span class="ik">Vattentryck</span><span class="iv ' + (wt.pressure >= 0.9 ? 'ok' : wt.pressure >= 0.5 ? 'warn' : 'bad') + '">' + Math.round(wt.pressure * 100) + ' %</span></div>' +
             '<div class="irow"><span class="ik">Täckning</span><span class="iv ' + (wt.coverage >= 0.9 ? 'ok' : wt.coverage >= 0.5 ? 'warn' : 'bad') + '">' + Math.round(wt.coverage * 100) + ' %</span></div>' +
-            '<div class="irow"><span class="ik">Förbrukning</span><span class="iv">' + Math.round(wt.demand) + ' / ' + Math.round(wt.supply) + ' m³</span></div>' +
-            '<div class="irow"><span class="ik">Läckor</span><span class="iv ' + (wt.leaks ? 'bad' : 'ok') + '">' + wt.leaks + ' st</span></div>'
+            '<div class="irow"><span class="ik">Utan vatten</span><span class="iv ' + (wt.unwatered ? 'bad' : 'ok') + '">' + wt.unwatered + ' byggnader</span></div>' +
+            '<div class="irow"><span class="ik">Läckor</span><span class="iv ' + (wt.leaks ? 'bad' : 'ok') + '">' + wt.leaks + ' st</span></div>' +
+            (under ? '' : '<p class="muted small">Rör dras i den underjordiska vyn (V). Byggnader får vatten inom 2 rutor från ett rör med tryck.</p>')
         );
       } else if (this.viewMode === 'power' || (this.viewMode === 'normal' && this.powerFocus())) {
         const p = this.sim.stats.power;
@@ -397,6 +438,17 @@
         const v = this._overlayStats(this.viewMode);
         this.hud.showNet(v.title, v.html);
       } else this.hud.hideNet();
+    }
+
+    /** Ska vattnets sammanfattning visas? När en vattenpump, ett vattentorn eller ett reningsverk är valt, eller när Vatten-fliken är öppen. */
+    waterFocus() {
+      const t = this.tools.tool;
+      const tool = t && BM.TOOLS[t];
+      if (tool && tool.building) {
+        const kind = BM.BUILDINGS[tool.building].kind;
+        if (kind === 'water' || kind === 'treatment') return true;
+      }
+      return this.hud.activeCat === 'water' && !t;
     }
 
     /** Ska elens räckvidd visas? När en kraftledning eller ett kraftverk är valt, eller när El-fliken är öppen. */
@@ -545,6 +597,8 @@
 
     /* ======================= Vyer ======================= */
     setView(mode, auto) {
+      // Vyerna ligger inte på varandra: en annan vy stänger stadsdelarna
+      if (mode !== 'normal' && this.districtView) this._setDistrictView(false);
       this.viewMode = mode;
       this.autoPipeView = mode === 'pipes' && !!auto;
       this.renderer.mode = mode;
@@ -751,6 +805,10 @@
         this.hud.toggleDayMenu(false);
         return;
       }
+      if (!document.getElementById('district-menu').hidden) {
+        this.hud.toggleDistrictMenu(false);
+        return;
+      }
       if (this.hud.notifOpen) {
         this.toggleNotifications(false);
         return;
@@ -948,6 +1006,59 @@
       const st = this.sim.mayor;
       this.hud.announce(st.pending ? 'Borgmästarens beslut. Ett ärende väntar på svar.' : 'Borgmästarens beslut.');
       this.decisionsView.open();
+    }
+
+    /**
+     * Ett nytt ärende har kommit. Det första ärendet och ärendena under valåret visas i ett eget fönster och spelet pausas.
+     * Övriga ärenden glider in som en mellanstor notis.
+     */
+    onDecision(first) {
+      const sim = this.sim;
+      const D = BM.Decisions;
+      const p = D.pendingView(sim);
+      if (!p) return;
+      if (first || D.electionYear(sim)) {
+        this.showDecisionPopup(first);
+        return;
+      }
+      let text = p.text;
+      if (text.length > 150) text = text.slice(0, text.lastIndexOf(' ', 147)) + ' …';
+      this.hud.popCard({
+        kind: 'decision',
+        icon: p.icon,
+        kicker: 'Nytt ärende' + (p.from ? ' från ' + p.from : ''),
+        title: p.title,
+        text: text + ' Svara inom ' + p.left + (p.left === 1 ? ' månad.' : ' månader.'),
+        go: 'Svara (F)',
+        onGo: () => this.openDecisions(),
+        nudge: 'btn-decprogress',
+        seconds: 15
+      });
+    }
+
+    /** Beslutsfönstret som popup: pausar spelet och förklarar besluten (första gången) eller valåret. */
+    showDecisionPopup(first) {
+      const sim = this.sim;
+      const D = BM.Decisions;
+      const wasPaused = this._autoPause();
+      let lead;
+      let title;
+      if (first) {
+        title = 'Ditt första ärende!';
+        lead =
+          '<p><strong>Invånare, företag och föreningar vänder sig nu till dig som borgmästare.</strong> Välj ett av svaren nedan. Besluten påverkar stadens ekonomi och trivsel, och ditt förtroende inför valet.</p>' +
+          '<p>Nästa gång kommer ärendena som en notis. Du hittar dem alltid under <strong>Beslut (F)</strong>, där mätaren visar ditt förtroende. Svarar du inte inom några månader avgörs ärendet av sig självt.</p>';
+      } else {
+        const el = D.nextElection(sim);
+        title = 'Valår – nytt ärende!';
+        lead =
+          '<p><strong>Det är valår i ' + BM.esc(sim.cityName) + '.</strong> Valet hålls i september, om ' + el.months + (el.months === 1 ? ' månad' : ' månader') + '. Ditt förtroende är nu <strong>' + Math.round(sim.mayor.trust) + ' %</strong>, och du behöver minst 50 % av rösterna för att bli omvald.</p>' +
+          '<p>Under valåret kommer ärendena tätare. Tänk på hur invånarna tar emot dina svar.</p>';
+      }
+      this.hud.announce(title + ' Spelet är pausat.');
+      this.decisionsView.open({ lead: lead, leadCls: first ? '' : 'valar', leadIcon: first ? 'gavel' : 'ballot', title: title, later: true }).then(() => {
+        if (!wasPaused && sim === this.sim && sim.paused) this.togglePause();
+      });
     }
 
     /** Svarar på ärendet i beslutsfönstret. */
@@ -1221,10 +1332,71 @@
 
     toggleDistrictView() {
       if (!this.districtView && !this.districtsUnlocked()) return;
-      this.districtView = !this.districtView;
-      this.renderer.showDistricts = this.districtView || !!(this.tools.tool && BM.TOOLS[this.tools.tool].district);
-      this.hud.setDistrictView(this.districtView);
-      this.hud.announce(this.districtView ? 'Stadsdelar visas på kartan.' : 'Stadsdelar dolda.');
+      const on = !this.districtView;
+      // Stadsdelarna visas ensamma: underjordisk vy, el-vyn och kartvyerna stängs
+      const closed = on && this.viewMode !== 'normal';
+      if (closed) {
+        if (this.tools.tool === 'pipe') this.tools.select(null);
+        this.setView('normal');
+        this.hud.toggleMapMenu(false);
+      }
+      this._setDistrictView(on);
+      this.hud.announce(on ? 'Stadsdelar visas på kartan' + (closed ? '. Den andra vyn stängdes.' : '.') : 'Stadsdelar dolda.');
+    }
+
+    _setDistrictView(on) {
+      this.districtView = on;
+      this.renderer.showDistricts = on || !!(this.tools.tool && BM.TOOLS[this.tools.tool].district);
+      this.hud.setDistrictView(on);
+    }
+
+    /** Stadsdelarna till listan under knappen Stadsdelar. */
+    districtList() {
+      const sim = this.sim;
+      if (!BM.Milestones.featureUnlocked(sim, 'districts')) return { locked: true, list: [] };
+      return {
+        locked: false,
+        canAdd: sim.districts.length < C.MAX_DISTRICTS,
+        list: sim.districts.map((d) => ({ id: d.id, name: d.name, color: d.color, profile: BM.districtPlan(d).name, tiles: sim.districtTileCount(d.id), own: !!d.taxOverride }))
+      };
+    }
+
+    /** Mitten av en stadsdel: den ruta i stadsdelen som ligger närmast tyngdpunkten. */
+    _districtCenter(id) {
+      const w = this.sim.world;
+      const tiles = [];
+      let sx = 0;
+      let sy = 0;
+      for (let i = 0; i < w.n; i++) {
+        if (w.zone[i] !== id) continue;
+        const t = { x: i % w.size, y: (i / w.size) | 0 };
+        tiles.push(t);
+        sx += t.x;
+        sy += t.y;
+      }
+      if (!tiles.length) return null;
+      const cx = sx / tiles.length;
+      const cy = sy / tiles.length;
+      let best = tiles[0];
+      let bd = Infinity;
+      for (const t of tiles) {
+        const d = (t.x - cx) * (t.x - cx) + (t.y - cy) * (t.y - cy);
+        if (d < bd) {
+          bd = d;
+          best = t;
+        }
+      }
+      return best;
+    }
+
+    /** Från listan: visa stadsdelen på kartan och öppna dess regler. */
+    openDistrict(id) {
+      const d = this.sim.districtById(id);
+      if (!d || !this.districtsUnlocked()) return;
+      if (!this.districtView) this.toggleDistrictView();
+      const c = this._districtCenter(id);
+      if (c) this.renderer.centerOnTile(c.x, c.y, true);
+      this.budget.open('districts', { district: id });
     }
 
     /* ======================= Sparande ======================= */

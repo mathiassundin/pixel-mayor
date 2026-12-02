@@ -827,10 +827,8 @@
       const key = 'dt_' + hex;
       if (!this.s[key]) {
         const c = Px.hex(hex);
-        this.s[key] = tileBuf(0, (u, v) => {
-          const edge = Math.min(u, v, 1 - u, 1 - v) < 0.06;
-          return Px.pack(c[0], c[1], c[2], edge ? 120 : 72);
-        }).toCanvas();
+        // Jämn färg utan rutkant: stadsdelens gräns ritas som en egen linje runt hela området
+        this.s[key] = tileBuf(0, () => Px.pack(c[0], c[1], c[2], 105)).toCanvas();
       }
       return this.s[key];
     },
