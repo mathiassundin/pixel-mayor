@@ -689,6 +689,9 @@
       this.s.tint_yellow = tint(255, 214, 60, 105);
       this.s.tint_redsoft = tint(255, 80, 80, 90);
       this.s.tint_gold = tint(255, 214, 60, 45);
+      // Elens räckvidd: gul där elen räcker, orange där nätet har för lite el
+      this.s.tint_power = tint(255, 220, 60, 85);
+      this.s.tint_powershort = tint(255, 70, 30, 120);
       const outline = (hex) =>
         tileBuf(0, (u, v) => {
           const d = Math.min(u, v, 1 - u, 1 - v);

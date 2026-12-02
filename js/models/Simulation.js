@@ -286,11 +286,37 @@
       const S = w.size;
       const n = w.n;
       w.lineLive.fill(0);
+      w.powerCover.fill(0);
       const blds = Array.from(w.buildings.values());
       for (const b of blds) {
         b.powered = false;
         b._pv = 0;
       }
+      // Var en ny byggnad skulle få el: inom 2 rutor från en byggnad i nätet, inom 1 ruta från en ledning
+      // och på andra sidan en väg från en ledning (samma regler som grannarna nedan)
+      const cover = (x, y, v) => {
+        if (x < 0 || y < 0 || x >= S || y >= S) return;
+        const k = y * S + x;
+        if (w.terrain[k] === C.TERRAIN.WATER) return;
+        if (!w.powerCover[k] || v === 1) w.powerCover[k] = v;
+      };
+      const coverNode = (node, v) => {
+        if (node < n) {
+          const x = node % S;
+          const y = (node / S) | 0;
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) cover(x + dx, y + dy, v);
+          for (const [dx, dy] of N4) {
+            const rx = x + dx;
+            const ry = y + dy;
+            if (rx < 0 || ry < 0 || rx >= S || ry >= S || !w.road[ry * S + rx]) continue;
+            for (let s = -1; s <= 1; s++) cover(rx + dx + (dy ? s : 0), ry + dy + (dx ? s : 0), v);
+          }
+          return;
+        }
+        const b = w.buildings.get(node - n);
+        if (!b) return;
+        for (let yy = b.y - 2; yy < b.y + b.h + 2; yy++) for (let xx = b.x - 2; xx < b.x + b.w + 2; xx++) cover(xx, yy, v);
+      };
       const lineSeen = new Uint8Array(n);
       let totalSupply = 0;
       let totalDemand = 0;
@@ -452,6 +478,7 @@
             compShort = true;
           }
         }
+        if (supply > 0) for (const node of order) coverNode(node, compShort ? 2 : 1);
         if (compShort) {
           shortage = true;
           if (!shortInfo || compDemand - supply > shortInfo.demand - shortInfo.supply) shortInfo = { supply: supply, demand: compDemand };

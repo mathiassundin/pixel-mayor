@@ -122,6 +122,8 @@
       this.renderer.centerOnTile(sc.x, sc.y, false);
       this.renderer.setZoom(2, null, null, false);
       this.save(false, true);
+      // Nya städer börjar med spelguiden öppen, så att nya spelare ser hur man kommer igång. Den går att stänga direkt.
+      this.openGuide();
     }
 
     loadSave(data, slot) {
@@ -330,6 +332,7 @@
       this.renderer.weather = sim.weather;
       this._lastWx = sim.weather.current;
       const alpha = sim.paused ? 1 : BM.clamp(this.acc / step, 0, 1);
+      this.renderer.powerFocus = this.viewMode === 'normal' && this.powerFocus();
       this.renderer.render(dt, { traffic: this.traffic, walkers: this.walkers, fleet: sim.fleet, events: sim.events, alpha: alpha, paused: sim.paused, speed: sim.speed, light: this.light });
 
       this.hudTimer -= dt;
@@ -378,19 +381,31 @@
             '<div class="irow"><span class="ik">Förbrukning</span><span class="iv">' + Math.round(wt.demand) + ' / ' + Math.round(wt.supply) + ' m³</span></div>' +
             '<div class="irow"><span class="ik">Läckor</span><span class="iv ' + (wt.leaks ? 'bad' : 'ok') + '">' + wt.leaks + ' st</span></div>'
         );
-      } else if (this.viewMode === 'power') {
+      } else if (this.viewMode === 'power' || (this.viewMode === 'normal' && this.powerFocus())) {
         const p = this.sim.stats.power;
+        const legend = (items) => '<ul class="ov-legend">' + items.map((it) => '<li><span class="ov-sw" style="background:' + it[0] + '"></span>' + it[1] + '</li>').join('') + '</ul>';
         this.hud.showNet(
-          'El-vy',
+          this.viewMode === 'power' ? 'El-vy' : 'Elens räckvidd',
           '<div class="net-sub">Elnät</div>' +
             '<div class="irow"><span class="ik">Produktion</span><span class="iv ok">' + p.supply.toFixed(1) + ' MW</span></div>' +
             '<div class="irow"><span class="ik">Förbrukning</span><span class="iv ' + (p.demand > p.supply ? 'bad' : '') + '">' + p.demand.toFixed(1) + ' MW</span></div>' +
-            '<div class="irow"><span class="ik">Strömlösa</span><span class="iv ' + (p.unpowered ? 'bad' : 'ok') + '">' + p.unpowered + ' byggnader</span></div>'
+            '<div class="irow"><span class="ik">Strömlösa</span><span class="iv ' + (p.unpowered ? 'bad' : 'ok') + '">' + p.unpowered + ' byggnader</span></div>' +
+            legend([['#ffd63c', 'Här når elen'], ['#ff5a28', 'Nätet har för lite el'], ['#ff4646', 'Byggnad utan el']]) +
+            '<p class="muted small">Byggnader leder elen vidare till byggnader inom 2 rutor. En kraftledning når byggnader inom 1 ruta, och även på andra sidan en väg.</p>'
         );
       } else if (this.viewMode === 'happy' || this.viewMode === 'pollution' || this.viewMode === 'crime') {
         const v = this._overlayStats(this.viewMode);
         this.hud.showNet(v.title, v.html);
       } else this.hud.hideNet();
+    }
+
+    /** Ska elens räckvidd visas? När en kraftledning eller ett kraftverk är valt, eller när El-fliken är öppen. */
+    powerFocus() {
+      const t = this.tools.tool;
+      if (t === 'powerline') return true;
+      const tool = t && BM.TOOLS[t];
+      if (tool && tool.building && BM.BUILDINGS[tool.building].kind === 'power') return true;
+      return this.hud.activeCat === 'power' && !t;
     }
 
     /** Sammanfattning och teckenförklaring för kartvyerna trivsel, utsläpp och brottslighet. */

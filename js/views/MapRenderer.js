@@ -597,6 +597,8 @@
         if (this.mode === 'power') this._renderPowerOverlay(ctx, range, inView);
         else if (OVERLAYS[this.mode]) this._renderHeatOverlay(ctx, range, inView);
         else if (this.focusService) this._renderFocusVeil(ctx, inView);
+        // Kraftledning eller kraftverk valt, eller El-fliken öppen: visa var elen når
+        if (this.powerFocus && this.mode === 'normal') this._renderPowerCover(ctx, range, inView, 0.85);
         this._drawSectors(ctx);
         if (this.showDistricts) this._drawDistricts(ctx, range, inView);
         this._drawPreviewTints(ctx);
@@ -1634,10 +1636,59 @@
       }
     }
 
+    /** Rutor där en ny byggnad skulle få el, med en kant runt området. */
+    _renderPowerCover(ctx, range, inView, alpha) {
+      const w = this.world;
+      const s = this.sp.s;
+      const S = w.size;
+      ctx.globalAlpha = alpha;
+      for (let y = range.y0; y <= range.y1; y++)
+        for (let x = range.x0; x <= range.x1; x++) {
+          const v = w.powerCover[w.idx(x, y)];
+          if (!v) continue;
+          const tt = this.tileTop(x, y);
+          if (!inView(tt[0], tt[1], 20, 20, 20)) continue;
+          ctx.drawImage(v === 1 ? s.tint_power : s.tint_powershort, tt[0] - 16, tt[1]);
+        }
+      ctx.globalAlpha = 1;
+      // Kanten: där en täckt ruta gränsar till en otäckt
+      ctx.lineWidth = Math.max(1, 1.5 / this.cam.zoom);
+      ctx.strokeStyle = this.highContrast ? '#ffe600' : 'rgba(255,214,60,0.95)';
+      ctx.beginPath();
+      const edge = (x, y) => x < 0 || y < 0 || x >= S || y >= S || !w.powerCover[w.idx(x, y)];
+      for (let y = range.y0; y <= range.y1; y++)
+        for (let x = range.x0; x <= range.x1; x++) {
+          if (!w.powerCover[w.idx(x, y)]) continue;
+          const a = this.tileTop(x, y);
+          if (!inView(a[0], a[1], 20, 20, 20)) continue;
+          const b = this.tileTop(x + 1, y);
+          const c = this.tileTop(x + 1, y + 1);
+          const d = this.tileTop(x, y + 1);
+          if (edge(x, y - 1)) {
+            ctx.moveTo(a[0], a[1]);
+            ctx.lineTo(b[0], b[1]);
+          }
+          if (edge(x + 1, y)) {
+            ctx.moveTo(b[0], b[1]);
+            ctx.lineTo(c[0], c[1]);
+          }
+          if (edge(x, y + 1)) {
+            ctx.moveTo(c[0], c[1]);
+            ctx.lineTo(d[0], d[1]);
+          }
+          if (edge(x - 1, y)) {
+            ctx.moveTo(d[0], d[1]);
+            ctx.lineTo(a[0], a[1]);
+          }
+        }
+      ctx.stroke();
+    }
+
     _renderPowerOverlay(ctx, range, inView) {
       ctx.fillStyle = 'rgba(10,12,30,0.5)';
       this._mapPolygon(ctx, 34);
       ctx.fill();
+      this._renderPowerCover(ctx, range, inView, 1);
       const s = this.sp.s;
       for (const b of this.world.buildings.values()) {
         const tt = this.tileTop(b.x, b.y);

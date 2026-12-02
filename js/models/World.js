@@ -36,6 +36,7 @@
       this.pipeWet = new Uint8Array(this.n); // trycksatt rör
       this.pipeDist = new Int32Array(this.n).fill(-1); // avstånd från vattenkälla (flödesriktning)
       this.waterCover = new Uint8Array(this.n); // ruta inom räckvidd för trycksatt rör
+      this.powerCover = new Uint8Array(this.n); // ruta som når ett elnät med el: 1 = el räcker, 2 = nätet har för lite el
       this.pollution = new Float32Array(this.n);
       this.roadMaint = new Uint8Array(this.n); // väg som underhålls av en driftdepå
       this.roadSnow = new Uint8Array(this.n); // snö på vägen: 0 = plogad/barmark, 1–3 = allt djupare snö
