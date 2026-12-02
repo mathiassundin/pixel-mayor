@@ -126,6 +126,14 @@
       } else costTxt = BM.formatMoney(cost) + (t.farm ? '/ruta' : '');
       const upkeep = t.building ? BM.monthlyUpkeep(t.building, this.sim) : 0;
       let html = '<strong>' + BM.esc(t.label) + '</strong> <span class="gold">(' + BM.esc(costTxt) + ')</span>' + (upkeep > 0 ? ' <span class="tool-run">Drift ' + BM.formatMoney(upkeep) + '/mån</span>' : '') + ' <span class="muted">· ' + this.toolHint() + '</span>';
+      // Vägar: hur fort trafiken går jämfört med asfalt
+      if (t.infra && BM.INFRA[t.infra].road) {
+        const speed = BM.roadSpeed(BM.INFRA[t.infra].road);
+        const gravel = BM.roadSpeed(C.ROAD.GRAVEL);
+        const facts = [BM.INFRA[t.infra].desc];
+        facts.push(speed < 1 ? 'Bilar, bussar och utryckningar kör ' + Math.round((1 - speed) * 100) + ' % långsammare än på asfalt' : 'Bilar, bussar och utryckningar kör ' + Math.round((1 / gravel - 1) * 100) + ' % snabbare än på grus');
+        html += '<ul class="tool-facts">' + facts.map((f) => '<li>' + BM.esc(f) + '</li>').join('') + '</ul>';
+      }
       if (this.tool === 'buyland') {
         const owned = this.world.ownedCount();
         const max = BM.Milestones.maxSectors(this.sim);

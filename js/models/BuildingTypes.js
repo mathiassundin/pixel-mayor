@@ -162,18 +162,24 @@
 
   /** Linjebaserad infrastruktur. */
   BM.INFRA = {
-    road_gravel: { name: 'Grusväg', road: 1, cost: 8, upkeep: 0.4, desc: 'Billig väg med låg kapacitet.' },
-    road_asphalt: { name: 'Asfaltsväg', road: 2, cost: 20, upkeep: 1, desc: 'Standardgata med trottoarer.' },
+    road_gravel: { name: 'Grusväg', road: 1, cost: 8, upkeep: 0.4, desc: 'Billig väg där trafiken går långsammare.' },
+    road_asphalt: { name: 'Asfaltsväg', road: 2, cost: 20, upkeep: 1, desc: 'Standardgata med trottoarer. Trafiken går snabbare än på grus.' },
     road_avenue: { name: 'Trädallé', road: 3, cost: 35, upkeep: 1.6, desc: 'Trädkantad gata som dämpar buller och höjer trivseln.' },
     bridge: { name: 'Bro', cost: 140, upkeep: 6, desc: 'Byggs automatiskt när en väg dras över vatten.' },
     powerline: { name: 'Kraftledning', cost: 6, upkeep: 0.25, desc: 'Leder el över längre avstånd.' },
     pipe: { name: 'Vattenrör', cost: 5, upkeep: 0.25, desc: 'Underjordiska vattenledningar. Ger vatten till byggnader inom 2 rutor.' }
   };
 
+  /** Vägtyperna. speed = hur fort bilar, bussar och utryckningsfordon kör, jämfört med asfalt. */
   BM.ROAD_INFO = {
-    1: { name: 'Grusväg', key: 'road_gravel' },
-    2: { name: 'Asfaltsväg', key: 'road_asphalt' },
-    3: { name: 'Trädallé', key: 'road_avenue' }
+    1: { name: 'Grusväg', key: 'road_gravel', speed: 0.7 },
+    2: { name: 'Asfaltsväg', key: 'road_asphalt', speed: 1 },
+    3: { name: 'Trädallé', key: 'road_avenue', speed: 1 }
+  };
+  /** Hastighetsfaktorn för vägtypen på en ruta (1 för asfalt). */
+  BM.roadSpeed = function (road) {
+    const r = BM.ROAD_INFO[road];
+    return r ? r.speed : 1;
   };
 
   BM.REFUND = 0.25;

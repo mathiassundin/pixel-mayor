@@ -18,7 +18,7 @@
         icon: 'play',
         html:
           '<ol class="gd-steps">' +
-          '<li><strong>Dra en väg</strong> under ' + path('Vägar') + '. Nästan alla byggnader måste ligga intill en väg, men zoner får vara två rutor djupa. Över vatten blir vägen automatiskt en bro.</li>' +
+          '<li><strong>Dra en väg</strong> under ' + path('Vägar') + '. Nästan alla byggnader måste ligga intill en väg, men zoner får vara två rutor djupa. Över vatten blir vägen automatiskt en bro. Grusväg är billigast, men på asfalt och trädallé kör bilar, bussar och utryckningsfordon ' + Math.round((1 / BM.roadSpeed(BM.C.ROAD.GRAVEL) - 1) * 100) + ' % snabbare.</li>' +
           '<li><strong>Bygg ett kraftverk</strong> under ' + path('El') + '. Elen sprids mellan byggnader som ligger inom 1–2 rutor från varandra. Längre sträckor klarar du med kraftledningar, som också når husen på andra sidan vägen. Kontrollera elnätet i el-vyn (E).</li>' +
           '<li><strong>Ordna vatten</strong> under ' + path('Vatten') + '. Sätt en vattenpump vid vatten, eller ett vattentorn med el. Pumpar och torn kan byggas ut för mer vatten, och kol-, vatten- och kärnkraftverk kan byggas ut för mer el, och från milstolpen ' + BM.MILESTONES[BM.BUILDINGS.pump_l.unlock - 1].name + ' finns en stor vattenpump som ger lika mycket som sex vanliga. Dra sedan rör i den underjordiska vyn (V). Byggnader får vatten inom 2 rutor från ett rör med vattenflöde.</li>' +
           '<li><strong>Måla bostäder</strong> under ' + path('Zoner') + ', och butiker och industri intill. De byggs när de första invånarna har flyttat in.</li>' +

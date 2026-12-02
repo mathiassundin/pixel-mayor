@@ -288,8 +288,8 @@
       if (c.state !== 'drive') c.timer -= c.state === 'inside' ? dt : realDt;
       if (c.state === 'drive') {
         const k = world.idx(Math.floor(c.fx), Math.floor(c.fy));
-        // Vägar som sköts av en driftdepå ger snabbare trafik, och oplogad snö bromsar
-        const v = c.speed * (world.roadMaint[k] ? 1.3 : 1) * SNOW_SLOW[world.roadSnow[k]];
+        // Asfalt går fortare än grus, vägar som sköts av en driftdepå ger snabbare trafik, och oplogad snö bromsar
+        const v = c.speed * BM.roadSpeed(world.road[k]) * (world.roadMaint[k] ? 1.3 : 1) * SNOW_SLOW[world.roadSnow[k]];
         this._advance(world, c, Math.min(dt * v, this._room(c)));
       } else if (c.state === 'out') {
         c.alpha = BM.clamp(1 - c.timer / FADE, 0, 1);

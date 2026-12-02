@@ -132,6 +132,8 @@
       // Plogbilar klarar snön bättre – övriga fordon fördröjs på oplogade vägar
       s *= v.kind === 'plow' ? Math.max(0.75, SNOW_SLOW[snow]) : SNOW_SLOW[snow];
       if (w.roadMaint[k]) s *= 1.12;
+      // Grusvägar går långsammare än asfalt, även för utryckningar och bussar
+      s *= BM.roadSpeed(w.road[k]);
       // Larmantenn eller radiomast på stationen ger snabbare utryckning
       const home = w.buildings.get(v.home);
       if (home && home.ups) s *= BM.Upgrades.speed(home);
