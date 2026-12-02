@@ -67,8 +67,9 @@
   }
 
   /** Emblem ritat pixel för pixel rakt mot betraktaren, så att det syns tydligt även utzoomat. */
-  const PAL = { g: '#1a9450', w: '#ffffff', y: '#ffd23f', b: '#1d3560' };
-  const CROSS = ['wwwwwwwww', 'wwwgggwww', 'wwwgggwww', 'wgggggggw', 'wgggggggw', 'wgggggggw', 'wwwgggwww', 'wwwgggwww', 'wwwwwwwww'];
+  const PAL = { r: '#d8302a', w: '#ffffff', y: '#ffd23f', b: '#1d3560' };
+  // Vårdens röda kors på vit skylt
+  const CROSS = ['wwwwwwwww', 'wwwrrrwww', 'wwwrrrwww', 'wrrrrrrrw', 'wrrrrrrrw', 'wrrrrrrrw', 'wwwrrrwww', 'wwwrrrwww', 'wwwwwwwww'];
   const SHIELD_S = ['yyyyyyy', 'ybbybby', 'ybyyyby', 'ybbybby', '.ybbby.', '..yyy..'];
   const SHIELD_L = ['yyyyyyyyy', 'ybbbybbby', 'ybbbybbby', 'ybyyyyyby', 'ybbyyybby', 'ybbybybby', '.ybbbbby.', '..ybbby..', '...yyy...'];
   function emblem(sp, x, y, z, rows) {
@@ -201,6 +202,9 @@
   /* ======================= VÅRD ======================= */
   const GREEN = '#2f9d68';
   const CARE_GATE = { frame: '#2f9d68', a: '#f4f7f4', b: '#d5e2da' };
+  // Vårdcentralen: vitt hus, skiffergrått tak och vårdens röda kors
+  const CARE_RED = '#c8352b';
+  const CLINIC_GATE = { frame: CARE_RED, a: '#f4f5f6', b: '#d6dade' };
   const AMBULANCE = ['#f2d23a', { stripe: '#2f9d68', light: '#3a7bff' }];
 
   function clinic(u) {
@@ -213,16 +217,16 @@
     X().path(sp, 0.62, 0.42, 0.96, 0.98, '#b5b0a5');
     sp.shadow(0.08, 0.16, garage ? 0.94 : 0.62, 0.84, 22);
     const top = floor ? 17 : 9.5;
-    const base = { base: '#fbfaf6', trim: '#d5e8dc' };
-    const wall = W(Object.assign({ windows: { rows: floor ? [2.5, 10.5] : [2.5], cols: [4.8], w: 2.4, h: 4.2, glass: '#5fa8b8' }, door: { at: 1.2, w: 2.6, h: 6, color: GREEN, side: 'L' } }, base));
+    const base = { base: '#fbfaf6', trim: '#e2e5e9' };
+    const wall = W(Object.assign({ windows: { rows: floor ? [2.5, 10.5] : [2.5], cols: [4.8], w: 2.4, h: 4.2, glass: '#5fa8b8' }, door: { at: 1.2, w: 2.6, h: 6, color: CARE_RED, side: 'L' } }, base));
     block(sp, 0.1, 0.18, 0.6, 0.84, 0, top, wall);
     if (antenna) lights.push(mast(sp, 0.16, 0.3, top + 2, 26, true));
-    sp.gableX(0.1, 0.18, 0.6, 0.84, top, 7, 0.06, R(GREEN), W(base));
+    sp.gableX(0.1, 0.18, 0.6, 0.84, top, 7, 0.06, R('#56606c'), W(base));
     emblem(sp, 0.35, 0.72, top + 4, CROSS);
     if (garage) {
-      const wing = gates(base, [[0.4, 4.8]], 6.6, CARE_GATE);
+      const wing = gates(base, [[0.4, 4.8]], 6.6, CLINIC_GATE);
       block(sp, 0.6, 0.42, 0.95, 0.84, 0, 8, wing);
-      sp.gableX(0.6, 0.42, 0.95, 0.84, 8, 4, 0.03, R('#4ab884'), W(base));
+      sp.gableX(0.6, 0.42, 0.95, 0.84, 8, 4, 0.03, R('#6c7783'), W(base));
     } else car(sp, 0.7, 0.48, AMBULANCE[0], AMBULANCE[1]);
     return finish(sp, { lights: lights });
   }
@@ -250,7 +254,7 @@
     const sign = (s, t, len, H, px, py, sd) => {
       const cx = len / 2;
       const cz = H - 6;
-      if (Math.abs(s - cx) < 5 && Math.abs(t - cz) < 5) return Px.col(cross(s, t, cx, cz, 3.8, 1.5) ? '#ffffff' : '#22a05c', L[sd] + 0.05);
+      if (Math.abs(s - cx) < 5 && Math.abs(t - cz) < 5) return Px.col(cross(s, t, cx, cz, 3.8, 1.5) ? '#d8302a' : '#ffffff', L[sd] + 0.05);
       if (t > H - 12.6 && t < H - 11.4) return Px.col(GREEN, L[sd]);
       return left(s, t, len, H, px, py, sd);
     };
