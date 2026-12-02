@@ -90,17 +90,20 @@
             <span class="happy">(<img id="happy-icon" class="px-icon" alt="" aria-hidden="true" /> <span id="happy-val">–</span>)</span>
             <span class="edu-stat" title="Utbildningsnivå"><img id="edu-icon" class="px-icon" alt="" aria-hidden="true" /> <span id="edu-val">0%</span></span>
           </button>
-          <button id="stat-date" class="stat stat-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="day-menu" aria-label="Datum och väder – välj dygnsrytm">
+          <div id="stat-date" class="stat" role="group" aria-label="Datum och väder">
             <span id="date-val">Mar, År 1 (Vår)</span>
             <span id="weather-val" class="weather"><img id="weather-icon" class="px-icon" alt="" aria-hidden="true" /> <span id="weather-text">Klart</span></span>
-            <span class="day-caret" aria-hidden="true">▾</span>
-          </button>
+          </div>
 
           <div class="time-controls" role="group" aria-label="Tidskontroller">
             <button id="btn-pause" class="tbtn" type="button" aria-pressed="false" aria-label="Pausa (Mellanslag)" title="Pausa / Starta (Mellanslag)"></button>
             <button class="tbtn speed" type="button" data-speed="1" aria-pressed="true" aria-label="Hastighet 1x, normal (1)" title="1x Normal (1)">1x</button>
             <button class="tbtn speed" type="button" data-speed="2" aria-pressed="false" aria-label="Hastighet 2x, snabb (2)" title="2x Snabb (2)">2x</button>
             <button class="tbtn speed" type="button" data-speed="3" aria-pressed="false" aria-label="Hastighet 3x, supersnabb (3)" title="3x Supersnabb (3)">3x</button>
+          </div>
+
+          <div class="time-controls day-controls" role="group" aria-label="Dygnsrytm">
+            <button id="btn-daycycle" class="tbtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="day-menu" aria-label="Dygnsrytm: Alltid dag" title="Dygnsrytm: Alltid dag"><img id="daycycle-icon" alt="" aria-hidden="true" /><span class="day-caret" aria-hidden="true">▾</span></button>
           </div>
 
           <div class="top-actions" role="group" aria-label="Spelmeny">
@@ -119,7 +122,7 @@
           </div>
         </header>
 
-        <!-- Dygnsrytm: öppnas från datum och väder i toppraden. Ligger utanför toppraden, som kan scrollas i sidled. -->
+        <!-- Dygnsrytm: öppnas med knappen i toppraden. Ligger utanför toppraden, som kan scrollas i sidled. -->
         <div id="day-menu" class="vmenu-list day-menu" role="menu" aria-label="Dygnsrytm" hidden></div>
 
         <div id="view-toggles" class="view-toggles" role="group" aria-label="Vyer">

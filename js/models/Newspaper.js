@@ -178,7 +178,18 @@
       if (air > 0.25) add(30, pickOf(rnd, ['Smogvarning i ' + city, 'Luften är tung att andas']), Math.round(air * 100) + ' % av invånarna bor där luften är förorenad. Läkarna råder astmatiker att stanna inne.', 'cloud');
 
       // Fyll ut med vardagsnyheter om det har varit lugnt. Varje nyhet kräver att staden har det den handlar om.
-      if (arts.length < 3) {
+      // Nyheter av samma sort blir en artikel, så det är de olika sorterna som räknas.
+      const distinct = () => {
+        const seen = new Set();
+        let n = 0;
+        for (const a of arts) {
+          if (a.kind && seen.has(a.kind)) continue;
+          if (a.kind) seen.add(a.kind);
+          n++;
+        }
+        return n;
+      };
+      if (distinct() < 3) {
         const types = {};
         for (const b of sim.world.buildings.values()) if (b.constr === 0) types[b.type] = true;
         const has = (...t) => t.some((x) => types[x]);
@@ -200,7 +211,7 @@
           [has('museum'), 'Ny utställning på museet', 'Stadsmuseet visar gamla vykort från ' + city + 's första år.', 'cat_civic'],
           [has('elderly'), 'Bingo på äldreboendet', 'De boende spelade bingo hela eftermiddagen. Vinsten blev en tårta.', 'smile']
         ].filter((c) => c[0]);
-        while (arts.length < 3 && calm.length) {
+        while (distinct() < 3 && calm.length) {
           const c = calm.splice(Math.floor(rnd() * calm.length), 1)[0];
           add(1, c[1], c[2], c[3]);
         }

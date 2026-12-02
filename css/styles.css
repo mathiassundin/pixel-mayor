@@ -2964,14 +2964,12 @@ body.hc .tool-btn.cat-deco {
   height: 20px;
 }
 
-/* Dygnsrytm: menyn under datum och väder */
-#stat-date {
-  font: inherit;
-  font-weight: 700;
-  font-size: 16px;
-  text-align: left;
+/* Dygnsrytm: en egen knapp i toppraden med en meny under */
+#btn-daycycle {
+  gap: 2px;
+  padding: 2px 4px 2px 6px;
 }
-#stat-date[aria-expanded='true'] {
+#btn-daycycle[aria-expanded='true'] {
   border-color: var(--gold);
 }
 .day-caret {

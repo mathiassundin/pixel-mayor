@@ -317,7 +317,7 @@
       }
       this.input.update(dt);
       const gameDt = sim.paused ? 0 : dt * sim.speed;
-      // Dygnsrytm: väljs i menyn under datum och väder i toppraden. Standard är alltid dag.
+      // Dygnsrytm: väljs med en egen knapp i toppraden. Standard är alltid dag.
       const mode = this.settings.data.dayCycle || 'day';
       BM.DayCycle.advance(this.dayClock, dt, sim.speed, sim.paused);
       this.light = BM.DayCycle.light(mode, this.dayClock, sim.season.id, this.renderer.highContrast);

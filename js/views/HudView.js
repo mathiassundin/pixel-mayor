@@ -59,21 +59,23 @@
       });
       document.addEventListener('pointerdown', (e) => {
         if (!$('mapview-menu').hidden && !e.target.closest('.vmenu')) this.toggleMapMenu(false);
-        if (!$('day-menu').hidden && !e.target.closest('#day-menu, #stat-date')) this.toggleDayMenu(false);
+        if (!$('day-menu').hidden && !e.target.closest('#day-menu, #btn-daycycle')) this.toggleDayMenu(false);
       });
-      // Dygnsrytm: en meny under datum och väder i toppraden
-      const dayIcons = { day: 'sun', auto: 'daynight', evening: 'moon' };
+      // Dygnsrytm: en egen knapp i toppraden med en meny under
+      const dayIcons = (this._dayIcons = { day: 'sun', auto: 'daynight', evening: 'moon' });
       $('day-menu').innerHTML =
         '<div class="dm-head" aria-hidden="true">Dygnsrytm</div>' +
         BM.DayCycle.MODES.map((m) => '<button type="button" role="menuitemradio" aria-checked="false" data-day="' + m.id + '"><span class="vm-icon">' + BM.iconImg(dayIcons[m.id]) + '</span><span class="dm-text"><span>' + m.name + '</span><span class="dm-desc">' + m.desc + '</span></span></button>').join('');
-      $('stat-date').addEventListener('click', () => this.toggleDayMenu());
+      $('btn-daycycle').addEventListener('click', () => this.toggleDayMenu());
       $('day-menu').addEventListener('click', (e) => {
         const b = e.target.closest('[data-day]');
         if (!b) return;
         this.h.onDayCycle(b.dataset.day);
+        this.setDayCycle(b.dataset.day);
         this.toggleDayMenu(false);
-        $('stat-date').focus();
+        $('btn-daycycle').focus();
       });
+      this.setDayCycle(this.h.dayCycle());
       $('day-menu').addEventListener('keydown', (e) => {
         const items = Array.from($('day-menu').querySelectorAll('button'));
         const i = items.indexOf(document.activeElement);
@@ -81,7 +83,7 @@
           e.preventDefault();
           e.stopPropagation();
           this.toggleDayMenu(false);
-          $('stat-date').focus();
+          $('btn-daycycle').focus();
         } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
           e.preventDefault();
           items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
@@ -296,7 +298,7 @@
       const day = this.dayLight && this.dayLight.dark > 0.02 ? this.dayLight.label : '';
       const wtxt = wt.name + ' ' + temp + (wx.snowDepth > 0.5 ? ' · ' + Math.round(wx.snowDepth) + ' cm snö' : '');
       const wkey = wtxt + '|' + day;
-      if (dateChanged || lv.weather !== wkey) $('stat-date').setAttribute('aria-label', 'Datum och väder: ' + sim.dateLong() + '. ' + (day ? day + '. ' : '') + BM.Weather.label(wx) + '. Välj dygnsrytm.');
+      if (dateChanged || lv.weather !== wkey) $('stat-date').setAttribute('aria-label', 'Datum och väder: ' + sim.dateLong() + '. ' + (day ? day + '. ' : '') + BM.Weather.label(wx));
       if (lv.weather !== wkey) {
         $('weather-text').textContent = wtxt;
         const icon = day && this.dayLight.phase !== 'morning' ? 'moon' : wt.icon;
@@ -304,7 +306,7 @@
           $('weather-icon').src = BM.iconURL(icon, 2);
           lv.wicon = icon;
         }
-        $('stat-date').title = (day ? day + ' – ' : '') + BM.Weather.label(wx) + '\nKlicka för att välja dygnsrytm';
+        $('weather-val').title = (day ? day + ' – ' : '') + BM.Weather.label(wx);
         lv.weather = wkey;
       }
       const unread = sim.notifications.unreadCount();
@@ -425,10 +427,19 @@
       b.setAttribute('aria-label', text);
     }
 
-    /** Öppnar eller stänger menyn för dygnsrytmen, under datum och väder i toppraden. */
+    /** Dygnsrytmens knapp visar det valda läget. */
+    setDayCycle(mode) {
+      const m = BM.DayCycle.MODES.find((x) => x.id === mode) || BM.DayCycle.MODES[0];
+      const btn = $('btn-daycycle');
+      $('daycycle-icon').src = BM.iconURL(this._dayIcons[m.id], 2);
+      btn.title = 'Dygnsrytm: ' + m.name;
+      btn.setAttribute('aria-label', 'Dygnsrytm: ' + m.name);
+    }
+
+    /** Öppnar eller stänger menyn för dygnsrytmen under dess knapp i toppraden. */
     toggleDayMenu(force) {
       const menu = $('day-menu');
-      const btn = $('stat-date');
+      const btn = $('btn-daycycle');
       const open = force != null ? force : menu.hidden;
       menu.hidden = !open;
       btn.setAttribute('aria-expanded', String(open));
