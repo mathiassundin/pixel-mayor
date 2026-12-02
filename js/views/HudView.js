@@ -1076,10 +1076,10 @@
       constr();
       row('El', b.powered ? yes : no);
       row('Ansluten till rör', b._wn != null && b._wn >= 0 ? yes : no);
-      row('Renat vatten', Math.round(b.treating || 0) + ' / ' + Math.round(def.treat * BM.Services.knowledgeEff(sim, def)) + ' m³');
-      row('Renar mark', 'inom ' + def.cleanRadius + ' rutor');
+      row('Renat vatten', Math.round(b.treating || 0) + ' / ' + Math.round(BM.Upgrades.treat(b) * BM.Services.knowledgeEff(sim, def)) + ' m³');
+      row('Renar mark', 'inom ' + BM.formatDec(BM.Upgrades.cleanRadius(b)) + ' rutor');
       knowledge();
-      row('Driftskostnad', '<span class="bad">' + BM.formatMoney(def.upkeep) + '/mån</span>');
+      row('Driftskostnad', '<span class="bad">' + BM.formatMoney(def.upkeep + BM.Upgrades.upkeep(b)) + '/mån</span>');
     } else if (def.kind === 'power') {
       constr();
       const out = sim.producerOutput(b);

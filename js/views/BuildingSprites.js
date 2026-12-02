@@ -520,13 +520,17 @@
     return finish(sp);
   }
 
-  /** Stor vattenpump: pumpstation i tegel med två intagsrör mot vattnet och två utjämningstankar. */
-  function pumpL() {
+  /**
+   * Stor vattenpump: pumpstation i tegel med intagsrör mot vattnet och utjämningstankar.
+   * u = påbyggnaderna i samma ordning som BM.UPGRADES.pump_l: [fler pumpaggregat, nytt vattenintag].
+   */
+  function pumpL(u) {
+    const [pumps, intake] = u || [];
     const sp = mk(2, 2, 46);
     yard(sp, 'concrete', 0.08, 0.08, 1.92, 1.92);
     sp.shadow(0.3, 0.2, 1.4, 1.15, 22);
     // Två grova intagsrör ut mot vattnet
-    for (const y of [1.3, 1.6]) {
+    for (const y of intake ? [1.2, 1.46, 1.72] : [1.3, 1.6]) {
       sp.box(0.06, y, 1.0, y + 0.16, 0, 3.4, { left: Px.solid('#2f8ad8', 0.95), right: Px.solid('#2f8ad8', 0.7), top: Px.solid('#5fb2f0') });
       const v = sp.p(0.5, y + 0.08, 5.2);
       sp.buf.ellipse(v[0], v[1], 3, 1.8, (dx, dy) => (dx * dx + dy * dy > 0.4 ? Px.col('#d8453a') : null));
@@ -545,7 +549,12 @@
     };
     sp.cylinder(1.62, 0.5, 5, 0, 18, tank);
     sp.cylinder(1.62, 1.12, 5, 0, 14, tank);
-    sp.box(1.36, 1.45, 1.86, 1.85, 0, 5, { left: Px.solid('#7d848c', 0.95), right: Px.solid('#7d848c', 0.72), top: Px.solid('#a3aab2') });
+    // Fler pumpaggregat: ett pumphus till med blått tak i stället för det låga elskåpet
+    if (pumps) {
+      const ph = W({ base: '#a5523c', bricks: true, door: { at: 1, w: 3, h: 5, color: '#2f6fb5', side: 'L' } });
+      sp.box(1.3, 1.42, 1.88, 1.9, 0, 9, { left: ph, right: ph });
+      sp.gableY(1.3, 1.42, 1.88, 1.9, 9, 4, 0.04, R('#2f6fb5'), W({ base: '#a5523c', bricks: true }));
+    } else sp.box(1.36, 1.45, 1.86, 1.85, 0, 5, { left: Px.solid('#7d848c', 0.95), right: Px.solid('#7d848c', 0.72), top: Px.solid('#a3aab2') });
     return finish(sp);
   }
 

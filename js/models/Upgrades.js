@@ -6,7 +6,8 @@
   /**
    * Påbyggnader per byggnadstyp. Ordningen styr vilken bild som visas (se StationSprites), så nya läggs till sist.
    * cost = pris, upkeep = extra driftskostnad per månad.
-   * radius, capacity, speed, water, power, pollution = faktor mot grundbyggnaden (water = vattenproduktion, power = elproduktion).
+   * radius, capacity, speed, water, power, pollution, treat, clean = faktor mot grundbyggnaden
+   * (water = vattenproduktion, power = elproduktion, treat = renat avloppsvatten, clean = området där marken renas).
    * vehicles = extra fordon per rubrik. buses = extra bussar. needs = påbyggnaden som måste vara byggd först.
    * level = våningen som byggs på en skola. Våningarna byggs i ordning och sparas i byggnadens nivå (b.level).
    */
@@ -48,6 +49,10 @@
     // Vatten: båda påbyggnaderna tillsammans dubblar pumpen (240 → 540 m³) och ger tornet 75 % mer (420 → 735 m³)
     pump: [water('motor', 'Starkare pumpmotor', 'bolt', 900, 40, 1.5), water('extra', 'Extra pumpaggregat', 'drop', 1400, 55, 1.5)],
     tower: [water('tank', 'Större tank', 'cat_water', 1800, 70, 1.4), water('booster', 'Tryckstegringsstation', 'up_reach', 1500, 60, 1.25)],
+    // Stor vattenpump 1 400 → 2 548 m³ med båda
+    pump_l: [water('pumps', 'Fler pumpaggregat', 'drop', 4500, 150, 1.4), water('intake', 'Nytt vattenintag', 'cat_water', 3500, 110, 1.3)],
+    // Reningsverk: 900 → 1 350 m³ renat vatten, och marken renas inom 15 rutor i stället för 10
+    sewage: [{ id: 'basins', name: 'Fler bassänger', icon: 'cat_water', cost: 5000, upkeep: 200, treat: 1.5 }, { id: 'bio', name: 'Biologiskt reningssteg', icon: 'leaf', cost: 4000, upkeep: 140, clean: 1.5 }],
     // El (inte vind och sol): kol 60 → 117 MW, vattenkraft 32 → 62 MW, kärnkraft 170 → 510 MW med alla påbyggnader
     coal: [power('boiler', 'Andra pannan', 'fire', 6000, 240, 1.5, { pollution: 1.3 }), power('turbine', 'Ny turbinhall', 'bolt', 5000, 160, 1.3)],
     hydro: [power('turbines', 'Fler turbiner', 'bolt', 6000, 160, 1.5), power('dam', 'Högre damm', 'cat_water', 5000, 120, 1.3)],
@@ -112,6 +117,14 @@
     pollutionFactor(b) {
       return this._factor(b, 'pollution');
     },
+    /** Hur mycket avloppsvatten ett reningsverk kan rena, med påbyggnader och före utbildningens inverkan (m³/mån). */
+    treat(b) {
+      return Math.round((BM.BUILDINGS[b.type].treat || 0) * this._factor(b, 'treat'));
+    },
+    /** Hur långt ut ett reningsverk renar marken, med påbyggnader (rutor). */
+    cleanRadius(b) {
+      return (BM.BUILDINGS[b.type].cleanRadius || 0) * this._factor(b, 'clean');
+    },
     /** Hur mycket vatten en vattenpump eller ett vattentorn ger, med påbyggnader (m³/mån). */
     waterOut(b) {
       return Math.round((BM.BUILDINGS[b.type].waterOut || 0) * this._factor(b, 'water'));
@@ -152,6 +165,8 @@
       if (u.radius) out.push('räckvidd ' + pct(u.radius));
       if (u.capacity) out.push('kapacitet ' + pct(u.capacity));
       if (u.water) out.push('vattenproduktion ' + pct(u.water));
+      if (u.treat) out.push('renar ' + pct(u.treat).replace('+', '') + ' mer avloppsvatten');
+      if (u.clean) out.push('renar marken i ett ' + pct(u.clean).replace('+', '') + ' större område');
       if (u.power) out.push('elproduktion ' + pct(u.power));
       if (u.pollution) out.push('utsläpp ' + pct(u.pollution));
       for (const label in u.vehicles || {}) {
@@ -236,6 +251,18 @@
         if (u.pollution) row('Utsläpp', '+' + Math.round((u.pollution - 1) * 100) + ' % runt kraftverket', false);
         const p = sim.stats.power;
         row('Elnätet nu', BM.formatDec(p.demand) + ' av ' + BM.formatDec(p.supply) + ' MW används', p.demand >= p.supply * 0.8);
+        return out;
+      }
+      if (u.treat || u.clean) {
+        if (u.treat) {
+          const eff = BM.Services.knowledgeEff(sim, BM.BUILDINGS[b.type]);
+          const from = Math.round(this.treat(now) * eff);
+          const to = Math.round(this.treat(as) * eff);
+          row('Renat vatten', plus(to - from, 'm³/mån', from, to));
+          const wt = sim.stats.water;
+          row('Renas nu', num(wt.treated || 0) + ' av ' + num(wt.served || 0) + ' m³ avloppsvatten', (wt.treated || 0) < (wt.served || 0));
+        }
+        if (u.clean) row('Renar mark', 'inom ' + BM.formatDec(this.cleanRadius(now)) + ' → ' + BM.formatDec(this.cleanRadius(as)) + ' rutor');
         return out;
       }
       if (u.water) {

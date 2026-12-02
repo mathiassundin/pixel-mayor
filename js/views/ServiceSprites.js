@@ -444,7 +444,9 @@
     return finish(sp, { emit: [[c[0], c[1], 'steam']] });
   }
 
-  function sewage() {
+  /** Reningsverk. u = påbyggnaderna i samma ordning som BM.UPGRADES.sewage: [fler bassänger, biologiskt reningssteg]. */
+  function sewage(u) {
+    const [basins, bio] = u || [];
     const { mk, yard, finish } = h();
     const sp = mk(2, 2, 22);
     yard(sp, 'concrete');
@@ -457,6 +459,16 @@
     };
     sp.cylinder(0.55, 0.6, 10, 0, 3, basin);
     sp.cylinder(1.4, 1.4, 10, 0, 3, basin);
+    // Fler bassänger: en tredje bassäng
+    if (basins) sp.cylinder(0.5, 1.5, 8, 0, 3, basin);
+    // Biologiskt reningssteg: en grön luftningsbassäng med bubblor
+    if (bio) {
+      sp.box(1.25, 0.72, 1.88, 1.0, 0, 3, {
+        left: Px.solid('#a19d94', 0.95),
+        right: Px.solid('#a19d94', 0.72),
+        top: (s, t, lx, ly, px, py) => (s < 1 || t < 1 || s > lx - 1 || t > ly - 1 ? Px.col('#c9c5bc') : Px.shadeD(Px.hex(H2(px, py, 11) < 0.18 ? '#cfe8c0' : '#5f9a4a'), 1, px, py))
+      });
+    }
     sp.box(1.25, 0.15, 1.85, 0.6, 0, 8, { left: W({ base: '#eceae4', door: { at: 2, w: 2, h: 5, color: '#2f6fb5', side: 'L' } }), right: W({ base: '#eceae4', windows: { rows: [3], w: 2, h: 3, gap: 2 } }), top: Px.flatRoof('#7d828a', '#c9ccd2') });
     sp.line3([0.9, 0.75, 2], [1.1, 1.15, 2], Px.col('#2f8ad8'));
     sp.line3([0.9, 0.78, 3], [1.1, 1.18, 3], Px.col('#5fb2f0'));
@@ -499,6 +511,6 @@
     emoji: emoji,
     parts: { vehicle },
     // Ritas av StationSprites med och utan påbyggnader
-    upgradable: { church, cemetery, hydro, nuclear }
+    upgradable: { church, cemetery, hydro, nuclear, sewage }
   };
 })();

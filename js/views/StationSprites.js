@@ -381,7 +381,7 @@
     build(add) {
       // Kyrka, kyrkogård och bussdepå ritas i sina egna filer och får sina påbyggnader där
       // Vattenpumpen, vattentornet och kolkraftverket ritas i BuildingSprites
-      const draw = Object.assign({}, DRAW, BM.ServiceSprites.upgradable, BM.ExtraSprites.upgradable, { pump: BM.BuildingSprites.pump, tower: BM.BuildingSprites.tower, coal: BM.BuildingSprites.coal });
+      const draw = Object.assign({}, DRAW, BM.ServiceSprites.upgradable, BM.ExtraSprites.upgradable, { pump: BM.BuildingSprites.pump, pump_l: BM.BuildingSprites.pumpL, tower: BM.BuildingSprites.tower, coal: BM.BuildingSprites.coal });
       for (const type in BM.UPGRADES) {
         // Skolornas våningar har redan egna bilder, en per nivå
         if (BM.BUILDINGS[type].maxLevel) continue;

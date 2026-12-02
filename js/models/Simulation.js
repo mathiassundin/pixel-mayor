@@ -632,7 +632,7 @@
         b._wn = t.found;
         const eff = BM.Services.knowledgeEff(this, def);
         const nt = nets[t.found];
-        const cap = def.treat * eff;
+        const cap = BM.Upgrades.treat(b) * eff;
         const take = Math.max(0, Math.min(cap, nt.served - nt.treat));
         nt.treat += take;
         treated += take;
@@ -714,7 +714,7 @@
       for (const b of w.buildings.values()) {
         const def = BM.BUILDINGS[b.type];
         if (def.kind !== 'treatment' || !b.treating) continue;
-        const r = def.cleanRadius;
+        const r = BM.Upgrades.cleanRadius(b);
         const k = 0.7 * (b.treatEff || 1);
         const cx = b.x + b.w / 2;
         const cy = b.y + b.h / 2;
