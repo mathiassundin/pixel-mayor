@@ -144,7 +144,7 @@
       const items = BM.C.MAP_SIZES.map((s) => ({
         value: s.size,
         cls: 'size-btn',
-        label: s.label + ' rutor, ' + (s.size / 32) * (s.size / 32) + ' marksektorer',
+        label: s.label + ' rutor, ' + s.sectors * s.sectors + ' marksektorer',
         html: BM.esc(s.label)
       }));
       this._radioGroup($('map-sizes'), items, selected, (v) => this.h.onSize(v));

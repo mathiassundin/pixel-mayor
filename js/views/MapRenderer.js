@@ -28,6 +28,20 @@
   // Värdet i world.farm för betesmark, där djuren går
   const PASTURE = BM.CROPS.findIndex((c) => c.id === 'pasture') + 2;
 
+  /** Färgskala för kartvyerna, från dåligt (rött) till bra (grönt). */
+  const SCALE = ['#d83a2e', '#e8702e', '#f0a531', '#e9d23c', '#a9d046', '#5cbf4a', '#2fa84f'];
+  /** Smog i utsläppsvyn, från lätt till tät. */
+  const SMOG = ['rgba(214,190,96,0.22)', 'rgba(204,160,70,0.3)', 'rgba(190,120,50,0.38)', 'rgba(170,80,40,0.46)', 'rgba(140,50,40,0.54)', 'rgba(110,30,40,0.62)'];
+  /**
+   * Kartvyer som färgar husen. value(b) = 0 (dåligt) till 1 (bra), eller null för byggnader som tonas ned.
+   * focus(def) = byggnader som visas fullt upplysta, till exempel polisstationer i brottsvyn.
+   */
+  const OVERLAYS = {
+    happy: { value: (b, def) => (def.growable && b.level > 0 && b.constr === 0 ? b.happy / 100 : null) },
+    crime: { value: (b, def) => (def.kind === 'res' && b.level > 0 ? 1 - Math.min(1, (b.crime || 0) / 0.15) : null), focus: (def) => !!def.service && def.service.key === 'police' },
+    pollution: { value: (b, def, w) => (def.growable && b.level > 0 ? 1 - Math.min(1, (w.pollution[w.idx(b.x, b.y)] || 0) / 0.6) : null), focus: (def) => !!def.pollution }
+  };
+
   class MapRenderer {
     constructor(canvas, sprites) {
       this.canvas = canvas;
@@ -35,6 +49,11 @@
       this.sp = sprites;
       this.cam = { x: 0, y: 0, zoom: 2, tx: null, ty: null, tz: 2, anchor: null };
       this.selectedCar = null; // bil vars resa visas på kartan
+      // Dygnsrytm: mörker 0–0,6, gatlyktor 0–1 och hur många fönster som har släckts sent på natten
+      this.nightA = 0;
+      this.nightLv = 0;
+      this.lampA = 0;
+      this.lateA = 0;
       this.world = null;
       this.mode = 'normal';
       this.hover = null;
@@ -223,6 +242,7 @@
         this._drawDecor(ctx, x, y, -c.left, -c.top);
       }
       c.dirty = false;
+      c.lampsDirty = true;
     }
 
     /** Åker eller utmålad jordbruksmark. Gräsrenar och stängsel ritas mot rutor med en annan gröda. */
@@ -250,10 +270,12 @@
       else if (crop === 'potato' && (this.fstate === 'summer' || this.fstate === 'spring') && r < 0.1) ctx.drawImage(s.farm_scarecrow, lx + 11, ly - 5);
     }
 
-    _drawDecor(ctx, x, y, offX, offY) {
+    _drawDecor(ctx, x, y, offX, offY, shade) {
       const w = this.world;
       const s = this.sp.s;
       const i = w.idx(x, y);
+      // I objektlagret (framför byggnader) får dekoren samma nattmörker som allt annat
+      const draw = (img, X, Y) => ctx.drawImage(shade ? this._n(img) : img, X, Y);
       const tt = this.tileTop(x, y);
       const ter = w.terrain[i];
       const r = w.road[i];
@@ -265,15 +287,15 @@
         const key = 'bridge_' + (r === C.ROAD.GRAVEL ? 'w' : 'c') + '_' + m + '_' + ends + '_' + ((x + y) % 2) + '_';
         const bx = tt[0] + offX - 16;
         const by = tt[1] + offY - this.sp.BRIDGE_TOP;
-        ctx.drawImage(s[key + 'd'], bx, by);
+        draw(s[key + 'd'], bx, by);
         // Snö på brobanan (samma lager som på vägarna)
         const sn = w.roadSnow[i];
-        if (sn) ctx.drawImage(s['rsnow_' + sn + '_' + m], tt[0] + offX - 16, tt[1] + offY);
-        ctx.drawImage(s[key + 'r'], bx, by);
+        if (sn) draw(s['rsnow_' + sn + '_' + m], tt[0] + offX - 16, tt[1] + offY);
+        draw(s[key + 'r'], bx, by);
       } else if (r === C.ROAD.AVENUE) {
-        ctx.drawImage(s['avenue_' + this.fstate + '_' + this._roadMask(x, y)], tt[0] + offX - 18, tt[1] + offY - this.sp.AVENUE_TOP);
+        draw(s['avenue_' + this.fstate + '_' + this._roadMask(x, y)], tt[0] + offX - 18, tt[1] + offY - this.sp.AVENUE_TOP);
       } else if (ter === T.FOREST && w.trees[i]) {
-        ctx.drawImage(s['forest_' + this.fstate + '_' + ((w.trees[i] - 1) % 8)], tt[0] + offX - 18, tt[1] + offY - this.sp.FOREST_TOP);
+        draw(s['forest_' + this.fstate + '_' + ((w.trees[i] - 1) % 8)], tt[0] + offX - 18, tt[1] + offY - this.sp.FOREST_TOP);
       }
     }
 
@@ -503,6 +525,12 @@
       const o = opts || {};
       this.fleet = o.fleet || null;
       this.events = o.events || null;
+      // Dygnsrytm: bara i den vanliga vyn, så att kartvyerna alltid är tydliga
+      const L = o.light && this.mode === 'normal' ? o.light : null;
+      this.nightA = L && L.dark > 0.004 ? L.dark : 0;
+      this.nightLv = BM.NightFx.level(this.nightA);
+      this.lampA = this.nightA ? L.lamps : 0;
+      this.lateA = L ? L.late || 0 : 0;
       this.alpha = o.alpha == null ? 1 : o.alpha;
       this.time += dt;
       this.updateCamera(dt);
@@ -552,6 +580,14 @@
           ctx.drawImage(c.canvas, c.left, c.top);
         }
       }
+      // Kväll och natt: mörker över marken och sken från gatlyktorna
+      if (this.nightA) {
+        ctx.globalAlpha = this.nightA;
+        ctx.fillStyle = BM.NightFx.NIGHT;
+        ctx.fillRect(vx0, vy0, vx1 - vx0, vy1 - vy0);
+        ctx.globalAlpha = 1;
+        if (this.lampA > 0.01) this._drawLamps(ctx, range, inView);
+      }
 
       if (this.mode === 'pipes') {
         this._renderUnderground(ctx, range, inView, o);
@@ -559,6 +595,7 @@
         if (this.mode === 'normal') this._drawWaterSparkles(ctx, range, inView);
         if (this.showGrid || this.highContrast) this._drawGridLines(ctx, 'rgba(255,255,255,0.16)');
         if (this.mode === 'power') this._renderPowerOverlay(ctx, range, inView);
+        else if (OVERLAYS[this.mode]) this._renderHeatOverlay(ctx, range, inView);
         this._drawSectors(ctx);
         if (this.showDistricts) this._drawDistricts(ctx, range, inView);
         this._drawPreviewTints(ctx);
@@ -578,8 +615,12 @@
       this._drawCursor(ctx);
       if (o.emit !== false) this._tickEmitters(dt, inView, o);
 
-      // Skärmrymd: väder och etiketter
+      // Skärmrymd: solnedgång, väder och etiketter
       ctx.setTransform(1, 0, 0, 1, 0, 0);
+      if (L && L.sunset > 0.01) {
+        ctx.fillStyle = 'rgba(255,128,56,' + (L.sunset * 0.12).toFixed(3) + ')';
+        ctx.fillRect(0, 0, W, H);
+      }
       if (this.mode !== 'pipes' && !this.menuMode) this._drawWeather(ctx, o.paused ? 0 : dt);
       if (this.buyMode) this._drawSectorLabels(ctx);
       if (this.showDistricts && this.mode !== 'pipes') this._drawDistrictLabels(ctx, range);
@@ -806,7 +847,7 @@
     _drawWaterSparkles(ctx, r, inView) {
       const w = this.world;
       const t = this.reducedMotion ? 0 : this.time;
-      ctx.fillStyle = 'rgba(235,248,255,0.85)';
+      ctx.fillStyle = 'rgba(235,248,255,' + (0.85 * (1 - this.nightA * 1.1)).toFixed(3) + ')';
       for (let y = r.y0; y <= r.y1; y++) {
         for (let x = r.x0; x <= r.x1; x++) {
           const i = w.idx(x, y);
@@ -828,7 +869,7 @@
     _drawSectors(ctx) {
       const w = this.world;
       const n = w.sps;
-      const SZ = C.SECTOR;
+      const SZ = w.sec;
       ctx.lineWidth = 1.5 / this.cam.zoom;
       for (let sy = 0; sy < n; sy++) {
         for (let sx = 0; sx < n; sx++) {
@@ -857,7 +898,7 @@
     _drawSectorLabels(ctx) {
       const w = this.world;
       const n = w.sps;
-      const SZ = C.SECTOR;
+      const SZ = w.sec;
       ctx.font = '700 ' + Math.round(13 * this.dpr) + 'px system-ui, "Segoe UI", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -1008,6 +1049,15 @@
           list.push({ k: car.fx + car.fy, t: 2, car: car, c: c });
         }
       }
+      // Fotgängare syns från normal zoom och närmare. Längre ut blir de bara prickar.
+      if (o.walkers && this.cam.zoom >= 1) {
+        for (const p of o.walkers.list) {
+          if (p.state === 'inside') continue;
+          const c = this.tileCenter(p.fx, p.fy);
+          if (!inView(c[0], c[1], 12, 12, 12)) continue;
+          list.push({ k: p.fx + p.fy, t: 5, p: p, c: c });
+        }
+      }
       if (this.fleet) {
         for (const v of this.fleet.list) {
           if (v.dead) continue;
@@ -1026,15 +1076,25 @@
       const w = this.world;
       const s = this.sp;
       const powerMode = this.mode === 'power';
+      const ov = OVERLAYS[this.mode];
       for (const it of list) {
         if (it.t === 0) {
+          let tint = null;
+          if (ov) {
+            // Kartvyer: husen färgas efter trivsel, brottslighet eller luft. Övriga byggnader tonas ned.
+            const def = BM.BUILDINGS[it.b.type];
+            const v = ov.value(it.b, def, w);
+            if (v == null) ctx.globalAlpha = ov.focus && ov.focus(def) ? 1 : 0.42;
+            else tint = SCALE[Math.round(BM.clamp(v, 0, 1) * (SCALE.length - 1))];
+          }
           // I el-vyn tonas byggnaderna ned så att gul/röd elmarkering syns igenom
-          if (powerMode && BM.BUILDINGS[it.b.type].kind !== 'power') ctx.globalAlpha = 0.5;
+          else if (powerMode && BM.BUILDINGS[it.b.type].kind !== 'power') ctx.globalAlpha = 0.5;
           // Ny servicebyggnad på gång: bara byggnader av samma servicetyp är fullt upplysta
           else if (this.focusService) ctx.globalAlpha = BM.serviceFocusKey(it.b.type) === this.focusService ? 1 : this.highContrast ? 0.25 : 0.38;
           // Med stadsdelar synliga tonas byggnader i stadsdelar ned så att färgen syns
           else if (this.showDistricts && w.zone[w.idx(it.b.x, it.b.y)]) ctx.globalAlpha = 0.55;
           this._drawBuilding(ctx, it.b, false);
+          if (tint) this._tintBuilding(ctx, it.b, tint, 0.6);
           ctx.globalAlpha = 1;
         } else if (it.t === 1) {
           if (this.focusService) ctx.globalAlpha = 0.3;
@@ -1043,10 +1103,14 @@
         }
         else if (it.t === 3) this._drawVehicle(ctx, it);
         else if (it.t === 4) this._drawAnimal(ctx, it);
+        else if (it.t === 5) this._drawWalker(ctx, it);
         else {
           const spr = s.cars[it.car.dir][it.car.color];
+          const X = Math.round(it.c[0] - spr.cx);
+          const Y = Math.round(it.c[1] - spr.cy);
           ctx.globalAlpha = it.car.alpha;
-          ctx.drawImage(spr.canvas, Math.round(it.c[0] - spr.cx), Math.round(it.c[1] - spr.cy));
+          ctx.drawImage(this._n(spr.canvas), X, Y);
+          if (this.lampA > 0.01) this._headlights(ctx, it.car.fx, it.car.fy, it.car.dir, 0.42, 'car');
           ctx.globalAlpha = 1;
           this._drawTripBubble(ctx, it.car, it.c);
         }
@@ -1155,10 +1219,160 @@
         ctx.save();
         ctx.translate(X + img.width, Y);
         ctx.scale(-1, 1);
-        ctx.drawImage(img, 0, 0);
+        ctx.drawImage(this._n(img), 0, 0);
         ctx.restore();
-      } else ctx.drawImage(img, X, Y);
+      } else ctx.drawImage(this._n(img), X, Y);
       ctx.globalAlpha = 1;
+    }
+
+    /* ---------------- Fotgängare ---------------- */
+    _drawWalker(ctx, it) {
+      const p = it.p;
+      const walking = p.state === 'walk' && !this.reducedMotion;
+      const frame = walking ? 1 + (Math.floor(p.step) % 2) : 0;
+      const back = p.dir === 2 || p.dir === 3;
+      const img = this.sp.walker(p.look, frame, back);
+      const X = Math.round(it.c[0]) - 1;
+      const Y = Math.round(it.c[1]) - img.height + 1;
+      ctx.globalAlpha = p.alpha;
+      ctx.fillStyle = 'rgba(10,20,30,0.28)';
+      ctx.fillRect(X, Y + img.height - 1, img.width + 1, 1);
+      // Hunden går en bit bakom
+      if (p.look.dog) {
+        const D = BM.RoadPath.DIRS[p.dir];
+        const c = this.tileCenter(p.fx - D[0] * 0.14, p.fy - D[1] * 0.14);
+        const dog = this.sp.dog(walking ? Math.floor(p.step * 1.5) % 2 : 0);
+        const dx = Math.round(c[0]) - 1;
+        const dy = Math.round(c[1]) - dog.height + 1;
+        if (D[0] - D[1] < 0) {
+          ctx.save();
+          ctx.translate(dx + dog.width, dy);
+          ctx.scale(-1, 1);
+          ctx.drawImage(this._n(dog), 0, 0);
+          ctx.restore();
+        } else ctx.drawImage(this._n(dog), dx, dy);
+      }
+      ctx.drawImage(this._n(img), X, Y);
+      ctx.globalAlpha = 1;
+    }
+
+    /* ---------------- Ljus och mörker ---------------- */
+    /** Bilden i nattens mörker: en färdigmörkad kopia, så att små saker bara behöver ritas en gång. */
+    _n(img) {
+      return this.nightLv ? BM.NightFx.darkened(img, this.nightLv) : img;
+    }
+
+    /** Sken från gatlyktorna längs vägarna. Skenet ritas en gång per kartbit och sparas. */
+    _drawLamps(ctx, r, inView) {
+      const vx0 = this.view.x0;
+      const vy0 = this.view.y0;
+      const vx1 = this.view.x1;
+      const vy1 = this.view.y1;
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = this.lampA;
+      for (const c of this.chunks) {
+        if (!c) continue;
+        const cw = c.canvas.width;
+        const chh = c.canvas.height;
+        if (c.left > vx1 || c.left + cw < vx0 || c.top > vy1 || c.top + chh < vy0) continue;
+        if (!c.lamps || c.lampsDirty) this._renderLamps(c);
+        if (c.lamps.any) ctx.drawImage(c.lamps, c.left, c.top);
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+    }
+
+    _renderLamps(c) {
+      const w = this.world;
+      const cv = c.lamps || document.createElement('canvas');
+      cv.width = c.canvas.width;
+      cv.height = c.canvas.height;
+      const g = cv.getContext('2d');
+      g.clearRect(0, 0, cv.width, cv.height);
+      const img = BM.NightFx.glow('lamp', 30, 15, [255, 206, 120, 0.5]);
+      let any = false;
+      const x0 = c.cx * CH;
+      const y0 = c.cy * CH;
+      for (let y = y0; y < Math.min(w.size, y0 + CH); y++)
+        for (let x = x0; x < Math.min(w.size, x0 + CH); x++) {
+          if (!w.road[w.idx(x, y)] || BM.hash2(x, y, 61) > 0.42) continue;
+          const p = this.tileCenter(x + 0.5, y + 0.5);
+          g.drawImage(img, Math.round(p[0] - 15 - c.left), Math.round(p[1] - 7.5 - c.top));
+          any = true;
+        }
+      cv.any = any;
+      c.lamps = cv;
+      c.lampsDirty = false;
+    }
+
+    /** Strålkastarnas sken framför ett fordon. ahead = hur långt fram (i rutor). */
+    _headlights(ctx, fx, fy, dir, ahead, kind) {
+      const D = BM.RoadPath.DIRS[dir];
+      const c = this.tileCenter(fx + D[0] * ahead, fy + D[1] * ahead);
+      const img = kind === 'big' ? BM.NightFx.glow('head2', 18, 9, [255, 244, 200, 0.75]) : BM.NightFx.glow('head', 14, 7, [255, 244, 200, 0.75]);
+      const a = ctx.globalAlpha;
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = a * this.lampA;
+      ctx.drawImage(img, Math.round(c[0] - img.width / 2), Math.round(c[1] - img.height / 2 - 1));
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = a;
+    }
+
+    /** Lyser fönstren i byggnaden? Tomma hus och byggnader utan el är mörka. */
+    _lightsOn(b) {
+      if (b.constr > 0 || b.type === 'ruin') return false;
+      const def = BM.BUILDINGS[b.type];
+      if (def.growable) return b.level > 0 && b.occ > 0 && b.powered;
+      if (def.needsPower || def.powerUse) return !!b.powered;
+      return true;
+    }
+
+    /** Färgar en byggnad i kartvyerna. */
+    _tintBuilding(ctx, b, color, a) {
+      const spr = this.sp.buildingSprite(b);
+      if (!spr) return;
+      const img = (this.bmode && spr.v && spr.v[this.bmode]) || spr.canvas;
+      const g = ctx.globalAlpha;
+      ctx.globalAlpha = a;
+      this._blit(ctx, BM.NightFx.tinted(img, color), spr, this.tileTop(b.x, b.y), b.flip);
+      ctx.globalAlpha = g;
+    }
+
+    /** Kartvyerna trivsel, utsläpp och brottslighet: mörkare mark, smog och polisens räckvidd. */
+    _renderHeatOverlay(ctx, r, inView) {
+      ctx.fillStyle = 'rgba(10,12,30,0.42)';
+      this._mapPolygon(ctx, 34);
+      ctx.fill();
+      const w = this.world;
+      if (this.mode === 'pollution') {
+        const paths = SMOG.map(() => new Path2D());
+        const used = new Array(SMOG.length).fill(false);
+        for (let y = r.y0; y <= r.y1; y++)
+          for (let x = r.x0; x <= r.x1; x++) {
+            const p = w.pollution[w.idx(x, y)];
+            if (!(p >= 0.04)) continue;
+            const tt = this.tileTop(x, y);
+            if (!inView(tt[0], tt[1], 20, 20, 20)) continue;
+            const lv = Math.min(SMOG.length - 1, Math.floor(p / 0.1));
+            const P = paths[lv];
+            P.moveTo(tt[0], tt[1]);
+            P.lineTo(tt[0] + 16, tt[1] + 8);
+            P.lineTo(tt[0], tt[1] + 16);
+            P.lineTo(tt[0] - 16, tt[1] + 8);
+            P.closePath();
+            used[lv] = true;
+          }
+        for (let i = 0; i < SMOG.length; i++) {
+          if (!used[i]) continue;
+          ctx.fillStyle = SMOG[i];
+          ctx.fill(paths[i]);
+        }
+      } else if (this.mode === 'crime') {
+        for (const b of w.buildings.values()) {
+          const svc = BM.BUILDINGS[b.type].service;
+          if (svc && svc.key === 'police' && b.constr === 0) this._circle(ctx, b.x + b.w / 2, b.y + b.h / 2, b.radiusEff || svc.radius, true);
+        }
+      }
     }
 
     /** Blinkande lampor på master och blåljus på polisstationer. */
@@ -1211,6 +1425,28 @@
       if (ghost) img = def.growable && b.level > 0 && b.constr === 0 && !b.watered ? spr.ghostRed || spr.ghost : spr.ghost;
       if (!img) return;
       this._blit(ctx, img, spr, tt, b.flip);
+      if (!ghost && this.nightA) {
+        const NF = BM.NightFx;
+        const a = ctx.globalAlpha;
+        ctx.globalAlpha = a * this.nightA;
+        this._blit(ctx, NF.tinted(img, NF.NIGHT), spr, tt, b.flip);
+        // Tända fönster. Mitt i natten har de flesta släckt, ett hus i taget.
+        if (this.lampA > 0.01 && this._lightsOn(b)) {
+          const lit = NF.lit(img);
+          if (lit) {
+            const L = this.lateA > BM.hash2(b.id, 7, 93) ? lit.late : lit.early;
+            ctx.globalAlpha = a * this.lampA;
+            if (b.flip) {
+              ctx.save();
+              ctx.translate(tt[0] + spr.ax, 0);
+              ctx.scale(-1, 1);
+              ctx.drawImage(L.canvas, L.ox, tt[1] - spr.ay + L.oy);
+              ctx.restore();
+            } else ctx.drawImage(L.canvas, tt[0] - spr.ax + L.ox, tt[1] - spr.ay + L.oy);
+          }
+        }
+        ctx.globalAlpha = a;
+      }
       if (!ghost && b.constr === 0 && (spr.pitch || spr.courts || spr.fx)) this._drawSportFx(ctx, b, spr);
       if (!ghost && b.powered && spr.lights && spr.lights.length) this._drawLights(ctx, b, spr, tt);
       if (!ghost && b.type === 'wind' && b.constr === 0 && spr.rotor) {
@@ -1239,7 +1475,7 @@
       const i = w.idx(x, y);
       if (w.bldg[i] >= 0) return;
       const r = w.road[i];
-      if ((w.terrain[i] === T.FOREST && w.trees[i] && !r) || (r === C.ROAD.AVENUE && w.terrain[i] !== T.WATER)) this._drawDecor(ctx, x, y, 0, 0);
+      if ((w.terrain[i] === T.FOREST && w.trees[i] && !r) || (r === C.ROAD.AVENUE && w.terrain[i] !== T.WATER)) this._drawDecor(ctx, x, y, 0, 0, true);
     }
 
     _drawPole(ctx, x, y, live) {
@@ -1274,7 +1510,7 @@
       wire(x, y + 1);
       wire(x - 1, y);
       wire(x, y - 1);
-      ctx.drawImage(s.s.pole, Math.round(p[0] - s.POLE_AX), Math.round(p[1] - s.POLE_AY));
+      ctx.drawImage(this._n(s.s.pole), Math.round(p[0] - s.POLE_AX), Math.round(p[1] - s.POLE_AY));
       if (powerMode && isLive) {
         ctx.fillStyle = 'rgba(255,230,90,0.9)';
         ctx.fillRect(Math.round(p[0]) - 1, Math.round(armY) - 2, 3, 3);
@@ -1295,7 +1531,8 @@
           ctx.globalAlpha = 1;
           continue;
         }
-        ctx.fillStyle = 'rgba(' + p.rgb[0] + ',' + p.rgb[1] + ',' + p.rgb[2] + ',' + (p.a * k).toFixed(3) + ')';
+        const dim = 1 - this.nightA * 0.6;
+        ctx.fillStyle = 'rgba(' + Math.round(p.rgb[0] * dim) + ',' + Math.round(p.rgb[1] * dim) + ',' + Math.round(p.rgb[2] * dim) + ',' + (p.a * k).toFixed(3) + ')';
         const sz = Math.max(1, Math.round(p.size));
         ctx.fillRect(Math.round(p.x - sz / 2), Math.round(p.y - sz / 2), sz, sz);
       }
@@ -1463,7 +1700,8 @@
       const c = this.tileCenter(it.fx, it.fy);
       const X = Math.round(c[0] - spr.cx);
       const Y = Math.round(c[1] - spr.cy);
-      ctx.drawImage(spr.canvas, X, Y);
+      ctx.drawImage(this._n(spr.canvas), X, Y);
+      if (this.lampA > 0.01) this._headlights(ctx, it.fx, it.fy, v.dir, 0.5, 'big');
       const L = spr.light;
       if (!L) return;
       // Blåljus vid utryckning, gult varningsljus för servicebilar och plogbilar

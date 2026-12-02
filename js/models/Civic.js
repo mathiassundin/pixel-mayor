@@ -42,6 +42,9 @@
         const eff = BM.Services.providerEff(sim, b);
         for (const k in def.civic) out[k] += def.civic[k] * eff;
       }
+      // Stadsbyggnadernas egna effekter, utan besluten (visas i byggnadernas inforuta)
+      sim.civicBase = Object.assign({}, out);
+      if (BM.Decisions) BM.Decisions.addCivic(sim, out);
       sim.civic = out;
     },
 

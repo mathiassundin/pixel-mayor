@@ -53,7 +53,7 @@
     if (Px.MODE.snow && k > 0.6) return Px.snowAt(1 - dx * 0.2, px, py);
     const lon = (Math.asin(BM.clamp(dx, -1, 1)) + 1.6) * 2.2;
     if (Math.abs(lon - Math.round(lon)) < 0.12 || Math.abs(k * 3 - Math.round(k * 3)) < 0.1) return Px.col('#f4fbfc', 1.02 - dx * 0.12);
-    return Px.shadeD(Px.hex(hex), 1.2 - dx * 0.3, px, py);
+    return Px.glass(Px.shadeD(Px.hex(hex), 1.2 - dx * 0.3, px, py));
   };
   const whiteDome = (dx, dy, k, px, py) => (Px.MODE.snow && k > 0.4 ? Px.snowAt(1 - dx * 0.2, px, py) : Px.shadeD(Px.hex('#e8edf1'), 1.12 - dx * 0.25 - dy * 0.1, px, py));
 
@@ -74,7 +74,7 @@
       const k = Math.floor(t) % f;
       if (k < 2 || t > H - 1) return Px.col(o.base || WHITE, L[side] * (k === 0 ? 0.94 : 1));
       if (Math.floor(s) % 5 === 0) return Px.col('#dfe7ec', L[side]);
-      return Px.col((Math.floor(s) + Math.floor(t)) % 11 < 2 ? hi : g, L[side] * (k === f - 1 ? 0.86 : 1.02));
+      return Px.glass(Px.col((Math.floor(s) + Math.floor(t)) % 11 < 2 ? hi : g, L[side] * (k === f - 1 ? 0.86 : 1.02)));
     };
   }
 

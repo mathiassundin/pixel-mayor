@@ -107,7 +107,9 @@
 
       // Brand – vanligare under torra sommardagar, mindre vanligt i regn och snö
       if (dev.length >= 6 && pop >= 60 && can('fire_s')) {
-        const p = Math.min(0.12, dev.length * 0.00011 * BM.Weather.fireFactor(sim.weather, season) * (1 - 0.55 * (cov.fire || 0)) + 0.002);
+        // Beslut om räddningstjänsten eller valborgsbrasor ändrar brandrisken
+        const fx = Math.max(0, 1 + BM.Decisions.policy(sim).fire);
+        const p = Math.min(0.12, (dev.length * 0.00011 * BM.Weather.fireFactor(sim.weather, season) * (1 - 0.55 * (cov.fire || 0)) + 0.002) * fx);
         if (rnd() < p) {
           const b = pick(dev, (b) => (BM.BUILDINGS[b.type].growable ? 1 + b.level * 0.4 : 0.5) * (1.2 - ((b.cov && b.cov.fire) || 0)));
           if (b) this.create(sim, 'fire', b.x, b.y, b);

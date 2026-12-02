@@ -28,6 +28,13 @@
     unpack(c) {
       return [c & 255, (c >>> 8) & 255, (c >>> 16) & 255, (c >>> 24) & 255];
     },
+    /**
+     * Markerar en färg som fönsterglas: alfa 254 i stället för 255. Det syns inte, men nattljuset
+     * hittar fönstren i den färdiga bilden och tänder dem på kvällen (se BM.NightFx).
+     */
+    glass(c) {
+      return ((c & 0x00ffffff) | 0xfe000000) >>> 0;
+    },
     /** Hex eller [r,g,b] -> packad färg med ljusfaktor f. */
     col(c, f) {
       const a = typeof c === 'string' ? Px.hex(c) : c;
@@ -90,7 +97,8 @@
       y |= 0;
       if (x < 0 || y < 0 || x >= this.w || y >= this.h || c == null) return;
       const a = c >>> 24;
-      if (a === 255) this.data[y * this.w + x] = c;
+      // 254 = fönsterglas (se Px.glass), som är lika ogenomskinligt som 255
+      if (a >= 254) this.data[y * this.w + x] = c;
       else if (a > 0) this.blend(x, y, c);
     }
     get(x, y) {
@@ -105,7 +113,9 @@
       const oa = sa + da * (1 - sa);
       if (oa <= 0) return;
       const mixc = (s, dd) => (s * sa + dd * da * (1 - sa)) / oa;
-      this.data[i] = Px.pack(mixc(c & 255, d & 255), mixc((c >>> 8) & 255, (d >>> 8) & 255), mixc((c >>> 16) & 255, (d >>> 16) & 255), oa * 255);
+      // Alfa 254 är reserverat för fönsterglas
+      const a = Math.round(oa * 255);
+      this.data[i] = Px.pack(mixc(c & 255, d & 255), mixc((c >>> 8) & 255, (d >>> 8) & 255), mixc((c >>> 16) & 255, (d >>> 16) & 255), a === 254 ? 253 : a);
     }
     fillRect(x, y, w, h, c) {
       for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.set(x + i, y + j, c);
@@ -178,7 +188,7 @@
       const src = this.data.slice();
       const W = this.w;
       const H = this.h;
-      const solid = (x, y) => x >= 0 && y >= 0 && x < W && y < H && src[y * W + x] >>> 24 === 255;
+      const solid = (x, y) => x >= 0 && y >= 0 && x < W && y < H && src[y * W + x] >>> 24 >= 254;
       for (let y = 0; y < H; y++) {
         for (let x = 0; x < W; x++) {
           if (solid(x, y)) continue;
@@ -433,7 +443,7 @@
         const sg = Px.hex(opts.shop.glass || '#6fa8c8');
         if (ti === opts.shop.z || si % 6 === 0) return Px.col(opts.shop.frame || '#3a3030', LIGHT[side]);
         const hi = (si + ti) % 7 === 0 ? 1.35 : 1;
-        return Px.col(sg, LIGHT[side] * hi);
+        return Px.glass(Px.col(sg, LIGHT[side] * hi));
       }
       // Band / skylt
       if (opts.band && t >= opts.band.z && t < opts.band.z + opts.band.h) {
@@ -459,8 +469,8 @@
             const lt = t - r;
             if (lt >= wh - 1) return Px.col(frame, LIGHT[side]);
             if (lt < 1 && W.lintel !== false) return Px.col(frame, LIGHT[side] * 1.04);
-            if (ls < 1) return Px.col(glassHi, LIGHT[side]);
-            return Px.col(W.lit && (k + ri) % 3 === 0 ? '#f6d77a' : glass, LIGHT[side] * (lt > wh / 2 ? 0.88 : 1.05));
+            if (ls < 1) return Px.glass(Px.col(glassHi, LIGHT[side]));
+            return Px.glass(Px.col(W.lit && (k + ri) % 3 === 0 ? '#f6d77a' : glass, LIGHT[side] * (lt > wh / 2 ? 0.88 : 1.05)));
           }
         }
       }
@@ -476,7 +486,7 @@
       if (opts.glassGrid) {
         if (si % 4 === 0 || ti % 6 === 0) return Px.col(opts.glassGrid, LIGHT[side]);
         const refl = ((si + ti) % 9) < 2 ? 1.25 : 1;
-        return Px.shadeD(base, f * refl, px, py);
+        return Px.glass(Px.shadeD(base, f * refl, px, py));
       }
       return Px.shadeD(base, f, px, py);
     };
@@ -619,6 +629,12 @@
     trip_visit: ['.kk..kk.', 'kppkkppk', 'kppppppk', 'kppppppk', '.kppppk.', '..kppk..', '...kk...', '........'],
     trip_home: ['...kk...', '..krrk..', '.krrrrk.', 'krrrrrrk', 'kkkkkkkk', '.kWnnWk.', '.kWnnWk.', '.kkkkkk.'],
     farm: ['.....kk.....', '....kyyk....', '.kk.kYYk.kk.', 'kyykkyykkyyk', 'kYYykYYkyYYk', '.kyYkyykYyk.', '..kykYYkyk..', '.kkkkyykkkk.', 'kyyykYYkyyyk', '.kYYykkyYYk.', '..kkkggkkk..', '....kggk....'],
+    gavel: ['.kkkkk......', 'kNnnnNk.....', 'kNnnnNk.....', 'kNnnnNk.....', '.kkkkkkk....', '.....kNnk...', '......kNnk..', '.......kNnk.', '........kNk.', '..kkkkkkkk..', '.knnnnnnnnk.', '.kkkkkkkkkk.'],
+    paper: ['kkkkkkkkkk..', 'kWWWWWWWWkk.', 'kWkkkkkkWkWk', 'kWWWWWWWWkWk', 'kWkkkWllWkWk', 'kWkkkWWWWkWk', 'kWkkkWllWkWk', 'kWWWWWWWWkWk', 'kWllWllWWkWk', 'kWWWWWWWWkWk', '.kkkkkkkkkkk', '............'],
+    moon: ['....kkkk....', '..kkyyk.....', '.kyyyk......', '.kyyk.......', 'kyyyk.......', 'kyyyk.......', 'kyyyk.....k.', 'kyyyyk...kk.', '.kyyyykkkyk.', '.kyyyyyyyk..', '..kkyyyykk..', '....kkkk....'],
+    ballot: ['....kkkk....', '....kWWk....', '....kWlk....', '.kkkkWWkkkk.', '.kbbkkkkbbk.', '.kbbbbbbbbk.', '.kbbWWWWbbk.', '.kbbbbbbbbk.', '.kbbbbbbbbk.', '.kBBBBBBBBk.', '.kkkkkkkkkk.', '............'],
+    undo: ['............', '...k........', '..kyk.......', '.kyyykkkk...', 'kyyyyyyyykk.', '.kyyykkkkyyk', '..kyk....kyk', '...k.....kyk', '.........kyk', '.......kkyyk', '......kyyyk.', '......kkkk..'],
+    daynight: ['.y...y......', '...kk.......', '..kyyk......', 'y.kyyk.y....', '...kk.......', '.y...y...kk.', '........kyk.', '.......kyk..', '.......kyk..', '......kyyk.k', '.......kyyyk', '........kkk.'],
     keyboard: ['............', '............', 'kkkkkkkkkkkk', 'kWkWkWkWkWWk', 'kkkkkkkkkkkk', 'kWWkWkWkWWWk', 'kkkkkkkkkkkk', 'kWWkWWWWkWWk', 'kkkkkkkkkkkk', '............', '............', '............']
   };
 

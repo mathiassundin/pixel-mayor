@@ -869,6 +869,77 @@
       return out;
     },
 
+    /* ======================= Fotgängare ======================= */
+    /**
+     * En liten invånare, 2 pixlar bred. look = { shirt, pants, hair, kid }, frame = 0 (står still), 1 eller 2 (steg),
+     * back = sedd bakifrån (på väg bort från betraktaren). Bilderna skapas när de behövs första gången.
+     */
+    walker(look, frame, back) {
+      const key = look.shirt + '.' + look.pants + '.' + look.hair + '.' + (look.kid ? 1 : 0) + '.' + frame + '.' + (back ? 1 : 0);
+      const cache = this._walkers || (this._walkers = {});
+      if (cache[key]) return cache[key];
+      const SHIRT = ['#e04436', '#3c95e0', '#ffd23f', '#3aa860', '#ff7aa8', '#9a6ad8', '#f08a3d', '#e6e2d6'];
+      const PANTS = ['#2d3b55', '#3b3b3b', '#5b4a3a'];
+      const HAIR = ['#2a1d14', '#6b4a2b', '#d8b25a', '#a8a8a8'];
+      const SKIN = '#f1c9a0';
+      const kid = look.kid;
+      const h = kid ? 5 : 7;
+      const c = document.createElement('canvas');
+      c.width = 2;
+      c.height = h;
+      const g = c.getContext('2d');
+      const px = (x, y, col) => {
+        g.fillStyle = col;
+        g.fillRect(x, y, 1, 1);
+      };
+      const hair = HAIR[look.hair % HAIR.length];
+      const shirt = SHIRT[look.shirt % SHIRT.length];
+      const pants = PANTS[look.pants % PANTS.length];
+      // Huvud: hår överst, ansikte framifrån eller hår bakifrån
+      px(0, 0, hair);
+      px(1, 0, hair);
+      px(0, 1, back ? hair : SKIN);
+      px(1, 1, back ? hair : SKIN);
+      const body = kid ? 1 : 2;
+      for (let y = 2; y < 2 + body; y++) {
+        px(0, y, shirt);
+        px(1, y, shirt);
+      }
+      const legs = 2 + body;
+      if (!kid) {
+        px(0, legs, pants);
+        px(1, legs, pants);
+      }
+      // Benen: stilla står den på båda, annars växlar stegen mellan vänster och höger ben
+      const ly = h - 1;
+      if (frame === 0) {
+        px(0, ly, pants);
+        px(1, ly, pants);
+      } else px(frame === 1 ? 0 : 1, ly, pants);
+      cache[key] = c;
+      return c;
+    },
+
+    /** En liten hund, 3×2 pixlar. */
+    dog(frame) {
+      const cache = this._dogs || (this._dogs = []);
+      if (cache[frame]) return cache[frame];
+      const c = document.createElement('canvas');
+      c.width = 3;
+      c.height = 2;
+      const g = c.getContext('2d');
+      g.fillStyle = '#7a5230';
+      g.fillRect(0, 0, 3, 1);
+      g.fillRect(2, 0, 1, 1);
+      g.fillStyle = '#4e331d';
+      if (frame) {
+        g.fillRect(0, 1, 1, 1);
+        g.fillRect(2, 1, 1, 1);
+      } else g.fillRect(1, 1, 1, 1);
+      cache[frame] = c;
+      return c;
+    },
+
     /** Var huvudentrén syns på ett sammanslaget hus: långsidan (L), kortsidan (R) eller på baksidan (N). */
     _doorSide(b) {
       if (b.front === 1) return b.w > b.h ? 'L' : 'R';

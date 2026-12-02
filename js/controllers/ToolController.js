@@ -416,8 +416,7 @@
       } else if (t.mode === 'sector') {
         this.r.preview = null;
         if (pointer) {
-          const sx = Math.floor(tile.x / C.SECTOR);
-          const sy = Math.floor(tile.y / C.SECTOR);
+          const { sx, sy } = this.world.sectorOf(tile.x, tile.y);
           if (w.sectors[sy * w.sps + sx]) this.g.hud.showCursorTip(pointer.x, pointer.y, 'Redan din mark');
           else if (w.isSectorBuyable(sx, sy) && !BM.Milestones.landLeft(this.sim)) {
             const nm = BM.Milestones.nextLandMilestone(this.sim);
@@ -532,6 +531,7 @@
       let spent = 0;
       let lastReason = null;
       let broke = false;
+      const undo = this.g.undoStack.begin(sim);
       for (const tl of tiles) {
         if (t.farm) {
           const c = this.checkFarm(tl.x, tl.y);
@@ -586,11 +586,12 @@
           built++;
         }
       }
+      const unit = t.mode === 'area' && !t.farm ? (built === 1 ? 'tomt' : 'tomter') : built === 1 ? 'ruta' : 'rutor';
+      this.g.undoStack.end(sim, undo, t.label + ', ' + built + ' ' + unit);
       if (built > 0) {
         sim.markNetworksDirty();
         this.g.sound.place();
         if (t.farm) this._farmHint(tiles.find((q) => w.inB(q.x, q.y) && w.farm[w.idx(q.x, q.y)]));
-        const unit = t.mode === 'area' && !t.farm ? (built === 1 ? 'tomt' : 'tomter') : built === 1 ? 'ruta' : 'rutor';
         this.g.hud.announce(t.label + ': ' + built + ' ' + unit + ' byggda för ' + BM.formatMoney(spent) + '.');
       }
       if (broke) {
@@ -646,10 +647,12 @@
         this.g.hud.announce('Inte tillräckligt med pengar.', true);
         return false;
       }
+      const undo = this.g.undoStack.begin(this.sim);
       this.sim.spend(def.cost);
       // Obebyggda tomter under byggnaden tas bort (zonen ersätts)
       for (const lot of c.lots) this.world.removeBuilding(lot.id);
       this.world.addBuilding(type, a.x, a.y);
+      this.g.undoStack.end(this.sim, undo, def.name);
       this.sim.markNetworksDirty();
       this.g.sound.build();
       this.r.spawnSparkle(a.x + def.w / 2, a.y + def.h / 2);
@@ -774,8 +777,7 @@
     buySectorAt(tile) {
       const w = this.world;
       if (!w.inB(tile.x, tile.y)) return;
-      const sx = Math.floor(tile.x / C.SECTOR);
-      const sy = Math.floor(tile.y / C.SECTOR);
+      const { sx, sy } = w.sectorOf(tile.x, tile.y);
       if (w.sectors[sy * w.sps + sx]) {
         this.g.hud.toast('Den här marken äger du redan.');
         return;
@@ -800,12 +802,12 @@
         this.g.dialog.alert('För lite pengar', 'Sektorn kostar ' + BM.formatMoney(price) + ' men kassan innehåller bara ' + BM.formatMoney(this.sim.cash) + '.');
         return;
       }
-      this.g.dialog.confirm('Köp mark', 'Vill du köpa marksektorn (32×32 rutor) för ' + BM.formatMoney(price) + '?', 'Köp för ' + BM.formatMoney(price)).then((ok) => {
+      this.g.dialog.confirm('Köp mark', 'Vill du köpa marksektorn (' + w.sec + '×' + w.sec + ' rutor) för ' + BM.formatMoney(price) + '?', 'Köp för ' + BM.formatMoney(price)).then((ok) => {
         if (!ok) return;
         this.sim.spend(price);
         w.buySector(sx, sy);
         this.g.sound.buyLand();
-        this.sim.notify('land', 'Ny mark köpt för ' + BM.formatMoney(price) + '. Staden kan nu växa åt nytt håll!', sx * C.SECTOR + 16, sy * C.SECTOR + 16);
+        this.sim.notify('land', 'Ny mark köpt för ' + BM.formatMoney(price) + '. Staden kan nu växa åt nytt håll!', w.sectorCenter(sx, sy).x, w.sectorCenter(sx, sy).y);
         this.r.sectorPrice = BM.sectorPrice(w.ownedCount());
         this.r.buyAllowed = w.ownedCount() < BM.Milestones.maxSectors(this.sim);
         this.g.hud.setToolInfo(this.toolInfoHTML());

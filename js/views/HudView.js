@@ -30,6 +30,66 @@
       $('btn-budget').innerHTML = BM.iconImg('chart');
       $('btn-milestones').insertAdjacentHTML('afterbegin', BM.iconImg('star'));
       $('districtview-icon').innerHTML = BM.iconImg('district');
+      $('btn-paper').insertAdjacentHTML('afterbegin', BM.iconImg('paper'));
+      $('btn-paper').addEventListener('click', () => this.h.onPaper());
+      $('decprogress-icon').innerHTML = BM.iconImg('gavel');
+      $('btn-decprogress').addEventListener('click', () => this.h.onDecisions());
+      // Kartvyer: en liten meny med trivsel, utsläpp och brottslighet
+      $('mapview-icon').innerHTML = BM.iconImg('chart');
+      for (const el of document.querySelectorAll('#mapview-menu .vm-icon')) el.innerHTML = BM.iconImg(el.dataset.icon);
+      $('btn-mapview').addEventListener('click', () => this.toggleMapMenu());
+      $('mapview-menu').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-view]');
+        if (!b) return;
+        this.toggleMapMenu(false);
+        this.h.onMapView(b.dataset.view);
+      });
+      $('mapview-menu').addEventListener('keydown', (e) => {
+        const items = Array.from($('mapview-menu').querySelectorAll('button'));
+        const i = items.indexOf(document.activeElement);
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          this.toggleMapMenu(false);
+          $('btn-mapview').focus();
+        } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
+        }
+      });
+      document.addEventListener('pointerdown', (e) => {
+        if (!$('mapview-menu').hidden && !e.target.closest('.vmenu')) this.toggleMapMenu(false);
+        if (!$('day-menu').hidden && !e.target.closest('#day-menu, #stat-date')) this.toggleDayMenu(false);
+      });
+      // Dygnsrytm: en meny under datum och väder i toppraden
+      const dayIcons = { day: 'sun', auto: 'daynight', evening: 'moon' };
+      $('day-menu').innerHTML =
+        '<div class="dm-head" aria-hidden="true">Dygnsrytm</div>' +
+        BM.DayCycle.MODES.map((m) => '<button type="button" role="menuitemradio" aria-checked="false" data-day="' + m.id + '"><span class="vm-icon">' + BM.iconImg(dayIcons[m.id]) + '</span><span class="dm-text"><span>' + m.name + '</span><span class="dm-desc">' + m.desc + '</span></span></button>').join('');
+      $('stat-date').addEventListener('click', () => this.toggleDayMenu());
+      $('day-menu').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-day]');
+        if (!b) return;
+        this.h.onDayCycle(b.dataset.day);
+        this.toggleDayMenu(false);
+        $('stat-date').focus();
+      });
+      $('day-menu').addEventListener('keydown', (e) => {
+        const items = Array.from($('day-menu').querySelectorAll('button'));
+        const i = items.indexOf(document.activeElement);
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          this.toggleDayMenu(false);
+          $('stat-date').focus();
+        } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
+        } else if (e.key === 'Tab') this.toggleDayMenu(false);
+      });
+      window.addEventListener('resize', () => {
+        if (!$('day-menu').hidden) this.toggleDayMenu(false);
+      });
       $('btn-budget').addEventListener('click', () => this.h.onBudget());
       $('btn-milestones').addEventListener('click', () => this.h.onMilestones());
       $('btn-msprogress').addEventListener('click', () => this.h.onMilestones());
@@ -42,6 +102,8 @@
       $('pop-icon').src = BM.iconURL('people', 2);
       window.addEventListener('resize', () => this._placePointer());
       $('toolbar-toggle').innerHTML = BM.iconImg('chevron_down');
+      $('btn-undo').innerHTML = BM.iconImg('undo');
+      $('btn-undo').addEventListener('click', () => this.h.onUndo());
       $('pipeview-icon').innerHTML = BM.iconImg('layers');
       $('powerview-icon').innerHTML = BM.iconImg('bolt');
       $('happy-icon').src = BM.iconURL('smile', 2);
@@ -51,7 +113,16 @@
       this._syncTopbar = () => {
         if (tb.offsetHeight) document.documentElement.style.setProperty('--tb', tb.offsetHeight + 'px');
       };
-      if (window.ResizeObserver) new ResizeObserver(this._syncTopbar).observe(tb);
+      // Vyknapparna kan radbrytas på smala skärmar: panelerna under dem flyttas ned lika mycket
+      const vt = $('view-toggles');
+      const syncToggles = () => {
+        if (vt.offsetHeight) document.documentElement.style.setProperty('--vt', vt.offsetHeight + 'px');
+      };
+      if (window.ResizeObserver) {
+        new ResizeObserver(this._syncTopbar).observe(tb);
+        new ResizeObserver(syncToggles).observe(vt);
+      }
+      window.addEventListener('resize', syncToggles);
       window.addEventListener('resize', this._syncTopbar);
       const ht = BM.renderPixelTitle('BORGMÄSTAREN', { cell: 1, spacing: 1 });
       const hc = $('hud-title');
@@ -183,6 +254,12 @@
         $('btn-msprogress').setAttribute('aria-label', 'Alla milstolpar är uppnådda. Öppna milstolpar.');
       }
       lv.ms = msKey;
+      this._updateDecisions(sim);
+      const paperKey = sim.paper.unread + '|' + sim.cityName;
+      if (lv.paper !== paperKey) {
+        this.setPaperBadge(sim.paper.unread, BM.Newspaper.title(sim));
+        lv.paper = paperKey;
+      }
       this.setDistrictsLocked(!BM.Milestones.featureUnlocked(sim, 'districts'));
       const pop = BM.formatNumber(sim.stats.population);
       if (lv.pop !== pop) {
@@ -215,16 +292,20 @@
       const wt = BM.Weather.type(wx);
       const tr = Math.round(wx.temp);
       const temp = (tr > 0 ? '+' : tr < 0 ? '−' : '') + Math.abs(tr) + ' °C';
+      // Tid på dygnet när dygnsrytmen är påslagen: månen i stället för vädret på kvällen och natten
+      const day = this.dayLight && this.dayLight.dark > 0.02 ? this.dayLight.label : '';
       const wtxt = wt.name + ' ' + temp + (wx.snowDepth > 0.5 ? ' · ' + Math.round(wx.snowDepth) + ' cm snö' : '');
-      if (dateChanged || lv.weather !== wtxt) $('stat-date').setAttribute('aria-label', 'Datum och väder: ' + sim.dateLong() + '. ' + BM.Weather.label(wx));
-      if (lv.weather !== wtxt) {
+      const wkey = wtxt + '|' + day;
+      if (dateChanged || lv.weather !== wkey) $('stat-date').setAttribute('aria-label', 'Datum och väder: ' + sim.dateLong() + '. ' + (day ? day + '. ' : '') + BM.Weather.label(wx) + '. Välj dygnsrytm.');
+      if (lv.weather !== wkey) {
         $('weather-text').textContent = wtxt;
-        if (lv.wicon !== wt.icon) {
-          $('weather-icon').src = BM.iconURL(wt.icon, 2);
-          lv.wicon = wt.icon;
+        const icon = day && this.dayLight.phase !== 'morning' ? 'moon' : wt.icon;
+        if (lv.wicon !== icon) {
+          $('weather-icon').src = BM.iconURL(icon, 2);
+          lv.wicon = icon;
         }
-        $('weather-val').title = BM.Weather.label(wx);
-        lv.weather = wtxt;
+        $('stat-date').title = (day ? day + ' – ' : '') + BM.Weather.label(wx) + '\nKlicka för att välja dygnsrytm';
+        lv.weather = wkey;
       }
       const unread = sim.notifications.unreadCount();
       if (lv.unread !== unread) {
@@ -331,12 +412,97 @@
       this.h.onPointerCleared();
     }
 
+    /** Ångra-knappen visar vad som ångras. entry = bygget på tur (se BM.UndoStack), eller null. */
+    setUndo(entry) {
+      const label = entry ? entry.label : null;
+      if (this._undoLabel === label) return;
+      this._undoLabel = label;
+      const b = $('btn-undo');
+      b.setAttribute('aria-disabled', String(!entry));
+      b.classList.toggle('off', !entry);
+      const text = entry ? 'Ångra ' + entry.label.toLowerCase() + (entry.spent ? ' och få tillbaka ' + BM.formatMoney(entry.spent) : '') + ' (Ctrl+Z)' : 'Inget bygge att ångra (Ctrl+Z)';
+      b.title = text;
+      b.setAttribute('aria-label', text);
+    }
+
+    /** Öppnar eller stänger menyn för dygnsrytmen, under datum och väder i toppraden. */
+    toggleDayMenu(force) {
+      const menu = $('day-menu');
+      const btn = $('stat-date');
+      const open = force != null ? force : menu.hidden;
+      menu.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+      if (!open) return;
+      const mode = this.h.dayCycle();
+      for (const b of menu.querySelectorAll('[data-day]')) b.setAttribute('aria-checked', String(b.dataset.day === mode));
+      const r = btn.getBoundingClientRect();
+      const w = menu.offsetWidth;
+      menu.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+      menu.style.top = Math.round(r.bottom + 4) + 'px';
+      (menu.querySelector('[aria-checked="true"]') || menu.querySelector('button')).focus();
+    }
+
+    /** Öppnar eller stänger menyn med kartvyer. */
+    toggleMapMenu(force) {
+      const menu = $('mapview-menu');
+      const open = force != null ? force : menu.hidden;
+      menu.hidden = !open;
+      $('btn-mapview').setAttribute('aria-expanded', String(open));
+      if (open) {
+        const sel = menu.querySelector('[aria-checked="true"]') || menu.querySelector('button');
+        sel.focus();
+      }
+    }
+
+    /** Tidningens knapp visar när ett nytt nummer har kommit. */
+    setPaperBadge(on, title) {
+      $('paper-badge').hidden = !on;
+      $('btn-paper').setAttribute('aria-label', 'Lokaltidningen ' + title + ' (P)' + (on ? ', nytt nummer' : ''));
+      $('btn-paper').title = title + ' (P)';
+    }
+
+    /** Förtroende, nästa val och om ett ärende väntar på svar. */
+    _updateDecisions(sim) {
+      const D = BM.Decisions;
+      const st = sim.mayor;
+      const on = D.unlocked(sim);
+      const pending = !!st.pending;
+      const el = on ? D.nextElection(sim) : null;
+      const key = on + '|' + Math.round(st.trust) + '|' + pending + '|' + (el ? el.months : '');
+      if (this.lastValues.dec === key) return;
+      this.lastValues.dec = key;
+      const b = $('btn-decprogress');
+      const pct = Math.round(st.trust);
+      $('dec-pct').textContent = on ? pct + ' %' : '';
+      $('dec-fill').style.width = (on ? pct : 0) + '%';
+      $('dec-fill').className = on ? D.trustWord(st.trust).cls : '';
+      $('dec-badge').hidden = !pending;
+      b.classList.toggle('locked', !on);
+      b.classList.toggle('pending', pending);
+      if (!on) {
+        $('dec-name').textContent = 'Beslut – låst';
+        const t = 'Borgmästarens beslut låses upp vid milstolpen ' + BM.MILESTONES[0].name + '.';
+        b.title = t + ' (F)';
+        b.setAttribute('aria-label', t + ' Öppna beslut.');
+        return;
+      }
+      const elText = el.months <= 0 ? 'val nu' : el.months < 12 ? 'val om ' + el.months + ' mån' : 'val om ' + Math.floor(el.months / 12) + ' år';
+      $('dec-name').textContent = pending ? 'Nytt ärende!' : 'Förtroende · ' + elText;
+      const word = D.trustWord(st.trust).word.toLowerCase();
+      b.title = 'Förtroende ' + pct + ' % (' + word + '). Nästa val: september År ' + el.year + '.' + (pending ? '\nEtt ärende väntar på ditt svar.' : '') + '\nKlicka för beslut (F)';
+      b.setAttribute('aria-label', 'Borgmästarens beslut. Förtroende ' + pct + ' procent, ' + word + '. Nästa val september år ' + el.year + '.' + (pending ? ' Ett ärende väntar på svar.' : '') + ' Öppna beslut.');
+    }
+
     setMilestoneBadge(on) {
       $('ms-badge').hidden = !on;
       $('btn-milestones').setAttribute('aria-label', 'Milstolpar (K)' + (on ? ', ny milstolpe uppnådd' : ''));
     }
 
     setViewMode(mode) {
+      const names = { happy: 'Trivsel', pollution: 'Utsläpp', crime: 'Brottslighet' };
+      $('mapview-label').textContent = names[mode] || 'Kartvyer';
+      $('btn-mapview').classList.toggle('active', !!names[mode]);
+      for (const b of document.querySelectorAll('#mapview-menu [data-view]')) b.setAttribute('aria-checked', String(b.dataset.view === mode));
       $('btn-pipeview').setAttribute('aria-pressed', String(mode === 'pipes'));
       $('btn-pipeview').classList.toggle('active', mode === 'pipes');
       $('btn-powerview').setAttribute('aria-pressed', String(mode === 'power'));
@@ -666,8 +832,40 @@
     };
   };
 
+  /* ---------------- Familjen i huset ---------------- */
+  /**
+   * En av familjerna i ett bostadshus: vilka de är, var de jobbar och går i skolan och vad de tycker.
+   * opts.fam = vilken familj (index), opts.car = en bil från huset som är ute just nu.
+   */
+  BM.familyHTML = function (sim, b, opts) {
+    const o = opts || {};
+    const fam = BM.Families.get(sim, b, o.fam || 0);
+    if (!fam) return '';
+    const followed = BM.Families.isFollowed(sim, b, fam.index);
+    const mood = fam.happy >= 70 ? 'trivs mycket bra' : fam.happy >= 55 ? 'trivs bra' : fam.happy >= 40 ? 'trivs okej' : 'vantrivs';
+    const years = Math.floor(fam.years);
+    let h = '<section class="family" aria-label="' + esc(fam.name) + '">';
+    h += '<div class="fam-head"><h3>' + BM.iconImg('people') + ' ' + esc(fam.name) + (followed ? ' <span class="fam-tag">Följs</span>' : '') + '</h3>';
+    if (fam.count > 1) h += '<div class="fam-nav"><button type="button" class="btn small" data-action="fam" data-id="-1" aria-label="Föregående hushåll i huset">‹</button><span>' + (fam.index + 1) + ' av ' + fam.count + '</span><button type="button" class="btn small" data-action="fam" data-id="1" aria-label="Nästa hushåll i huset">›</button></div>';
+    h += '</div><p class="fam-sub">' + (years < 1 ? 'Flyttade in i år' : 'Har bott här i ' + years + ' år') + ' och ' + mood + '.</p><ul class="fam-list">';
+    for (const p of fam.people) {
+      const where = p.where ? ' <span class="muted">(' + esc(p.where) + (p.how ? ', ' + esc(p.how) : '') + ')</span>' : '';
+      const show = p.place ? '<button type="button" class="btn small fam-goto" data-action="goto" data-id="' + p.place.x + ',' + p.place.y + '" aria-label="Visa var ' + esc(p.first) + ' ' + (p.kind === 'work' ? 'jobbar' : 'går') + ' på kartan">Visa</button>' : '';
+      h += '<li class="' + (p.kind === 'moved' ? 'moved' : '') + '"><strong>' + esc(p.first) + ', ' + (p.age === 0 ? 'nyfödd' : p.age + ' år') + '</strong><span class="' + (p.bad ? 'bad' : '') + '">' + esc(p.text) + where + '</span>' + show + '</li>';
+    }
+    h += '</ul>';
+    for (const q of fam.opinions) h += '<p class="fam-quote ' + (q.good ? 'good' : 'bad') + '">' + BM.iconImg(q.icon) + '<span>”' + esc(q.text) + '” <span class="muted">– ' + esc(q.who) + '</span></span></p>';
+    if (o.car) {
+      const E = BM.ERRANDS[o.car.errand];
+      h += '<div class="irow"><span class="ik">' + BM.iconImg(E.icon) + ' Bil från huset</span><span class="iv">' + esc(E.name) + ' <button type="button" class="btn small" data-action="car" data-id="' + o.car.id + '">Följ bilen</button></span></div>';
+    }
+    h += '<button type="button" class="btn small fam-follow" data-action="' + (followed ? 'unfollow' : 'follow') + '" data-id="' + fam.index + '">' + (followed ? 'Sluta följa familjen' : 'Följ familjen') + '</button>';
+    if (!followed) h += '<p class="muted small">Följer du familjen får du notiser om vad som händer i deras liv, och tidningen skriver om dem varje månad.</p>';
+    return h + '</section>';
+  };
+
   /* ---------------- Byggnadsinformation ---------------- */
-  BM.buildingInfoHTML = function (b, sim) {
+  BM.buildingInfoHTML = function (b, sim, opts) {
     const def = BM.BUILDINGS[b.type];
     const yes = '<span class="ok">[JA]</span>';
     const no = '<span class="bad">[NEJ]</span>';
@@ -850,9 +1048,15 @@
       knowledge();
       if (b.eff != null && b.eff < 0.99 && b.constr === 0 && !def.civic) row('Effektivitet', '<span class="warn">' + Math.round(b.eff * 100) + ' %</span>');
       const full = (def.upkeep || 0) + BM.Upgrades.upkeep(b);
-      const cheaper = sim.civic.upkeep > 0 && def.cat !== 'civic' && (def.kind === 'service' || def.kind === 'edu');
-      const up = cheaper ? BM.Civic.serviceCost(sim, full) : full;
-      row('Driftskostnad', up ? '<span class="bad">' + BM.formatMoney(up) + '/mån</span>' + (cheaper ? ' <span class="ok">(−' + BM.formatDec(sim.civic.upkeep * 100) + ' % av stadshuset)</span>' : '') : '<span class="ok">0 kr</span>');
+      const service = def.cat !== 'civic' && (def.kind === 'service' || def.kind === 'edu');
+      const up = service ? BM.Civic.serviceCost(sim, full) : full;
+      // Stadshuset gör driften billigare, och besluten kan göra den billigare eller dyrare
+      const base = (sim.civicBase && sim.civicBase.upkeep) || 0;
+      const fromDecisions = sim.civic.upkeep - base;
+      const notes = [];
+      if (service && base > 0) notes.push('<span class="ok">−' + BM.formatDec(base * 100) + ' % av stadshuset</span>');
+      if (service && Math.abs(fromDecisions) > 0.001) notes.push('<span class="' + (fromDecisions > 0 ? 'ok' : 'bad') + '">' + (fromDecisions > 0 ? '−' : '+') + BM.formatDec(Math.abs(fromDecisions) * 100) + ' % av beslut</span>');
+      row('Driftskostnad', up ? '<span class="bad">' + BM.formatMoney(up) + '/mån</span>' + (notes.length ? ' (' + notes.join(', ') + ')' : '') : '<span class="ok">0 kr</span>');
     } else if (def.kind === 'treatment') {
       constr();
       row('El', b.powered ? yes : no);
@@ -886,6 +1090,8 @@
       row('Vattentryck', Math.round(wt.pressure * 100) + ' %');
       row('Driftskostnad', '<span class="bad">' + BM.formatMoney(def.upkeep) + '/mån</span>');
     }
+    // Familjerna som bor i huset
+    if (def.kind === 'res' && b.level > 0 && b.occ > 0) rows.push(BM.familyHTML(sim, b, opts));
     // Påbyggnader
     const ups = BM.Upgrades.list(b.type);
     if (ups.length) {

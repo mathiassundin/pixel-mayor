@@ -161,7 +161,7 @@
     let minY = buf.h;
     for (let y = 0; y < buf.h && minY === buf.h; y++)
       for (let x = 0; x < buf.w; x++)
-        if (buf.data[y * buf.w + x] >>> 24 === 255) {
+        if (buf.data[y * buf.w + x] >>> 24 >= 254) {
           minY = y;
           break;
         }

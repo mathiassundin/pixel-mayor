@@ -15,8 +15,9 @@
     largeText: false,
     announceVehicles: true,
     singleKeys: true,
+    dayCycle: 'day', // 'day' = alltid dag, 'auto' = dag och natt växlar, 'evening' = alltid kväll
     lastMapType: 'river',
-    lastSize: 96
+    lastSize: 108
   };
 
   BM.Settings = {

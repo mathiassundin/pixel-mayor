@@ -28,6 +28,9 @@
     merge: { icon: 'layers', severity: 'good', label: 'Sammanslagning' },
     death: { icon: 'candle', severity: 'info', label: 'Dödsfall' },
     land: { icon: 'land', severity: 'good', label: 'Mark' },
+    decision: { icon: 'gavel', severity: 'info', label: 'Beslut' },
+    family: { icon: 'people', severity: 'good', label: 'Familj' },
+    paper: { icon: 'paper', severity: 'info', label: 'Tidningen' },
     info: { icon: 'info', severity: 'info', label: 'Info' }
   };
 

@@ -12,6 +12,8 @@
       this.dialog = app.dialog;
       this.renderer = app.renderer;
       this.traffic = new BM.Traffic();
+      this.walkers = new BM.Pedestrians();
+      this.dayClock = BM.DayCycle.create();
       this.demo = null;
       this.t = 0;
     }
@@ -37,7 +39,11 @@
       });
       this.view.setName(BM.randomCityName());
       this.view.renderMapTypes(BM.C.MAP_TYPES.some((m) => m.id === s.lastMapType) ? s.lastMapType : 'river');
-      this.view.renderSizes(BM.C.MAP_SIZES.some((m) => m.size === s.lastSize) ? s.lastSize : 96);
+      // Storlekar från tidigare versioner motsvarar den närmaste av dagens storlekar
+      const sizes = BM.C.MAP_SIZES;
+      const legacy = BM.C.LEGACY_SIZES.indexOf(s.lastSize);
+      const size = sizes.some((m) => m.size === s.lastSize) ? s.lastSize : legacy >= 0 ? sizes[legacy].size : sizes[1].size;
+      this.view.renderSizes(size);
     }
 
     _buildDemo() {
@@ -45,7 +51,7 @@
       BM.MapGenerator.buildDemoTown(world);
       this.demo = world;
       const st = world.startSector;
-      this.center = { x: st.sx * C.SECTOR + 22, y: st.sy * C.SECTOR + 22 };
+      this.center = { x: st.sx * world.sec + 22, y: st.sy * world.sec + 22 };
     }
 
     show() {
@@ -61,6 +67,7 @@
       r.centerOnTile(this.center.x, this.center.y, false);
       r.setZoom(window.innerWidth > 1400 ? 3 : 2, null, null, false);
       this.traffic.reset();
+      this.walkers.reset();
       this.view.show();
       this.refresh();
       document.getElementById('start-btn').focus({ preventScroll: true });
@@ -80,8 +87,12 @@
       const c = r.tileCenter(this.center.x + 0.5, this.center.y + 0.5);
       r.cam.x = c[0] + Math.sin(this.t * 0.05) * 230;
       r.cam.y = c[1] + Math.sin(this.t * 0.037 + 1) * 90;
-      this.traffic.update(dt * 1.2, dt, this.demo, 900);
-      r.render(dt, { traffic: this.traffic, paused: false, speed: 1 });
+      // Menyns bakgrundsstad följer också inställningen för dygnsrytm
+      BM.DayCycle.advance(this.dayClock, dt, 1, false);
+      const light = BM.DayCycle.light(this.app.settings.data.dayCycle || 'day', this.dayClock, 'summer', r.highContrast);
+      this.traffic.update(dt * 1.2, dt, this.demo, 900, 0, BM.DayCycle.activity(light, 'car'));
+      this.walkers.update(dt * 1.2, dt, this.demo, 900, BM.DayCycle.activity(light, 'walk'));
+      r.render(dt, { traffic: this.traffic, walkers: this.walkers, paused: false, speed: 1, light: light });
     }
 
     /* ======================= Åtgärder ======================= */

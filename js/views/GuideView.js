@@ -89,12 +89,29 @@
           '<p>Amortering och ränta dras automatiskt varje månad. Du kan när som helst betala av resten och slippa framtida ränta.</p>'
       },
       {
+        id: 'mayor',
+        label: 'Beslut, val & tidning',
+        icon: 'gavel',
+        html:
+          '<h4>Borgmästarens beslut</h4><p>Från milstolpen ' + BM.MILESTONES[0].name + ' skickar invånare, företag och föreningar ärenden till dig, ungefär ett var tredje månad. Öppna dem med knappen <strong>Förtroende</strong> under toppraden, eller med F. Varje svar visar vad det kostar och vad det ger: trivsel, utsläpp, brottslighet, efterfrågan på zoner eller ditt förtroende. Vissa beslut får följder långt senare.</p>' +
+          '<ul><li>Svarar du inte inom ' + BM.Decisions.EXPIRE + ' månader blir det som det alltid har varit, och förtroendet sjunker lite.</li>' +
+          '<li>Vissa ärenden handlar om årstider och högtider, som midsommar, lucia och snöoväder. Andra kommer bara när staden har rätt byggnader.</li>' +
+          '<li><strong>Löften:</strong> lovar du till exempel en vårdcentral eller en park måste den byggas i tid. Håller du löftet stiger förtroendet, annars sjunker det mer.</li></ul>' +
+          '<h4>Förtroende och val</h4><p>Förtroendet följer långsamt invånarnas trivsel och påverkas av dina beslut. Val hålls i september vart fjärde år. Får du minst 50 % av rösterna blir du omvald och staden får ett statsbidrag. Förlorar du sitter du kvar, men i minoritet: skatteintäkterna blir 6 % lägre i ett år.</p>' +
+          '<h4>Lokaltidningen</h4><p>Varje månad kommer ett nytt nummer av lokaltidningen (P). Den skriver om bränder, läckor och inbrott, nya byggnader, dina beslut, skatter och ekonomi, och om samma sak händer flera gånger på samma plats märks det i rubrikerna. Varje nummer har också en insändare från en invånare. Klicka på <strong>Visa på kartan</strong> för att se var det hände.</p>' +
+          '<h4>Följ en familj</h4><p>Klicka på ett bostadshus för att se vilka som bor där: vad de heter, var de jobbar och går i skolan och vad de tycker. Bläddra mellan hushållen med pilarna. Med <strong>Följ familjen</strong> får du en notis när något händer, till exempel när ett barn börjar skolan eller flyttar hemifrån, och tidningen skriver om familjen varje månad.</p>'
+      },
+      {
         id: 'season',
-        label: 'Bilar, årstider & tangenter',
+        label: 'Stadsliv, dygn & tangenter',
         icon: 'sun',
         html:
           '<h4>Bilarna</h4><p>Varje bil hör till ett hushåll. Den kör till jobbet, affären, skolan, en fritidsaktivitet eller vänner, står parkerad där en stund och kör sedan hem igen. En del handlar på vägen hem från jobbet. En bubbla visar ärendet när bilen startar och när den är framme. Klicka på en bil för att se vart den ska och vilken väg den tar.</p>' +
           '<p>Det blir fler bilar när staden och vägnätet växer, och färre när fler har nära till en buss. De kortaste sträckorna går invånarna i stället.</p>' +
+          '<h4>Fotgängare</h4><p>Invånarna promenerar på trottoaren till affären, parken, skolan, bussen och grannarna, och en del har med sig hunden. De syns från normal zoom och närmare.</p>' +
+          '<h4>Dygnsrytm</h4><p>Klicka på datumet och vädret i toppraden och välj <strong>Alltid dag</strong> (standard), <strong>Dag och natt växlar</strong> eller <strong>Alltid kväll</strong>. På kvällen tänds gatlyktor, fönster och strålkastare. Hus utan el är mörka. På natten är det färre bilar och fotgängare ute, och sommarnätterna är kortare än vinternätterna. Kartvyerna visas alltid i dagsljus.</p>' +
+          '<h4>Kartvyer</h4><p>Under <strong>Kartvyer</strong> under toppraden finns tre vyer. <strong>Trivsel</strong> (T) färgar husen efter hur nöjda invånarna är. <strong>Utsläpp</strong> (U) visar smog och hus med dålig luft. <strong>Brottslighet</strong> (R) visar var brotten är många och hur långt polisen når. Grönt är bra och rött är dåligt, och en ruta till vänster förklarar färgerna.</p>' +
+          '<h4>Ångra</h4><p>Ctrl+Z eller pilknappen bredvid byggmenyn ångrar det senaste bygget, och du får tillbaka hela kostnaden. Det går att ångra de tio senaste byggena, upp till ' + BM.UNDO_DAYS + ' speldagar efteråt, så länge inget annat har byggts eller rivits på samma plats.</p>' +
           '<h4>Årstider</h4>' +
           '<ul><li><strong>Väder:</strong> det regnar vår, sommar och höst. Snö faller bara i december–februari. Sol och vind påverkar hur mycket solceller och vindkraftverk producerar.</li>' +
           '<li><strong>Snö på vägarna</strong> gör trafik och utryckningar långsammare. Driftdepåns plogbilar röjer vägarna inom sin räckvidd.</li>' +
@@ -108,7 +125,11 @@
             ['1, 2, 3', 'Hastighet'],
             ['+ / −, scroll', 'Zooma'],
             ['V / E', 'Rörvy / el-vy'],
+            ['T / U / R', 'Kartvyer: trivsel, utsläpp, brottslighet'],
             ['Z', 'Visa stadsdelar'],
+            ['F', 'Borgmästarens beslut'],
+            ['P', 'Lokaltidningen'],
+            ['Ctrl + Z', 'Ångra det senaste bygget'],
             ['X / Delete', 'Bulldozer'],
             ['L', 'Köp mark'],
             ['B', 'Budget, skatter och lån'],

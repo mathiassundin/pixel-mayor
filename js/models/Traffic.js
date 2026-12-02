@@ -196,31 +196,7 @@
      * kerb = true när bilen startar vid ett hus, false när den redan är ute på vägen.
      */
     _line(world, path, first, last, kerb) {
-      const S = world.size;
-      const pts = [];
-      const right = (d) => DIRS[(d + 1) % 4];
-      const put = (k, dx, dy) => pts.push({ x: (k % S) + 0.5 + dx, y: ((k / S) | 0) + 0.5 + dy, k: k });
-      // along = avstånd framåt från rutans mitt, i det högra körfältet
-      const lane = (k, d, along) => put(k, DIRS[d][0] * along + right(d)[0] * LANE, DIRS[d][1] * along + right(d)[1] * LANE);
-      if (kerb) lane(path[0], first, -KERB);
-      let a = first;
-      for (let i = 0; i < path.length; i++) {
-        const k = path[i];
-        let b = last;
-        if (i < path.length - 1) {
-          const step = path[i + 1] - k;
-          b = step === 1 ? 0 : step === S ? 1 : step === -1 ? 2 : 3;
-        }
-        if (a === b) lane(k, a, 0);
-        else if ((a + 2) % 4 === b) {
-          // Vändning på stället
-          lane(k, a, 0);
-          lane(k, b, 0);
-        } else put(k, (right(a)[0] + right(b)[0]) * LANE, (right(a)[1] + right(b)[1]) * LANE);
-        a = b;
-      }
-      lane(path[path.length - 1], last, KERB);
-      return pts;
+      return BM.RoadPath.line(world, path, first, last, kerb, LANE, KERB);
     }
 
     /** Ny väg från bilens ruta när vägen är avstängd eller målet är borta. Går det inte kör bilen hem. */
@@ -259,13 +235,15 @@
      * @param {number} dt spelsekunder (0 vid paus)
      * @param {number} realDt verkliga sekunder (för det som ska hinna synas även i hög hastighet)
      */
-    update(dt, realDt, world, population, transitShare) {
+    update(dt, realDt, world, population, transitShare, activity) {
       this._recount -= realDt;
       if (this._recount <= 0) {
         this._refresh(world);
         this._recount = 1.5;
       }
-      const target = this.target(population, transitShare);
+      // Färre bilar ute på kvällen och natten (activity < 1)
+      const base = this.target(population, transitShare);
+      const target = activity == null || activity >= 1 || base === 0 ? base : Math.max(1, Math.round(base * activity));
       if (this._fresh) {
         this._fresh = false;
         this._fill(world, Math.round(target * 0.8));

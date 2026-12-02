@@ -50,7 +50,13 @@
       this.flags = Object.assign({ popMilestones: [], firstResident: false }, meta.flags || {});
 
       this.rnd = BM.RNG((world.seed ^ 0x9e3779b9) + (meta.tick || 0));
+      // Egen slump för tidningen och besluten, så att de inte ändrar resten av simuleringens förlopp
+      this.rnd2 = BM.RNG((world.seed ^ 0x51ed270b) + (meta.tick || 0));
       this.tick = meta.tick || 0;
+      // Borgmästarens beslut och förtroende, lokaltidningen och familjen som spelaren följer
+      this.mayor = BM.Decisions.normalize(meta.mayor);
+      this.paper = BM.Newspaper.normalize(meta.paper);
+      this.follow = BM.Families.normalizeFollow(meta.follow);
 
       this.stats = {
         population: 0,
@@ -77,6 +83,7 @@
 
       this._listeners = {};
       this.netDirty = true;
+      BM.Newspaper.attach(this);
       this.cooldowns = { power: 0, powerShort: 0, water: 0, waterShort: 0, cashLow: 0, health: 0, garbage: 0, crime: 0, school: 0, snow: 0, leak: 0, fault: 0, merge: 0 };
     }
 
@@ -662,16 +669,18 @@
       const S = w.size;
       w.pollution.fill(0);
       const pop = this.stats.population;
+      // Beslut om filter, miljökrav eller fabriker ändrar utsläppen från industri och kraftverk
+      const polFx = Math.max(0, 1 + BM.Decisions.policy(this).pollution);
       for (const b of w.buildings.values()) {
         const def = BM.BUILDINGS[b.type];
         if (b.constr > 0) continue;
         let p = 0;
         let r = 0;
         if (def.growable && def.kind === 'ind' && b.level > 0) {
-          p = BM.levelStats(b).pollution;
+          p = BM.levelStats(b).pollution * polFx;
           r = 5;
         } else if (def.pollution) {
-          p = def.pollution;
+          p = def.pollution * polFx;
           r = def.pollutionRadius || 6;
         } else if (def.growable && def.kind === 'res' && pop > 300 && b.level > 0 && b.cov && (b.cov.garbage || 0) < 0.5) {
           // Utebliven sophämtning ger lokal nedskräpning
@@ -768,6 +777,9 @@
       s.demand.ind = BM.clamp((pop * 0.38 + 25 - indJobs - farmJobs * BM.FARM.indShare - techJobs * BM.TECH.indShare) / (indJobs * 0.5 + 25) + taxAdj(tax.industry) - s.education * 0.25, -1, 1);
       s.demand.tech = BM.Milestones.isUnlocked(this, 'tech') ? BM.clamp(BM.HighTech.demand(this, workers, techJobs) + taxAdj(tax.tech), -1, 1) : -1;
       s.workerRatio = jobs > 0 ? Math.min(1, workers / jobs) : 0;
+      // Borgmästarens beslut kan tillfälligt öka eller minska efterfrågan
+      const pd = BM.Decisions.policy(this).demand;
+      for (const k in pd) if (pd[k] && s.demand[k] > -1) s.demand[k] = BM.clamp(s.demand[k] + pd[k], -1, 1);
     }
 
     /* ======================= Byggnader & tillväxt ======================= */
@@ -815,6 +827,23 @@
       else if (prof === 'suburb') t += 5;
       else if (prof === 'green' && (this.world.greenery(b.x, b.y, 2) >= 3 || (cov.park || 0) > 0.5)) t += 5;
       return BM.clamp(t, 0, 100);
+    }
+
+    /**
+     * Ska tomten vänta på tomten framför sig? En tomt i andra raden, utan egen väg, börjar byggas
+     * först när tomten mellan den och vägen har börjat byggas. Tomter med väg bakom bygger som vanligt.
+     */
+    frontLotFirst(b) {
+      const w = this.world;
+      if (w.roadAdjacent(b.x, b.y, b.w, b.h)) return false;
+      const waits = (x, y) => {
+        if (!w.inB(x, y) || !w.roadAdjacent(x, y, 1, 1)) return false;
+        const o = w.buildingAt(x, y);
+        return !!o && o !== b && o.type === b.type && o.level === 0 && o.constr === 0 && o.powered;
+      };
+      for (let i = 0; i < b.w; i++) if (waits(b.x + i, b.y - 1) || waits(b.x + i, b.y + b.h)) return true;
+      for (let j = 0; j < b.h; j++) if (waits(b.x - 1, b.y + j) || waits(b.x + b.w, b.y + j)) return true;
+      return false;
     }
 
     /** Hur mycket ruiner i närheten sänker trivseln (avtar med avståndet, högst 25). */
@@ -899,7 +928,7 @@
             const eduOk = def.kind !== 'off' || s.education >= 0.1;
             // Butiker, kontor och industri byggs först när någon har flyttat in i staden
             const popOk = def.kind === 'res' || s.population > 0;
-            if (b.powered && dem > 0 && eduOk && popOk && techOk()) start();
+            if (b.powered && dem > 0 && eduOk && popOk && techOk() && !this.frontLotFirst(b)) start();
           } else if (b.level === 1) {
             const popReq = def.kind === 'res' ? 0 : def.kind === 'com' ? 120 : def.kind === 'off' ? 600 : 80;
             if (b.powered && b.watered && b.happy >= 55 && dem > 0.05 && ripe && s.population >= popReq && techOk()) start();
@@ -1026,7 +1055,7 @@
         feeSchool: 0, feeHealth: 0, feeRescue: 0, feeDepot: 0, feeCulture: 0, feeSport: 0, incTransit: 0,
         utilPower: 0, utilWater: 0, utilSewage: 0, utilGarbage: 0,
         upBuild: 0, upService: 0, upCivic: 0, upTransit: 0, upLeisure: 0, upRoads: 0, upBridges: 0, upLines: 0, upPipes: 0,
-        loanAmort: 0, loanInterest: 0
+        loanAmort: 0, loanInterest: 0, incDecisions: 0, upDecisions: 0
       };
       // Hur stor del av underlaget som betalar varje månad, per avgift och taxa
       const use = {};
@@ -1073,9 +1102,13 @@
       const loans = BM.Loans.monthlyCost(this);
       B.loanAmort = loans.amort;
       B.loanInterest = loans.interest;
+      // Avtal och åtaganden från borgmästarens beslut
+      const dm = BM.Decisions.policy(this).monthly;
+      if (dm > 0) B.incDecisions = dm;
+      else B.upDecisions = -dm;
       for (const k in B) B[k] = Math.round(B[k]);
-      const income = B.incRes + B.incCom + B.incOff + B.incInd + B.incTech + B.incFarm + B.feeSchool + B.feeHealth + B.feeRescue + B.feeDepot + B.feeCulture + B.feeSport + B.incTransit + B.utilPower + B.utilWater + B.utilSewage + B.utilGarbage;
-      const expense = B.upBuild + B.upService + B.upCivic + B.upTransit + B.upLeisure + B.upRoads + B.upBridges + B.upLines + B.upPipes + B.loanAmort + B.loanInterest;
+      const income = B.incRes + B.incCom + B.incOff + B.incInd + B.incTech + B.incFarm + B.feeSchool + B.feeHealth + B.feeRescue + B.feeDepot + B.feeCulture + B.feeSport + B.incTransit + B.utilPower + B.utilWater + B.utilSewage + B.utilGarbage + B.incDecisions;
+      const expense = B.upBuild + B.upService + B.upCivic + B.upTransit + B.upLeisure + B.upRoads + B.upBridges + B.upLines + B.upPipes + B.loanAmort + B.loanInterest + B.upDecisions;
       return { income: income, expense: expense, breakdown: B };
     }
 
@@ -1114,6 +1147,10 @@
       }
       BM.Loans.checkCash(this);
       this.emit('payday', m);
+      // Nya ärenden, löften och val, familjen som spelaren följer och månadens tidning
+      BM.Decisions.monthly(this);
+      BM.Families.followMonthly(this);
+      BM.Newspaper.publish(this);
     }
 
     canAfford(cost) {
@@ -1217,6 +1254,9 @@
           loans: BM.Loans.serialize(this.loans),
           people: BM.Population.serialize(this.people),
           growth: BM.Growth.serialize(this.growth),
+          mayor: BM.Decisions.serialize(this.mayor),
+          paper: BM.Newspaper.serialize(this.paper),
+          follow: this.follow ? JSON.parse(JSON.stringify(this.follow)) : null,
           stats: { population: Math.round(this.stats.population), happiness: Math.round(this.stats.happiness), education: Math.round(this.stats.education * 100) },
           tick: this.tick,
           grid: {
@@ -1332,6 +1372,9 @@
         loans: data.loans,
         people: data.people,
         growth: data.growth || {},
+        mayor: data.mayor,
+        paper: data.paper,
+        follow: data.follow,
         tick: data.tick
       });
       // Zoner utan stadsdel (från äldre sparfiler) rensas

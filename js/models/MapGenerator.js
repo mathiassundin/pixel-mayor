@@ -21,7 +21,7 @@
 
   function genRiver(world, rnd, noise, st) {
     const N = world.size;
-    const cx0 = st.sx * C.SECTOR + 16;
+    const cx0 = world.sectorCenter(st.sx, st.sy).x;
     const phase = rnd() * Math.PI * 2;
     const amp = 5 + N * 0.04;
     for (let y = 0; y < N; y++) {
@@ -64,9 +64,10 @@
     const N = world.size;
     const count = Math.max(3, Math.round((N * N) / 1100));
     // En garanterad damm i startsektorn
-    const sx0 = st.sx * C.SECTOR;
-    const sy0 = st.sy * C.SECTOR;
-    pond(world, sx0 + 8 + Math.floor(rnd() * 16), sy0 + 6 + Math.floor(rnd() * 6), 2.6 + rnd() * 1.2, noise);
+    const S = world.sec;
+    const sx0 = st.sx * S;
+    const sy0 = st.sy * S;
+    pond(world, sx0 + Math.round(S / 4) + Math.floor(rnd() * Math.round(S / 2)), sy0 + Math.round(S * 0.19) + Math.floor(rnd() * Math.round(S * 0.19)), 2.6 + rnd() * 1.2, noise);
     for (let k = 0; k < count; k++) {
       pond(world, 3 + Math.floor(rnd() * (N - 6)), 3 + Math.floor(rnd() * (N - 6)), 1.8 + rnd() * 2.8, noise);
     }
@@ -75,15 +76,17 @@
 
   function genArchipelago(world, rnd, noise, st) {
     const N = world.size;
-    const scx = st.sx * C.SECTOR + 16;
-    const scy = st.sy * C.SECTOR + 16;
+    const sc = world.sectorCenter(st.sx, st.sy);
+    const scx = sc.x;
+    const scy = sc.y;
+    const island = 15 * (world.sec / 32);
     for (let y = 0; y < N; y++) {
       for (let x = 0; x < N; x++) {
         let f = noise.fbm(x * 0.055, y * 0.055, 5);
         const edge = Math.min(x, y, N - 1 - x, N - 1 - y) / (N * 0.12);
         f -= (1 - Math.min(1, edge)) * 0.28;
         const ds = Math.hypot(x - scx, y - scy);
-        f += Math.max(0, 1 - ds / 15) * 0.34;
+        f += Math.max(0, 1 - ds / island) * 0.34;
         // Kanaler som skär genom öarna
         const ch = Math.abs(noise.value(x * 0.045 + 31, y * 0.045 + 17) - 0.5);
         if (ch < 0.035 && ds > 9) f -= 0.25;
@@ -96,7 +99,7 @@
 
   function genCoast(world, rnd, noise, st) {
     const N = world.size;
-    const base = st.sx * C.SECTOR + 21;
+    const base = st.sx * world.sec + Math.round(world.sec * 0.66);
     for (let y = 0; y < N; y++) {
       const coastX = base + (noise.value(y * 0.06, 7.7) - 0.5) * 9 + Math.sin(y * 0.11) * 2;
       for (let x = 0; x < N; x++) {
@@ -149,10 +152,10 @@
 
   /** Rensa kantrutor runt startsektorns mitt så spelaren får en bra början. */
   function clearStartArea(world, st) {
-    const cx = st.sx * C.SECTOR + 16;
-    const cy = st.sy * C.SECTOR + 16;
-    for (let y = cy - 5; y <= cy + 5; y++) {
-      for (let x = cx - 5; x <= cx + 5; x++) {
+    const c = world.sectorCenter(st.sx, st.sy);
+    const r = Math.round(world.sec * 0.16);
+    for (let y = c.y - r; y <= c.y + r; y++) {
+      for (let x = c.x - r; x <= c.x + r; x++) {
         if (!world.inB(x, y)) continue;
         const i = world.idx(x, y);
         if (world.terrain[i] === T.FOREST) {
@@ -194,8 +197,8 @@
       world.sectors.fill(1);
       const N = world.size;
       const st = world.startSector;
-      const ox = st.sx * C.SECTOR;
-      const oy = st.sy * C.SECTOR;
+      const ox = st.sx * world.sec;
+      const oy = st.sy * world.sec;
       const rows = [8, 15, 22, 29, 36].map((v) => oy + v);
       const cols = [3, 10, 25, 32, 39, 46].map((v) => ox + v);
       const roadType = (k) => (k === 2 ? 3 : 2);

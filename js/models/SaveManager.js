@@ -155,7 +155,7 @@
       if (obj.saveVersion < 1) return fail('Okänd sparfilsversion.');
       const city = obj.city;
       if (!city || typeof city.name !== 'string') return fail('Stadens namn saknas.');
-      if (!C.MAP_SIZES.some((s) => s.size === city.size)) return fail('Ogiltig kartstorlek i sparfilen.');
+      if (!C.MAP_SIZES.some((s) => s.size === city.size) && C.LEGACY_SIZES.indexOf(city.size) < 0) return fail('Ogiltig kartstorlek i sparfilen.');
       if (!C.MAP_TYPES.some((m) => m.id === city.mapType)) return fail('Okänd karttyp i sparfilen.');
       if (typeof obj.cash !== 'number' || !isFinite(obj.cash)) return fail('Kassan i sparfilen är ogiltig.');
       if (!obj.date || typeof obj.date.month !== 'number' || typeof obj.date.year !== 'number') return fail('Speldatum saknas.');

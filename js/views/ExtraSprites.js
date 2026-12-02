@@ -506,8 +506,8 @@
     // Glasfasad där bassängen syns
     const glassL = (s, t, len, H, px, py, side) => {
       if (t < 1.2 || t > H - 1.2 || Math.floor(s) % 6 === 0 || Math.floor(t) === 7) return Px.col('#e8ecef', L[side]);
-      if (t < 4.5) return Px.col(H2(px, py, 61) < 0.18 ? '#bfe6ff' : '#2f9be0', L[side]);
-      return Px.col((Math.floor(s + t) % 9 === 0) ? '#e4f4ff' : '#8cc6e6', L[side]);
+      if (t < 4.5) return Px.glass(Px.col(H2(px, py, 61) < 0.18 ? '#bfe6ff' : '#2f9be0', L[side]));
+      return Px.glass(Px.col((Math.floor(s + t) % 9 === 0) ? '#e4f4ff' : '#8cc6e6', L[side]));
     };
     const wr = W({ base: '#e8ecef', windows: { rows: [4, 9], w: 4, h: 3, gap: 3, margin: 2 }, band: { z: 12, h: 2.5, color: '#1f8fd0', text: true }, door: { at: 'mid', w: 4, h: 5, color: '#2a5a8a', side: 'R' } });
     sp.box(0.1, 0.1, 1.55, 1.75, 0, 15, { left: glassL, right: wr });

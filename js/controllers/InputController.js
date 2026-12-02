@@ -200,6 +200,11 @@
         g.save(true);
         return;
       }
+      if ((e.ctrlKey || e.metaKey) && code === 'KeyZ' && !e.shiftKey) {
+        e.preventDefault();
+        g.undo();
+        return;
+      }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       // WCAG 2.1.4: kortkommandon med en tangent kan begränsas till när kartan har fokus
       const single = /^Key[A-Z]$/.test(code) || /^Digit[0-9]$/.test(code) || code === 'Space' || e.key === '?';
@@ -260,6 +265,21 @@
           break;
         case 'KeyZ':
           g.toggleDistrictView();
+          break;
+        case 'KeyT':
+          g.toggleView('happy');
+          break;
+        case 'KeyU':
+          g.toggleView('pollution');
+          break;
+        case 'KeyR':
+          g.toggleView('crime');
+          break;
+        case 'KeyF':
+          g.openDecisions();
+          break;
+        case 'KeyP':
+          g.openPaper();
           break;
         case 'KeyI':
           g.announceStatus();

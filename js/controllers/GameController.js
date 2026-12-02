@@ -15,6 +15,11 @@
       this.sim = null;
       this.slot = -1;
       this.traffic = new BM.Traffic();
+      this.walkers = new BM.Pedestrians();
+      this.undoStack = new BM.UndoStack();
+      this.dayClock = BM.DayCycle.create();
+      this.light = BM.DayCycle.light('day');
+      this.famIndex = {}; // vilken familj som visas i varje hus: byggnadens id -> index
       this.tools = new BM.ToolController(this);
       this.input = new BM.InputController(this, this.renderer.canvas);
       this.viewMode = 'normal';
@@ -29,6 +34,8 @@
       this.budget = new BM.BudgetView(this);
       this.citizens = new BM.CitizensView(this);
       this.guide = new BM.GuideView(this);
+      this.decisionsView = new BM.DecisionsView(this);
+      this.paperView = new BM.NewspaperView(this);
     }
 
     init() {
@@ -70,7 +77,17 @@
           else if (action === 'upgrade') {
             const [bid, key] = id.split(':');
             this.startUpgrade(+bid, key);
-          }
+          } else this.familyAction(action, id);
+        },
+        onPaper: () => this.openPaper(),
+        onDecisions: () => this.openDecisions(),
+        onMapView: (mode) => this.toggleView(mode),
+        dayCycle: () => this.settings.data.dayCycle || 'day',
+        onDayCycle: (mode) => {
+          this.settings.set('dayCycle', mode);
+          this.app.sound.click();
+          const m = BM.DayCycle.MODES.find((x) => x.id === mode);
+          if (m) this.hud.announce('Dygnsrytm: ' + m.name);
         },
         onUpgradeHover: (key, announce) => this.previewUpgrade(key, announce),
         onTool: (id) => {
@@ -78,6 +95,7 @@
           if (this.tools.tool) this.renderer.canvas.focus({ preventScroll: true });
         },
         onCategory: (cat) => this.onCategory(cat),
+        onUndo: () => this.undo(),
         lockReason: (id) => (this.sim ? this.tools.lockReason(id) : null),
         onBudget: () => this.budget.open(),
         onMilestones: () => this.openMilestones(),
@@ -100,8 +118,8 @@
       sim.notify('info', 'Tips: Dra vattenrör i den underjordiska vyn (V) och anslut vattenpumpar vid vattnet. Byggnader får vatten inom 2 rutor från ett rör.');
       sim.notify('info', 'Nå milstolpen Byalag (150 invånare) för att låsa upp skolor, service, mer mark och Borgmästarens hus. Se Milstolpar (K).');
       this._begin(sim, slot, null);
-      const st = world.startSector;
-      this.renderer.centerOnTile(st.sx * C.SECTOR + 16, st.sy * C.SECTOR + 16, false);
+      const sc = world.sectorCenter(world.startSector.sx, world.startSector.sy);
+      this.renderer.centerOnTile(sc.x, sc.y, false);
       this.renderer.setZoom(2, null, null, false);
       this.save(false, true);
     }
@@ -116,8 +134,8 @@
       }
       this._begin(sim, slot, data.camera);
       if (!data.camera) {
-        const st = sim.world.startSector;
-        this.renderer.centerOnTile(st.sx * C.SECTOR + 16, st.sy * C.SECTOR + 16, false);
+        const sc = sim.world.sectorCenter(sim.world.startSector.sx, sim.world.startSector.sy);
+        this.renderer.centerOnTile(sc.x, sc.y, false);
       }
       this.hud.toast('Välkommen tillbaka till ' + sim.cityName + '!');
       return true;
@@ -137,6 +155,10 @@
       this.viewMode = 'normal';
       this.autoPipeView = false;
       this.traffic.reset();
+      this.walkers.reset();
+      this.undoStack.clear();
+      this.dayClock = BM.DayCycle.create();
+      this.famIndex = {};
       sim.fleet.reset();
       this.tools.tool = null;
       this.tools.drag = null;
@@ -174,6 +196,16 @@
         this.showMilestoneReached(m);
       });
       sim.on('onboarding', (o) => this.showOnboarding(o));
+      // Borgmästarens beslut och lokaltidningen
+      sim.on('decision', () => {
+        this.hud.toast('Nytt ärende på borgmästarens bord.', { label: 'Svara (F)', onClick: () => this.openDecisions() });
+      });
+      sim.on('election', (res) => this.showElection(res));
+      sim.on('paper', (ed) => {
+        // Vanliga månader syns bara på tidningsknappen
+        if (!ed.big) return;
+        this.hud.toast('Nytt nummer av ' + BM.Newspaper.title(sim) + ': ' + (ed.articles[0] ? ed.articles[0].h : 'månadens nyheter') + '.', { label: 'Läs (P)', onClick: () => this.openPaper() });
+      });
       sim.on('merged', (b) => {
         this.renderer.spawnSparkle(b.x + b.w / 2, b.y + b.h / 2);
         if (this.selectedId != null && !sim.world.buildings.get(this.selectedId)) this.clearSelection();
@@ -285,14 +317,20 @@
       }
       this.input.update(dt);
       const gameDt = sim.paused ? 0 : dt * sim.speed;
-      this.traffic.update(gameDt, dt, sim.world, sim.stats.population, (sim.stats.coverage && sim.stats.coverage.transit) || 0);
+      // Dygnsrytm: väljs i menyn under datum och väder i toppraden. Standard är alltid dag.
+      const mode = this.settings.data.dayCycle || 'day';
+      BM.DayCycle.advance(this.dayClock, dt, sim.speed, sim.paused);
+      this.light = BM.DayCycle.light(mode, this.dayClock, sim.season.id, this.renderer.highContrast);
+      this.hud.dayLight = mode === 'day' ? null : this.light;
+      this.traffic.update(gameDt, dt, sim.world, sim.stats.population, (sim.stats.coverage && sim.stats.coverage.transit) || 0, BM.DayCycle.activity(this.light, 'car'));
+      this.walkers.update(gameDt, dt, sim.world, sim.stats.population, BM.DayCycle.activity(this.light, 'walk'));
       // Årstid, väder och fordon (fordonen interpoleras mellan de fasta logiska stegen)
       this.renderer.setSeasonState(BM.Weather.visual(sim));
       this.renderer.setCalendarSeason(sim.season.id);
       this.renderer.weather = sim.weather;
       this._lastWx = sim.weather.current;
       const alpha = sim.paused ? 1 : BM.clamp(this.acc / step, 0, 1);
-      this.renderer.render(dt, { traffic: this.traffic, fleet: sim.fleet, events: sim.events, alpha: alpha, paused: sim.paused, speed: sim.speed });
+      this.renderer.render(dt, { traffic: this.traffic, walkers: this.walkers, fleet: sim.fleet, events: sim.events, alpha: alpha, paused: sim.paused, speed: sim.speed, light: this.light });
 
       this.hudTimer -= dt;
       if (this.hudTimer <= 0) {
@@ -309,10 +347,11 @@
     refreshHud() {
       if (!this.sim) return;
       this.hud.update(this.sim);
+      this.hud.setUndo(this.undoStack.top(this.sim));
       if (this.selectedId != null) {
         const b = this.sim.world.buildings.get(this.selectedId);
         if (b) {
-          const info = BM.buildingInfoHTML(b, this.sim);
+          const info = BM.buildingInfoHTML(b, this.sim, this._infoOpts(b));
           document.getElementById('info-title').textContent = info.title;
           this.hud.updateInfoBody(info.html);
           // Siffrorna i förhandsvisningen följer staden dag för dag
@@ -348,7 +387,51 @@
             '<div class="irow"><span class="ik">Förbrukning</span><span class="iv ' + (p.demand > p.supply ? 'bad' : '') + '">' + p.demand.toFixed(1) + ' MW</span></div>' +
             '<div class="irow"><span class="ik">Strömlösa</span><span class="iv ' + (p.unpowered ? 'bad' : 'ok') + '">' + p.unpowered + ' byggnader</span></div>'
         );
+      } else if (this.viewMode === 'happy' || this.viewMode === 'pollution' || this.viewMode === 'crime') {
+        const v = this._overlayStats(this.viewMode);
+        this.hud.showNet(v.title, v.html);
       } else this.hud.hideNet();
+    }
+
+    /** Sammanfattning och teckenförklaring för kartvyerna trivsel, utsläpp och brottslighet. */
+    _overlayStats(mode) {
+      const sim = this.sim;
+      const w = sim.world;
+      const row = (k, v, cls) => '<div class="irow"><span class="ik">' + k + '</span><span class="iv ' + (cls || '') + '">' + v + '</span></div>';
+      const legend = (items) => '<ul class="ov-legend">' + items.map((it) => '<li><span class="ov-sw" style="background:' + it[0] + '"></span>' + it[1] + '</li>').join('') + '</ul>';
+      const G = ['#2fa84f', '#e9d23c', '#d83a2e'];
+      let homes = 0;
+      let people = 0;
+      let bad = 0;
+      let mid = 0;
+      for (const b of w.buildings.values()) {
+        const def = BM.BUILDINGS[b.type];
+        if (def.kind !== 'res' || b.level === 0 || !b.occ) continue;
+        homes++;
+        people += b.occ;
+        const v = mode === 'happy' ? (b.happy < 40 ? 2 : b.happy < 60 ? 1 : 0) : mode === 'crime' ? ((b.crime || 0) >= 0.1 ? 2 : (b.crime || 0) >= 0.05 ? 1 : 0) : (w.pollution[w.idx(b.x, b.y)] || 0) >= 0.45 ? 2 : (w.pollution[w.idx(b.x, b.y)] || 0) >= 0.15 ? 1 : 0;
+        if (v === 2) bad += b.occ;
+        else if (v === 1) mid += b.occ;
+      }
+      const share = (n) => (people ? Math.round((n / people) * 100) : 0) + ' %';
+      const s = sim.stats;
+      if (mode === 'happy') {
+        return {
+          title: 'Trivsel',
+          html: legend([[G[0], 'Trivs bra (60 % och mer)'], [G[1], 'Okej (40–60 %)'], [G[2], 'Missnöjda (under 40 %)']]) + row('Snitt i staden', Math.round(s.happiness || 0) + ' %') + row('Invånare som är missnöjda', share(bad), bad ? 'bad' : 'ok') + '<p class="muted small">Klicka på ett hus för att se vad som saknas där.</p>'
+        };
+      }
+      if (mode === 'crime') {
+        const on = BM.Milestones.isUnlocked(sim, 'police_s');
+        return {
+          title: 'Brottslighet',
+          html: legend([[G[0], 'Låg'], [G[1], 'Måttlig'], [G[2], 'Hög']]) + (on ? row('Bor där brottsligheten är hög', share(bad), bad ? 'bad' : 'ok') + row('Polisens täckning', Math.round(((s.coverage || {}).police || 0) * 100) + ' %') + '<p class="muted small">Cirklarna visar polisstationernas räckvidd. Fler jobb och fler poliser minskar brotten.</p>' : '<p class="muted small">Brott förekommer från milstolpen ' + BM.esc(BM.MILESTONES[0].name) + '.</p>')
+        };
+      }
+      return {
+        title: 'Utsläpp',
+        html: legend([[G[0], 'Ren luft'], [G[1], 'Måttligt förorenad'], [G[2], 'Förorenad']]) + row('Bor i förorenad luft', share(bad), bad ? 'bad' : 'ok') + row('Bor i måttligt förorenad luft', share(mid), mid ? 'warn' : 'ok') + '<p class="muted small">Bruna fält är smog från industri och kraftverk. Reningsverk, grönska och avstånd hjälper.</p>'
+      };
     }
 
     refreshToolbar() {
@@ -400,6 +483,27 @@
       }
     }
 
+    /* ======================= Ångra ======================= */
+    /** Ångrar det senaste bygget (Ctrl+Z) och betalar tillbaka hela kostnaden. */
+    undo() {
+      if (!this.sim) return;
+      const res = this.undoStack.undo(this.sim);
+      if (!res.ok) {
+        this.sound.error();
+        this.hud.toast(res.reason);
+        this.hud.announce(res.reason, true);
+        this.refreshHud();
+        return;
+      }
+      if (this.selectedId != null && !this.sim.world.buildings.get(this.selectedId)) this.clearSelection();
+      this.sound.demolish();
+      const text = 'Ångrat: ' + res.entry.label + '.' + (res.refund ? ' Du fick tillbaka ' + BM.formatMoney(res.refund) + '.' : '');
+      this.hud.toast(text);
+      this.hud.announce(text);
+      if (this.tools.lastHover) this.tools.hover(this.tools.lastHover, this.tools.pointer);
+      this.refreshHud();
+    }
+
     /* ======================= Tid & ljud ======================= */
     togglePause() {
       this.sim.paused = !this.sim.paused;
@@ -444,7 +548,14 @@
       if (next !== 'pipes' && this.tools.tool === 'pipe') this.tools.select(null);
       this.setView(next, false);
       this.sound.toggle(next !== 'normal');
-      const names = { pipes: 'Underjordisk vy aktiverad. Byggnader visas som silhuetter och rör syns.', power: 'El-vy aktiverad. Strömlösa byggnader markeras med rött.', normal: 'Normal vy.' };
+      const names = {
+        pipes: 'Underjordisk vy aktiverad. Byggnader visas som silhuetter och rör syns.',
+        power: 'El-vy aktiverad. Strömlösa byggnader markeras med rött.',
+        happy: 'Kartvy trivsel. Husen är gröna där invånarna trivs och röda där de är missnöjda.',
+        pollution: 'Kartvy utsläpp. Bruna fält visar smog, och husen är röda där luften är förorenad.',
+        crime: 'Kartvy brottslighet. Husen är röda där brottsligheten är hög. Polisens räckvidd visas som cirklar.',
+        normal: 'Normal vy.'
+      };
       this.hud.announce(names[next]);
     }
 
@@ -567,7 +678,10 @@
       this.renderer.selectedCar = null;
       this.selectedId = b.id;
       this.renderer.selectedId = b.id;
-      const info = BM.buildingInfoHTML(b, this.sim);
+      // Den familj som spelaren följer visas först i sitt hus
+      const f = this.sim.follow;
+      if (f && f.x === b.x && f.y === b.y && this.famIndex[b.id] == null) this.famIndex[b.id] = f.i;
+      const info = BM.buildingInfoHTML(b, this.sim, this._infoOpts(b));
       this.hud.showInfo(info.title, info.html);
       this.hud.announce(info.title + ' markerad. Informationsrutan visas.');
     }
@@ -614,6 +728,14 @@
     }
 
     escape() {
+      if (!document.getElementById('mapview-menu').hidden) {
+        this.hud.toggleMapMenu(false);
+        return;
+      }
+      if (!document.getElementById('day-menu').hidden) {
+        this.hud.toggleDayMenu(false);
+        return;
+      }
       if (this.hud.notifOpen) {
         this.toggleNotifications(false);
         return;
@@ -723,6 +845,12 @@
       const it = this.sim.notifications.items.find((i) => i.id === id);
       if (!it) return;
       it.read = true;
+      // Ärenden och tidningen öppnas direkt
+      if (it.type === 'decision' && this.sim.mayor.pending) {
+        this.hud.renderNotifications(this.sim.notifications);
+        this.openDecisions();
+        return;
+      }
       if (it.x != null && it.y != null) {
         this.renderer.centerOnTile(it.x, it.y, true);
         this.cursor = { x: it.x, y: it.y };
@@ -736,6 +864,117 @@
       const btn = document.querySelector('#notif-list [data-nid="' + id + '"]');
       if (btn) btn.focus();
       this.refreshHud();
+    }
+
+    /* ======================= Familjer ======================= */
+    /** Vad som skickas med till husets inforuta: vilken familj som visas och en bil från huset. */
+    _infoOpts(b) {
+      const car = this.traffic.cars.find((c) => c.home.x === b.x && c.home.y === b.y && c.state !== 'inside' && !c.done);
+      return { fam: this.famIndex[b.id] || 0, car: car || null };
+    }
+
+    /** Knappar i familjedelen av inforutan. */
+    familyAction(action, id) {
+      const b = this.selectedId != null ? this.sim.world.buildings.get(this.selectedId) : null;
+      if (action === 'goto') {
+        const [x, y] = id.split(',').map(Number);
+        this.showPlace(x, y);
+        return;
+      }
+      if (action === 'car') {
+        const car = this.traffic.cars.find((c) => c.id === +id);
+        if (car && !car.done) this.selectCar(car);
+        return;
+      }
+      if (!b) return;
+      if (action === 'fam') {
+        const n = BM.Families.count(b);
+        if (!n) return;
+        this.famIndex[b.id] = (((this.famIndex[b.id] || 0) + +id) % n + n) % n;
+        const fam = BM.Families.get(this.sim, b, this.famIndex[b.id]);
+        this.refreshHud();
+        if (fam) this.hud.announce(fam.name + ', hushåll ' + (fam.index + 1) + ' av ' + n + '.');
+        const btn = document.querySelector('#info-body [data-action="fam"][data-id="' + id + '"]');
+        if (btn) btn.focus();
+      } else if (action === 'follow') {
+        const fam = BM.Families.follow(this.sim, b, +id);
+        if (fam) {
+          const text = 'Du följer nu ' + fam.name + '. Du får en notis när något händer i familjen, och tidningen skriver om dem varje månad.';
+          this.hud.toast(text);
+          this.hud.announce(text);
+          this.sound.notify();
+        }
+        this.refreshHud();
+      } else if (action === 'unfollow') {
+        const name = this.sim.follow ? this.sim.follow.name : 'familjen';
+        BM.Families.unfollow(this.sim);
+        this.hud.toast('Du följer inte längre ' + name + '.');
+        this.refreshHud();
+      }
+    }
+
+    /** Visar en plats på kartan och markerar byggnaden där. */
+    showPlace(x, y) {
+      const w = this.sim.world;
+      if (!w.inB(x, y)) return;
+      this.renderer.centerOnTile(x, y, true);
+      this.cursor = { x: x, y: y };
+      this.renderer.cursor = this.cursor;
+      this.renderer.showCursor = true;
+      const b = w.buildingAt(x, y);
+      if (b) this.select(b);
+      this.hud.announce('Kameran visar platsen' + (b ? ': ' + BM.buildingName(b) : '') + '.');
+    }
+
+    /* ======================= Beslut och lokaltidningen ======================= */
+    openDecisions() {
+      if (!this.sim) return;
+      if (this.dialog.isOpen) this.dialog.close(null);
+      const st = this.sim.mayor;
+      this.hud.announce(st.pending ? 'Borgmästarens beslut. Ett ärende väntar på svar.' : 'Borgmästarens beslut.');
+      this.decisionsView.open();
+    }
+
+    /** Svarar på ärendet i beslutsfönstret. */
+    decide(i) {
+      const sim = this.sim;
+      const res = BM.Decisions.choose(sim, i);
+      if (this.dialog.isOpen) this.dialog.close(null);
+      if (!res) return;
+      this.sound.build();
+      const text = 'Beslut: ' + res.label + '. ' + sim.cityName + '-borna får läsa om det i tidningen.';
+      this.hud.toast(text);
+      this.hud.announce(text);
+      this.refreshHud();
+    }
+
+    openPaper() {
+      if (!this.sim) return;
+      if (this.dialog.isOpen) this.dialog.close(null);
+      this.hud.announce(BM.Newspaper.title(this.sim) + ' är öppen.');
+      this.paperView.open();
+    }
+
+    /** Valet är avgjort: spelet pausas och resultatet visas. */
+    showElection(res) {
+      const sim = this.sim;
+      const wasPaused = this._autoPause();
+      const esc = BM.esc;
+      let html = '<div class="ms-reached election ' + (res.won ? 'won' : 'lost') + '"><p class="ms-reached-lead">' + BM.iconImg('ballot', '', 3) + '<span>';
+      html += res.won ? 'Grattis! Du har blivit omvald som borgmästare i ' + esc(sim.cityName) + ' med <strong>' + res.share + ' %</strong> av rösterna.' : 'Oppositionen vann valet. Du fick <strong>' + res.share + ' %</strong> av rösterna.';
+      html += '</span></p><div class="vote-bar" role="img" aria-label="Du fick ' + res.share + ' procent av rösterna"><span style="width:' + res.share + '%"></span><em>50 %</em></div><ul class="ms-perks">';
+      if (res.won) {
+        html += '<li>' + BM.iconImg('money') + '<span>Statsbidrag <strong class="gold">' + BM.formatMoney(res.grant || 0) + '</strong> har betalats ut.</span></li>';
+        html += '<li>' + BM.iconImg('smile') + '<span>Valvakan höjer trivseln i fyra månader. Mandatperiod ' + sim.mayor.term + ' börjar nu.</span></li>';
+      } else {
+        html += '<li>' + BM.iconImg('coin') + '<span>Du sitter kvar som borgmästare, men i minoritet. Oppositionen sänker skatteuttaget, så skatteintäkterna blir 6 % lägre i ett år.</span></li>';
+        html += '<li>' + BM.iconImg('ballot') + '<span>Bygg upp förtroendet igen till nästa val: håll dina löften, svara på ärendena och se till att invånarna trivs.</span></li>';
+      }
+      html += '</ul><p class="muted">Spelet är pausat medan du läser.</p></div>';
+      this.hud.announce((res.won ? 'Du blev omvald med ' : 'Oppositionen vann valet. Du fick ') + res.share + ' procent av rösterna. Spelet är pausat.');
+      this.dialog.open({ title: res.won ? 'Omvald!' : 'Valförlust', html: html, wide: true, actions: [{ label: 'Fortsätt spela', kind: 'primary', value: 'play' }] }).then((r) => {
+        if (r === 'play' && !wasPaused && sim === this.sim && sim.paused) this.togglePause();
+      });
     }
 
     /* ======================= Ekonomi ======================= */

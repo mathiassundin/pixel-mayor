@@ -21,7 +21,9 @@
       this.farm = new Uint8Array(this.n); // jordbruk: 0 = inget, 1 = utmålat, 2 och uppåt = gröda (se BM.CROPS)
       this.bldg = new Int32Array(this.n).fill(-1);
 
-      this.sps = Math.max(1, Math.floor(size / C.SECTOR));
+      // Sektorer per kartsida och sektorns sida i rutor. Kartor från äldre versioner har sektorer på 32 rutor.
+      this.sps = Math.max(1, Math.round(size / C.SECTOR));
+      this.sec = size / this.sps;
       this.sectors = new Uint8Array(this.sps * this.sps);
       this.startSector = { sx: 0, sy: 0 };
 
@@ -41,6 +43,8 @@
       this.fault = new Uint8Array(this.n); // el-fel på kraftledningen på rutan
 
       this._listeners = [];
+      // Ändringslogg medan ett bygge pågår (se BM.Undo). null när ingen logg förs.
+      this.journal = null;
     }
 
     idx(x, y) {
@@ -60,10 +64,21 @@
       for (let i = 0; i < this._listeners.length; i++) this._listeners[i](x, y, layer);
     }
 
+    /* ---------- Ändringslogg för ångra ---------- */
+    /** Allt som ett bygge kan ändra på en ruta. */
+    tileState(k) {
+      return { terrain: this.terrain[k], trees: this.trees[k], road: this.road[k], powerLine: this.powerLine[k], pipe: this.pipe[k], farm: this.farm[k], zone: this.zone[k], roadSnow: this.roadSnow[k], bldg: this.bldg[k] };
+    }
+    /** Sparar hur rutan såg ut innan bygget ändrade den första gången. */
+    _j(k) {
+      const j = this.journal;
+      if (j && !j.tiles.has(k)) j.tiles.set(k, this.tileState(k));
+    }
+
     /* ---------- Sektorer ---------- */
     sectorIndex(x, y) {
-      const sx = Math.min(this.sps - 1, Math.floor(x / C.SECTOR));
-      const sy = Math.min(this.sps - 1, Math.floor(y / C.SECTOR));
+      const sx = Math.min(this.sps - 1, Math.floor(x / this.sec));
+      const sy = Math.min(this.sps - 1, Math.floor(y / this.sec));
       return sy * this.sps + sx;
     }
     isOwned(x, y) {
@@ -93,7 +108,16 @@
     }
     buySector(sx, sy) {
       this.sectors[sy * this.sps + sx] = 1;
-      this._changed(sx * C.SECTOR, sy * C.SECTOR, 'sector');
+      this._changed(sx * this.sec, sy * this.sec, 'sector');
+    }
+
+    /** Sektorn som en ruta ligger i. */
+    sectorOf(x, y) {
+      return { sx: Math.min(this.sps - 1, Math.floor(x / this.sec)), sy: Math.min(this.sps - 1, Math.floor(y / this.sec)) };
+    }
+    /** Mittrutan i en sektor. */
+    sectorCenter(sx, sy) {
+      return { x: sx * this.sec + Math.floor(this.sec / 2), y: sy * this.sec + Math.floor(this.sec / 2) };
     }
 
     /* ---------- Terräng och lager ---------- */
@@ -111,6 +135,7 @@
     }
     setRoad(x, y, v) {
       const i = this.idx(x, y);
+      this._j(i);
       this.road[i] = v;
       if (!v) this.roadSnow[i] = 0;
       if (v) {
@@ -121,12 +146,14 @@
     }
     setPowerLine(x, y, v) {
       const i = this.idx(x, y);
+      this._j(i);
       this.powerLine[i] = v;
       if (!v) this.fault[i] = 0;
       if (v) this.trees[i] = 0;
       this._changed(x, y, 'power');
     }
     setPipe(x, y, v) {
+      this._j(this.idx(x, y));
       this.pipe[this.idx(x, y)] = v;
       if (!v) this.leak[this.idx(x, y)] = 0;
       this._changed(x, y, 'pipe');
@@ -135,6 +162,7 @@
     setFarm(x, y, v) {
       const i = this.idx(x, y);
       if (this.farm[i] === v) return false;
+      this._j(i);
       this.farm[i] = v;
       if (v) {
         this.trees[i] = 0;
@@ -147,6 +175,7 @@
     setZone(x, y, v) {
       const i = this.idx(x, y);
       if (this.zone[i] === v) return false;
+      this._j(i);
       this.zone[i] = v;
       this._changed(x, y, 'zone');
       return true;
@@ -184,6 +213,7 @@
     clearTrees(x, y) {
       const i = this.idx(x, y);
       if (this.trees[i]) {
+        this._j(i);
         this.trees[i] = 0;
         if (this.terrain[i] === T.FOREST) this.terrain[i] = T.GRASS;
         this._changed(x, y, 'terrain');
@@ -235,6 +265,10 @@
       if (b.w !== b.h) b.flip = b.h > b.w;
       else b.flip = o.flip != null ? !!o.flip : this.facingFlip(def, x, y);
       if (b.id >= this.nextId) this.nextId = b.id + 1;
+      if (this.journal) {
+        for (let j = 0; j < b.h; j++) for (let i = 0; i < b.w; i++) this._j(this.idx(x + i, y + j));
+        this.journal.added.push(b.id);
+      }
       this.buildings.set(b.id, b);
       if (def.unique) this.uniques[type] = b.id;
       for (let j = 0; j < b.h; j++) {
@@ -264,6 +298,14 @@
     removeBuilding(id) {
       const b = this.buildings.get(id);
       if (!b) return null;
+      const j = this.journal;
+      if (j) {
+        for (let yy = 0; yy < b.h; yy++) for (let xx = 0; xx < b.w; xx++) this._j(this.idx(b.x + xx, b.y + yy));
+        // En byggnad som bygget både har lagt till och tagit bort behöver inte återställas
+        const a = j.added.indexOf(id);
+        if (a >= 0) j.added.splice(a, 1);
+        else j.removed.push(Object.assign({}, b));
+      }
       for (let j = 0; j < b.h; j++) {
         for (let i = 0; i < b.w; i++) {
           const k = this.idx(b.x + i, b.y + j);

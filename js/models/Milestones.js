@@ -35,7 +35,8 @@
       ['cat_transit', 'Bussar kan trafikera busshållplatser och minska biltrafiken.'],
       ['cat_leisure', 'Mer fritid: koloniområden, skateparker, strandbad för sommaren och skridskobana för vintern. Statyer förskönar kvarteren.'],
       ['school', 'Barnen behöver förskola och skola – stadens utbildningsnivå börjar stiga. När en skola blir full kan du bygga ut den med fler våningar.'],
-      ['cat_civic', 'Borgmästarens hus kan byggas helt gratis under Stadsbyggnader. Varje ny milstolpe låser upp en unik byggnad till.']
+      ['cat_civic', 'Borgmästarens hus kan byggas helt gratis under Stadsbyggnader. Varje ny milstolpe låser upp en unik byggnad till.'],
+      ['gavel', 'Borgmästarens beslut: ärenden från invånare, företag och föreningar hamnar på ditt bord (F). Svaren påverkar ekonomi, trivsel och ditt förtroende. Val hålls i september vart fjärde år.']
     ],
     smastad: [
       ['coin', 'Skattejustering: du har nu befogenhet att styra stadens skattesatser, avgifter och taxor i budgeten.'],

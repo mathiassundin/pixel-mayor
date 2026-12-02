@@ -5,7 +5,7 @@
 
   BM.C = {
     GAME_ID: 'borgmastaren',
-    SAVE_VERSION: 6,
+    SAVE_VERSION: 7,
     SAVE_KEY: 'borgmastaren_saves_v1',
     SETTINGS_KEY: 'borgmastaren_settings_v1',
     MAX_SLOTS: 3,
@@ -17,7 +17,8 @@
     HH: 8,
     ORIGIN_Y: 64,
 
-    SECTOR: 32,
+    // Marksektorns sida i rutor för nya kartor. Äldre kartor (64, 96 och 128 rutor) har sektorer på 32 rutor.
+    SECTOR: 36,
 
     // Simulering
     TICKS_PER_SEC: 10,
@@ -60,10 +61,12 @@
     ],
 
     MAP_SIZES: [
-      { size: 64, label: 'Liten (64×64)' },
-      { size: 96, label: 'Mellan (96×96)' },
-      { size: 128, label: 'Stor (128×128)' }
+      { size: 72, label: 'Liten (72×72)', sectors: 2 },
+      { size: 108, label: 'Mellan (108×108)', sectors: 3 },
+      { size: 144, label: 'Stor (144×144)', sectors: 4 }
     ],
+    // Kartstorlekar från tidigare versioner, som fortfarande går att ladda
+    LEGACY_SIZES: [64, 96, 128],
 
     // Stadsdelar (zoner)
     MAX_DISTRICTS: 8,

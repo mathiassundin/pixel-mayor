@@ -126,6 +126,40 @@
     }
   }
 
+  /**
+   * Linjen genom vägrutorna på höger sida i färdriktningen: körfältet för bilar och trottoaren för fotgängare.
+   * first = riktningen in i den första rutan. last = riktningen mot huset vid målet.
+   * kerb = true när resan börjar vid ett hus, false när den redan är ute på vägen.
+   * lane = avståndet från vägens mitt åt höger. reach = hur långt mot huset resan börjar och slutar.
+   */
+  RoadPath.line = function (world, path, first, last, kerb, lane, reach) {
+    const S = world.size;
+    const pts = [];
+    const right = (d) => DIRS[(d + 1) % 4];
+    const put = (k, dx, dy) => pts.push({ x: (k % S) + 0.5 + dx, y: ((k / S) | 0) + 0.5 + dy, k: k });
+    // along = avstånd framåt från rutans mitt, på höger sida
+    const side = (k, d, along) => put(k, DIRS[d][0] * along + right(d)[0] * lane, DIRS[d][1] * along + right(d)[1] * lane);
+    if (kerb) side(path[0], first, -reach);
+    let a = first;
+    for (let i = 0; i < path.length; i++) {
+      const k = path[i];
+      let b = last;
+      if (i < path.length - 1) {
+        const step = path[i + 1] - k;
+        b = step === 1 ? 0 : step === S ? 1 : step === -1 ? 2 : 3;
+      }
+      if (a === b) side(k, a, 0);
+      else if ((a + 2) % 4 === b) {
+        // Vändning på stället
+        side(k, a, 0);
+        side(k, b, 0);
+      } else put(k, (right(a)[0] + right(b)[0]) * lane, (right(a)[1] + right(b)[1]) * lane);
+      a = b;
+    }
+    side(path[path.length - 1], last, reach);
+    return pts;
+  };
+
   RoadPath.DIRS = DIRS;
   BM.RoadPath = RoadPath;
 })();

@@ -106,6 +106,8 @@
         '<label class="check"><input type="checkbox" id="set-grid"' + (d.showGrid ? ' checked' : '') + '> Visa rutnät på kartan</label>' +
         '<label class="check"><input type="checkbox" id="set-weather"' + (d.showWeather !== false ? ' checked' : '') + '> Visa regn och snöfall på kartan</label>' +
         '<label class="check"><input type="checkbox" id="set-lt"' + (d.largeText ? ' checked' : '') + '> Större text i menyer och paneler</label>' +
+        '</fieldset>' +
+        '<fieldset><legend>Skärmläsare och tangentbord</legend>' +
         '<label class="check"><input type="checkbox" id="set-av"' + (d.announceVehicles !== false ? ' checked' : '') + '> Läs upp utryckningar och åtgärdade händelser (skärmläsare)</label>' +
         '<label class="check"><input type="checkbox" id="set-keys"' + (d.singleKeys !== false ? ' checked' : '') + '> Kortkommandon med en tangent även när fokus är utanför kartan</label>' +
         '<p class="muted small">Utan bocken fungerar bokstavs- och siffertangenterna bara när spelkartan har fokus.</p>' +
@@ -123,6 +125,10 @@
         '<dt>B</dt><dd>Budget, skatter och avgifter</dd>' +
         '<dt>K</dt><dd>Milstolpar</dd>' +
         '<dt>Z</dt><dd>Visa stadsdelar</dd>' +
+        '<dt>T / U / R</dt><dd>Kartvyer: trivsel, utsläpp och brottslighet</dd>' +
+        '<dt>F</dt><dd>Borgmästarens beslut</dd>' +
+        '<dt>P</dt><dd>Lokaltidningen</dd>' +
+        '<dt>Ctrl + Z</dt><dd>Ångra det senaste bygget</dd>' +
         '<dt>I</dt><dd>Statusrapport (stad, väder och händelser) för skärmläsare</dd>' +
         '<dt>L</dt><dd>Köp mark</dd>' +
         '<dt>H eller ?</dt><dd>Spelguide</dd>' +
