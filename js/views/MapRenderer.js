@@ -596,6 +596,7 @@
         if (this.showGrid || this.highContrast) this._drawGridLines(ctx, 'rgba(255,255,255,0.16)');
         if (this.mode === 'power') this._renderPowerOverlay(ctx, range, inView);
         else if (OVERLAYS[this.mode]) this._renderHeatOverlay(ctx, range, inView);
+        else if (this.focusService) this._renderFocusVeil(ctx, inView);
         this._drawSectors(ctx);
         if (this.showDistricts) this._drawDistricts(ctx, range, inView);
         this._drawPreviewTints(ctx);
@@ -604,6 +605,7 @@
         this._drawUpgradeTiles(ctx);
         this._drawRouteTiles(ctx, o);
         this._drawObjects(ctx, range, inView, o);
+        if (this.focusService && this.mode === 'normal') this._drawFocusMarkers(ctx, inView);
         this._drawParticles(ctx);
         this._drawRoute(ctx, o);
         this._drawStatusIcons(ctx, inView);
@@ -1080,6 +1082,7 @@
       for (const it of list) {
         if (it.t === 0) {
           let tint = null;
+          let dim = false;
           if (ov) {
             // Kartvyer: husen färgas efter trivsel, brottslighet eller luft. Övriga byggnader tonas ned.
             const def = BM.BUILDINGS[it.b.type];
@@ -1090,11 +1093,19 @@
           // I el-vyn tonas byggnaderna ned så att gul/röd elmarkering syns igenom
           else if (powerMode && BM.BUILDINGS[it.b.type].kind !== 'power') ctx.globalAlpha = 0.5;
           // Ny servicebyggnad på gång: bara byggnader av samma servicetyp är fullt upplysta
-          else if (this.focusService) ctx.globalAlpha = BM.serviceFocusKey(it.b.type) === this.focusService ? 1 : this.highContrast ? 0.25 : 0.38;
+          else if (this.focusService) {
+            if (BM.serviceFocusKey(it.b.type) === this.focusService) this._outlineBuilding(ctx, it.b);
+            else {
+              // Övriga byggnader tonas ned och mörkas, så att snötäckta tak inte lyser lika starkt som de framhävda
+              ctx.globalAlpha = this.highContrast ? 0.25 : 0.45;
+              dim = true;
+            }
+          }
           // Med stadsdelar synliga tonas byggnader i stadsdelar ned så att färgen syns
           else if (this.showDistricts && w.zone[w.idx(it.b.x, it.b.y)]) ctx.globalAlpha = 0.55;
           this._drawBuilding(ctx, it.b, false);
           if (tint) this._tintBuilding(ctx, it.b, tint, 0.6);
+          if (dim) this._tintBuilding(ctx, it.b, 'rgb(12,16,30)', 0.3);
           ctx.globalAlpha = 1;
         } else if (it.t === 1) {
           if (this.focusService) ctx.globalAlpha = 0.3;
@@ -1336,6 +1347,71 @@
       ctx.globalAlpha = a;
       this._blit(ctx, BM.NightFx.tinted(img, color), spr, this.tileTop(b.x, b.y), b.flip);
       ctx.globalAlpha = g;
+    }
+
+    /**
+     * En ny servicebyggnad ska placeras: marken mörkas, så att byggnaderna av samma slag syns även på snö,
+     * och var och en får en guldmarkering under sig.
+     */
+    _renderFocusVeil(ctx, inView) {
+      ctx.fillStyle = this.highContrast ? 'rgba(0,0,0,0.55)' : 'rgba(12,16,30,0.42)';
+      this._mapPolygon(ctx, 34);
+      ctx.fill();
+      const col = this.highContrast ? '255,230,0' : '255,210,63';
+      ctx.lineWidth = Math.max(1, 1.5 / this.cam.zoom);
+      for (const b of this.world.buildings.values()) {
+        if (BM.serviceFocusKey(b.type) !== this.focusService) continue;
+        const a = this.tileTop(b.x, b.y);
+        if (!inView(a[0], a[1], 120, 120, 120)) continue;
+        const r = this.tileTop(b.x + b.w, b.y);
+        const c = this.tileTop(b.x + b.w, b.y + b.h);
+        const l = this.tileTop(b.x, b.y + b.h);
+        ctx.beginPath();
+        ctx.moveTo(a[0], a[1]);
+        ctx.lineTo(r[0], r[1]);
+        ctx.lineTo(c[0], c[1]);
+        ctx.lineTo(l[0], l[1]);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(' + col + ',0.38)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(' + col + ',0.95)';
+        ctx.stroke();
+      }
+    }
+
+    /** En guldpil ovanför varje byggnad av samma slag som den som ska placeras. Lika stor på skärmen vid alla zoomnivåer. */
+    _drawFocusMarkers(ctx, inView) {
+      const k = 1 / this.cam.zoom;
+      const fill = this.highContrast ? '#ffe600' : '#ffd23f';
+      ctx.lineWidth = 1.5 * k;
+      ctx.strokeStyle = '#1a1208';
+      ctx.fillStyle = fill;
+      for (const b of this.world.buildings.values()) {
+        if (BM.serviceFocusKey(b.type) !== this.focusService) continue;
+        const tt = this.tileTop(b.x, b.y);
+        if (!inView(tt[0], tt[1], 120, 160, 120)) continue;
+        const spr = this.sp.buildingSprite(b);
+        const c = this.tileCenter(b.x + b.w / 2, b.y + b.h / 2);
+        const y = tt[1] + (spr ? spr.topY : -20) - 4 * k;
+        ctx.beginPath();
+        ctx.moveTo(c[0], y);
+        ctx.lineTo(c[0] - 6 * k, y - 9 * k);
+        ctx.lineTo(c[0] + 6 * k, y - 9 * k);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    /** Guldkontur runt en byggnad, så att den syns mot snö och ljusa tak. Ritas före byggnaden. */
+    _outlineBuilding(ctx, b) {
+      const spr = this.sp.buildingSprite(b);
+      if (!spr) return;
+      const img = (this.bmode && spr.v && spr.v[this.bmode]) || spr.canvas;
+      const sil = BM.NightFx.tinted(img, this.highContrast ? '#ffe600' : '#ffd23f');
+      const tt = this.tileTop(b.x, b.y);
+      const d = Math.max(1, 1.5 / this.cam.zoom);
+      for (const [dx, dy] of [[-d, 0], [d, 0], [0, -d], [0, d]]) this._blit(ctx, sil, spr, [tt[0] + dx, tt[1] + dy], b.flip);
     }
 
     /** Kartvyerna trivsel, utsläpp och brottslighet: mörkare mark, smog och polisens räckvidd. */
