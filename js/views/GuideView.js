@@ -24,7 +24,7 @@
           '<li><strong>Måla bostäder</strong> under ' + path('Zoner') + ', och butiker och industri intill. De byggs när de första invånarna har flyttat in.</li>' +
           '<li><strong>Nå milstolpar</strong> (K). De ger statsbidrag, nya byggnader och rätt att köpa mer mark (L).</li>' +
           '</ol><p class="gd-tip">Håll muspekaren över en byggnad i menyn för att se vad den producerar och hur många hus den räcker till.</p>' +
-          '<p class="gd-tip"><strong>Berg:</strong> på berg går det inte att bygga något, varken hus, vägar, ledningar eller rör. Startmarken har en del av ett stort berg vid kanten, och fler berg finns längre bort. Planera vägarna runt dem.</p>'
+          '<p class="gd-tip"><strong>Berg:</strong> på berg går det inte att bygga något, varken hus, vägar, ledningar eller rör. På kartorna Floddalen och Kust & Blåst har startmarken en del av ett stort berg vid kanten, och fler berg finns längre bort. Planera vägarna runt dem. Gröna slätter och Skärgård & Öar har inga berg.</p>'
       },
       {
         id: 'zones',

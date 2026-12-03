@@ -34,30 +34,35 @@
     MONTHS: ['Jan', 'Feb', 'Mar', 'Apr', 'Maj', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dec'],
     MONTHS_LONG: ['januari', 'februari', 'mars', 'april', 'maj', 'juni', 'juli', 'augusti', 'september', 'oktober', 'november', 'december'],
 
+    // mountains: om kartan har berg (där inget går att bygga)
     MAP_TYPES: [
       {
         id: 'river',
         name: 'Floddalen',
-        desc: 'En bred flod slingrar sig genom kartan – idealisk för broar, vattenpumpar och vattenkraftverk.',
-        windBonus: 1.0
+        desc: 'En bred flod slingrar sig genom en dal med berg – idealisk för broar, vattenpumpar och vattenkraftverk.',
+        windBonus: 1.0,
+        mountains: true
       },
       {
         id: 'plains',
         name: 'Gröna slätter',
-        desc: 'Öppet, lättbyggt landskap med mindre dammar och skogsdungar. Nybörjarvänlig.',
-        windBonus: 1.0
+        desc: 'Öppet, lättbyggt landskap med mindre dammar och skogsdungar, utan berg. Nybörjarvänlig.',
+        windBonus: 1.0,
+        mountains: false
       },
       {
         id: 'archipelago',
         name: 'Skärgård & Öar',
-        desc: 'Flera öar åtskilda av vatten som kräver broar och underjordiska vattenrör mellan öarna.',
-        windBonus: 1.1
+        desc: 'Flera öar åtskilda av vatten som kräver broar och underjordiska vattenrör mellan öarna. Inga berg.',
+        windBonus: 1.1,
+        mountains: false
       },
       {
         id: 'coast',
         name: 'Kust & Blåst',
-        desc: 'Kuststad med strandlinje och extra hög verkningsgrad (+50 %) för vindkraftverk.',
-        windBonus: 1.5
+        desc: 'Kuststad med strandlinje, berg i inlandet och extra hög verkningsgrad (+50 %) för vindkraftverk.',
+        windBonus: 1.5,
+        mountains: true
       }
     ],
 

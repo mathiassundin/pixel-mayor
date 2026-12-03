@@ -271,7 +271,7 @@
   }
 
   BM.MapGenerator = {
-    /** opts.mountains: false ger en karta utan berg (menyns bakgrundsstad). */
+    /** Berg finns på karttyper med mountains: true (se BM.C.MAP_TYPES). opts.mountains: false tar bort dem (menyns bakgrundsstad). */
     generate(type, size, seed, opts) {
       const world = new BM.World(size, type, seed);
       const rnd = BM.RNG(seed);
@@ -291,7 +291,7 @@
         default:
           genRiver(world, rnd, noise, st);
       }
-      if (!opts || opts.mountains !== false) mountains(world, rnd, noise, st);
+      if (BM.mapTypeById(type).mountains && (!opts || opts.mountains !== false)) mountains(world, rnd, noise, st);
       clearStartArea(world, st);
       world.sectors[st.sy * world.sps + st.sx] = 1;
       return world;
