@@ -230,9 +230,15 @@
     return -(def.std - value) / Math.max(0.001, def.std);
   };
 
-  /** Kostnad för att köpa en marksektor baserat på antal ägda sektorer. */
+  /**
+   * Kostnad för att köpa en marksektor baserat på antal ägda sektorer (startsektorn räknas).
+   * Första köpet kostar 12 000 kr, och varje köp blir cirka 18 % dyrare än det förra, upp till högst 120 000 kr.
+   */
+  BM.LAND_PRICE = { first: 12000, growth: 1.18, max: 120000 };
   BM.sectorPrice = function (ownedCount) {
-    return Math.round((10000 + 10000 * Math.pow(ownedCount, 1.45)) / 500) * 500;
+    const P = BM.LAND_PRICE;
+    const raw = P.first * Math.pow(P.growth, Math.max(0, ownedCount - 1));
+    return Math.min(P.max, Math.round(raw / 500) * 500);
   };
 
   /* ---------------- Verktyg ---------------- */
