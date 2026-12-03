@@ -31,6 +31,9 @@
     decision: { icon: 'gavel', severity: 'info', label: 'Beslut' },
     family: { icon: 'people', severity: 'good', label: 'Familj' },
     paper: { icon: 'paper', severity: 'info', label: 'Tidningen' },
+    tourism: { icon: 'cat_tourism', severity: 'good', label: 'Turism' },
+    venue: { icon: 'ticket', severity: 'good', label: 'Evenemang' },
+    research: { icon: 'flask', severity: 'good', label: 'Forskning' },
     info: { icon: 'info', severity: 'info', label: 'Info' }
   };
 

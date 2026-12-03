@@ -67,7 +67,7 @@
         const size = b.w * b.h;
         if (key === 'transit' && def.kind === 'transit') add('bus', b, 3);
         else if (def.kind === 'edu' && key !== 'library') add('school', b, size);
-        else if (key === 'library' || key === 'culture' || b.type === 'museum' || def.cat === 'leisure' || def.cat === 'deco') add('leisure', b, size + 1);
+        else if (key === 'library' || key === 'culture' || b.type === 'museum' || def.cat === 'leisure' || def.cat === 'deco' || def.cat === 'tourism') add('leisure', b, size + 1);
       }
     }
 

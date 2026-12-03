@@ -58,7 +58,7 @@
       this.r.buyMode = id === 'buyland';
       this.r.buyAllowed = this.world.ownedCount() < BM.Milestones.maxSectors(this.sim);
       this.r.showDistricts = !!(id && BM.TOOLS[id].district) || this.g.districtView;
-      if (id === 'buyland') this.r.sectorPrice = BM.sectorPrice(this.world.ownedCount());
+      if (id === 'buyland') this.r.sectorPrice = BM.sectorPrice(this.world.ownedCount(), this.sim);
       const t = id ? BM.TOOLS[id] : null;
       // Ny servicebyggnad: lyft fram befintliga av samma typ och tona ned resten av staden
       this.r.focusService = t && t.mode === 'building' ? BM.serviceFocusKey(t.building) : null;
@@ -119,7 +119,7 @@
       if (!t) return 'Välj ett verktyg i byggmenyn <span class="muted">· Högerklick/Esc avmarkerar</span>';
       const cost = BM.toolCost(this.tool);
       let costTxt = '';
-      if (this.tool === 'buyland') costTxt = BM.formatMoney(BM.sectorPrice(this.world.ownedCount())) + ' per sektor';
+      if (this.tool === 'buyland') costTxt = BM.formatMoney(BM.sectorPrice(this.world.ownedCount(), this.sim)) + ' per sektor';
       else if (t.infra) costTxt = cost + ' kr/ruta' + (t.infra.indexOf('road') === 0 ? ', bro ' + BM.INFRA.bridge.cost + ' kr/ruta' : '');
       else if (this.tool === 'bulldozer') costTxt = 'återbetalar ' + Math.round(BM.REFUND * 100) + ' %';
       else if (t.district) {
@@ -437,7 +437,7 @@
           else if (w.isSectorBuyable(sx, sy) && !BM.Milestones.landLeft(this.sim)) {
             const nm = BM.Milestones.nextLandMilestone(this.sim);
             this.g.hud.showCursorTip(pointer.x, pointer.y, 'Låst mark · ' + (nm ? 'kräver milstolpen ' + BM.esc(nm.name) : 'all mark är köpt'), true);
-          } else if (w.isSectorBuyable(sx, sy)) this.g.hud.showCursorTip(pointer.x, pointer.y, 'Köp sektor · <span class="gold">' + BM.formatMoney(BM.sectorPrice(w.ownedCount())) + '</span>');
+          } else if (w.isSectorBuyable(sx, sy)) this.g.hud.showCursorTip(pointer.x, pointer.y, 'Köp sektor · <span class="gold">' + BM.formatMoney(BM.sectorPrice(w.ownedCount(), this.sim)) + '</span>');
           else this.g.hud.showCursorTip(pointer.x, pointer.y, 'Måste gränsa till din mark', true);
         }
       } else {
@@ -785,7 +785,7 @@
 
     /** Uppdaterar pris, gräns och verktygsrad för Köp mark (t.ex. efter en ny milstolpe). */
     refreshBuyState() {
-      this.r.sectorPrice = BM.sectorPrice(this.world.ownedCount());
+      this.r.sectorPrice = BM.sectorPrice(this.world.ownedCount(), this.sim);
       this.r.buyAllowed = this.world.ownedCount() < BM.Milestones.maxSectors(this.sim);
       this.g.hud.setToolInfo(this.toolInfoHTML());
       if (this.lastHover) this.hover(this.lastHover, this.pointer);
@@ -813,7 +813,7 @@
         this.g.hud.announce(msg, true);
         return;
       }
-      const price = BM.sectorPrice(w.ownedCount());
+      const price = BM.sectorPrice(w.ownedCount(), this.sim);
       if (!this.sim.canAfford(price)) {
         this.g.sound.error();
         this.g.dialog.alert('För lite pengar', 'Sektorn kostar ' + BM.formatMoney(price) + ' men kassan innehåller bara ' + BM.formatMoney(this.sim.cash) + '.');
@@ -825,7 +825,7 @@
         w.buySector(sx, sy);
         this.g.sound.buyLand();
         this.sim.notify('land', 'Ny mark köpt för ' + BM.formatMoney(price) + '. Staden kan nu växa åt nytt håll!', w.sectorCenter(sx, sy).x, w.sectorCenter(sx, sy).y);
-        this.r.sectorPrice = BM.sectorPrice(w.ownedCount());
+        this.r.sectorPrice = BM.sectorPrice(w.ownedCount(), this.sim);
         this.r.buyAllowed = w.ownedCount() < BM.Milestones.maxSectors(this.sim);
         this.g.hud.setToolInfo(this.toolInfoHTML());
         this.g.refreshToolbar();

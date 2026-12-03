@@ -730,7 +730,7 @@
     flameFrames: flameFrames,
     trashBags: trashBags,
     tree: tree,
-    parts: { tree, path, bench, lamp, flowerBed },
+    parts: { tree, path, bench, lamp, flowerBed, stand, floodlight },
     // Ritas av StationSprites med och utan påbyggnader
     upgradable: { busdepot, busstop }
   };

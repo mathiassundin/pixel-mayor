@@ -861,6 +861,7 @@
       add('constr_1x1', S.construction(1, 1));
       add('constr_2x2', S.construction(2, 2));
       add('constr_3x3', S.construction(3, 3));
+      add('constr_4x4', S.construction(4, 4));
       BM.ServiceSprites.build(add);
       BM.ExtraSprites.build(add);
       BM.CitySprites.build(add);
@@ -869,6 +870,7 @@
       BM.CivicSprites.build(add);
       BM.StationSprites.build(add);
       BM.FarmSprites.build(add);
+      BM.TourismSprites.build(add);
     },
 
     /** Färgad rutmarkering för en stadsdel (cachas per färg). */
@@ -894,7 +896,7 @@
       this.veh = BM.ExtraSprites.vehicles();
       this.flames = BM.ExtraSprites.flameFrames();
       this.s.trash = BM.ExtraSprites.trashBags();
-      for (const n of ['crime', 'health', 'trash', 'leak', 'fire']) this.s['icon_' + n] = BM.renderIcon(n, 1);
+      for (const n of ['crime', 'health', 'trash', 'leak', 'fire', 'ticket', 'flask', 'telescope']) this.s['icon_' + n] = BM.renderIcon(n, 1);
       this.s.icon_build = BM.renderIcon('cat_service', 1);
       for (const k of Object.keys(BM.ERRANDS)) this.s[BM.ERRANDS[k].icon] = this._bubble(BM.renderIcon(BM.ERRANDS[k].icon, 1));
     },
@@ -1183,6 +1185,9 @@
           break;
         case 'feature_taxes':
           cv = BM.renderIcon('coin', 3);
+          break;
+        case 'feature_tourism':
+          cv = BM.renderIcon('cat_tourism', 3);
           break;
         case 'district_erase':
           cv = BM.renderIcon('eraser', 3);

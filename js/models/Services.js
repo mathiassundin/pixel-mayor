@@ -79,7 +79,9 @@
       const svc = BM.BUILDINGS[p.type].service;
       p.eff = p.constr > 0 ? 0 : this.providerEff(sim, p);
       p.radiusEff = BM.Upgrades.radius(p) * this.feeFactor(sim, svc.fee);
-      p.capacity = svc.key === 'mayor' ? Infinity : BM.Upgrades.capacity(p) * p.eff;
+      // Nytt vaccin (forskning) ger vården fler platser
+      const fx = svc.key === 'health' && BM.Research ? 1 + BM.Research.fx(sim, 'health') : 1;
+      p.capacity = svc.key === 'mayor' ? Infinity : BM.Upgrades.capacity(p) * p.eff * fx;
       p.served = 0;
       p.demand = 0;
     },

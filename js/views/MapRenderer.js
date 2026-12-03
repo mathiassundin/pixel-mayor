@@ -1571,6 +1571,7 @@
     /** Skiftnyckel och förloppsmätare över byggnader som byggs ut. */
     _drawUpgradeIcons(ctx, inView) {
       if (this.menuMode) return;
+      this._drawActivityIcons(ctx, inView);
       const icon = this.sp.s.icon_build;
       for (const b of this.world.buildings.values()) {
         if (!b.upg) continue;
@@ -1589,6 +1590,90 @@
         ctx.fillRect(X, Y + icon.height + 1, icon.width, 2);
         ctx.fillStyle = '#ffd23f';
         ctx.fillRect(X, Y + icon.height + 1, Math.max(1, Math.round((icon.width * (total - b.upg.days)) / total)), 2);
+      }
+    }
+
+    /**
+     * Ikoner över byggnader där något är på gång: en biljett när ett evenemang är bokat (med dagarna kvar som mätare)
+     * och en kolv eller ett teleskop när ett forskningsprojekt pågår.
+     */
+    _drawActivityIcons(ctx, inView) {
+      for (const b of this.world.buildings.values()) {
+        if (b.upg || (!b.proj && !(b.ev && b.ev.phase === 'prep'))) continue;
+        const tt = this.tileTop(b.x, b.y);
+        if (!inView(tt[0], tt[1], 40, 120, 40)) continue;
+        let icon;
+        let frac;
+        if (b.proj) {
+          const p = BM.Research.byId(b.proj.id);
+          icon = this.sp.s[BM.BUILDINGS[b.type].research === 'obs' ? 'icon_telescope' : 'icon_flask'];
+          frac = 1 - b.proj.left / p.days;
+        } else {
+          const E = BM.VENUE_EVENTS[b.ev.id];
+          icon = this.sp.s.icon_ticket;
+          frac = 1 - b.ev.days / E.prep;
+        }
+        if (!icon) continue;
+        const spr = this.sp.buildingSprite(b);
+        const c = this.tileCenter(b.x + b.w / 2, b.y + b.h / 2);
+        const bob = this.reducedMotion ? 0 : Math.round(Math.sin(this.time * 3 + b.id) * 1.2);
+        const X = Math.round(c[0] - icon.width / 2);
+        const Y = Math.round(tt[1] + (spr ? spr.topY : -20) - icon.height - 6 + bob);
+        ctx.fillStyle = 'rgba(20,16,13,0.8)';
+        ctx.fillRect(X - 1, Y - 1, icon.width + 2, icon.height + 5);
+        ctx.drawImage(icon, X, Y);
+        ctx.fillStyle = '#5a5148';
+        ctx.fillRect(X, Y + icon.height + 1, icon.width, 2);
+        ctx.fillStyle = b.proj ? '#5bc04a' : '#ffd23f';
+        ctx.fillRect(X, Y + icon.height + 1, Math.max(1, Math.round(icon.width * BM.clamp(frac, 0, 1))), 2);
+      }
+    }
+
+    /** Ett evenemang pågår: fyrverkerier över byggnaden och publik som köar runt den. */
+    _drawVenueFx(ctx, b, spr, tt) {
+      if (this.menuMode) return;
+      const t = this.reducedMotion ? 0 : this.time;
+      const c = this.tileCenter(b.x + b.w / 2, b.y + b.h / 2);
+      const top = tt[1] + (spr.topY || -30);
+      const cols = ['#ff5d8f', '#ffd23f', '#3dc7ff', '#4be08a', '#c06bff', '#ffffff'];
+      // Publik i kö längs framsidorna
+      const crowd = Math.min(18, 6 + b.w * 3);
+      for (let i = 0; i < crowd; i++) {
+        const side = i % 2;
+        const u = (BM.hash2(b.id, i, 51) + (this.reducedMotion ? 0 : t * 0.04 * (i % 3 === 0 ? 1 : 0))) % 1;
+        const p = side ? this.tileCenter(b.x + b.w + 0.15, b.y + u * b.h) : this.tileCenter(b.x + u * b.w, b.y + b.h + 0.15);
+        const X = Math.round(p[0]);
+        const Y = Math.round(p[1]);
+        ctx.fillStyle = '#f1c9a0';
+        ctx.fillRect(X, Y - 3, 1, 1);
+        ctx.fillStyle = cols[i % 5];
+        ctx.fillRect(X, Y - 2, 1, 2);
+      }
+      // Fyrverkerier: tre smällar i otakt
+      const n = this.reducedMotion ? 1 : 3;
+      for (let k = 0; k < n; k++) {
+        const ph = this.reducedMotion ? 0.5 : (t * 0.55 + k / 3 + BM.hash2(b.id, k, 3)) % 1;
+        const cycle = Math.floor(t * 0.55 + k / 3 + BM.hash2(b.id, k, 3));
+        const ox = (BM.hash2(b.id + cycle, k, 61) - 0.5) * b.w * 22;
+        const oy = top - 14 - BM.hash2(cycle, b.id + k, 67) * 16;
+        const col = cols[(cycle + k) % cols.length];
+        if (ph < 0.25) {
+          // Raketen stiger
+          const y = top + (oy - top) * (ph / 0.25);
+          ctx.fillStyle = '#fff4b0';
+          ctx.fillRect(Math.round(c[0] + ox), Math.round(y), 1, 2);
+          continue;
+        }
+        const q = (ph - 0.25) / 0.75;
+        const r = 2 + q * 12;
+        const a = ctx.globalAlpha;
+        ctx.globalAlpha = a * (1 - q * q);
+        ctx.fillStyle = col;
+        for (let j = 0; j < 12; j++) {
+          const ang = (j / 12) * Math.PI * 2;
+          ctx.fillRect(Math.round(c[0] + ox + Math.cos(ang) * r), Math.round(oy + Math.sin(ang) * r * 0.8 + q * q * 4), 1, 1);
+        }
+        ctx.globalAlpha = a;
       }
     }
 
@@ -1625,6 +1710,7 @@
         ctx.globalAlpha = a;
       }
       if (!ghost && b.constr === 0 && (spr.pitch || spr.courts || spr.fx)) this._drawSportFx(ctx, b, spr);
+      if (!ghost && b.constr === 0 && ((b.ev && b.ev.phase === 'live') || b.evGlow > 0)) this._drawVenueFx(ctx, b, spr, tt);
       if (!ghost && b.powered && spr.lights && spr.lights.length) this._drawLights(ctx, b, spr, tt);
       if (!ghost && b.type === 'wind' && b.constr === 0 && spr.rotor) {
         const speed = this.reducedMotion ? 1.5 : b.powered ? 9 : 3;

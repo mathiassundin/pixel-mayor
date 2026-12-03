@@ -59,6 +59,9 @@
       this.mayor = BM.Decisions.normalize(meta.mayor);
       this.paper = BM.Newspaper.normalize(meta.paper);
       this.follow = BM.Families.normalizeFollow(meta.follow);
+      // Turismen (evenemangsbesökare, feststämning och historik) och forskningens klara projekt
+      this.tourism = BM.Tourism.normalize(meta.tourism);
+      this.research = BM.Research.normalize(meta.research);
 
       this.stats = {
         population: 0,
@@ -80,13 +83,14 @@
         roads: 0,
         snow: { roads: 0, snowy: 0, deep: 0, share: 0 },
         transit: { lines: 0, stops: 0, served: 0, buses: 0, riders: 0 },
-        farm: BM.Farming.empty()
+        farm: BM.Farming.empty(),
+        tourism: BM.Tourism.empty()
       };
 
       this._listeners = {};
       this.netDirty = true;
       BM.Newspaper.attach(this);
-      this.cooldowns = { power: 0, powerShort: 0, water: 0, waterShort: 0, cashLow: 0, health: 0, garbage: 0, crime: 0, school: 0, snow: 0, leak: 0, fault: 0, merge: 0 };
+      this.cooldowns = { power: 0, powerShort: 0, water: 0, waterShort: 0, cashLow: 0, health: 0, garbage: 0, crime: 0, school: 0, snow: 0, leak: 0, fault: 0, merge: 0, tourism: 0 };
     }
 
     /** Äldre stadsdelar hade miljöprofilen som en egen planering. Nu är den ett tillägg till bebyggelsetypen. */
@@ -234,12 +238,18 @@
       this.computePower();
       this.computeWater();
       BM.Civic.refresh(this);
-      if (d.day % 2 === 0) BM.Services.compute(this, 2);
+      if (d.day % 2 === 0) {
+        BM.Services.compute(this, 2);
+        BM.Tourism.compute(this);
+      }
       if (d.day % 10 === 1) this.computePollution();
       this.updateDemand();
       this.updateBuildings();
       BM.Merging.daily(this);
       BM.Upgrades.daily(this);
+      BM.Venues.daily(this);
+      BM.Research.daily(this);
+      BM.Tourism.daily(this);
       BM.Farming.daily(this);
       BM.Population.daily(this);
       BM.Events.daily(this);
@@ -294,8 +304,8 @@
     producerOutput(b) {
       const def = BM.BUILDINGS[b.type];
       let out = def.produce;
-      if (b.type === 'wind') out *= BM.mapTypeById(this.mapType).windBonus * BM.Weather.windFactor(this.weather);
-      if (b.type === 'solar') out *= BM.Weather.solarFactor(this.weather, this.season.id);
+      if (b.type === 'wind') out *= BM.mapTypeById(this.mapType).windBonus * BM.Weather.windFactor(this.weather) * (1 + BM.Research.fx(this, 'wind'));
+      if (b.type === 'solar') out *= BM.Weather.solarFactor(this.weather, this.season.id) * (1 + BM.Research.fx(this, 'solar'));
       if (def.eduReq) out *= BM.Services.knowledgeEff(this, def);
       return out * BM.Upgrades.powerFactor(b);
     }
@@ -337,12 +347,14 @@
       let shortage = false;
       let shortInfo = null;
 
+      const powerFx = 1 + BM.Research.fx(this, 'power');
       // Ett kraftverk med el-fel har löst ut och levererar ingen el
       const isProducer = (b) => BM.BUILDINGS[b.type].kind === 'power' && b.constr === 0 && !b.fault;
       const demandOf = (b) => {
         const def = BM.BUILDINGS[b.type];
         if (b.constr > 0) return 0;
-        if (def.growable) return BM.levelStats(b).power || 0;
+        // Smarta elnät (forskning) minskar förbrukningen i hus och företag
+        if (def.growable) return (BM.levelStats(b).power || 0) * powerFx;
         return def.powerUse || 0;
       };
 
@@ -564,10 +576,12 @@
       let totalSupply = 0;
       let totalDemand = 0;
       let served = 0;
+      const waterFx = 1 + BM.Research.fx(this, 'water');
       const demandOf = (b) => {
         const def = BM.BUILDINGS[b.type];
         if (b.constr > 0) return 0;
-        if (def.growable) return BM.levelStats(b).water || 0;
+        // Snålspolande teknik (forskning) minskar förbrukningen i hus och företag
+        if (def.growable) return (BM.levelStats(b).water || 0) * waterFx;
         return def.water || 0;
       };
 
@@ -689,7 +703,8 @@
       w.pollution.fill(0);
       const pop = this.stats.population;
       // Beslut om filter, miljökrav eller fabriker ändrar utsläppen från industri och kraftverk
-      const polFx = Math.max(0, 1 + BM.Decisions.policy(this).pollution);
+      // Forskning om renare industri minskar dem också
+      const polFx = Math.max(0, 1 + BM.Decisions.policy(this).pollution) * Math.max(0, 1 + BM.Research.fx(this, 'pollution'));
       for (const b of w.buildings.values()) {
         const def = BM.BUILDINGS[b.type];
         if (b.constr > 0) continue;
@@ -797,6 +812,9 @@
       s.demand.ind = BM.clamp((pop * 0.38 + 25 - indJobs - farmJobs * BM.FARM.indShare - techJobs * BM.TECH.indShare) / (indJobs * 0.5 + 25) + taxAdj(tax.industry) - s.education * 0.25, -1, 1);
       s.demand.tech = BM.Milestones.isUnlocked(this, 'tech') ? BM.clamp(BM.HighTech.demand(this, workers, techJobs) + taxAdj(tax.tech), -1, 1) : -1;
       s.workerRatio = jobs > 0 ? Math.min(1, workers / jobs) : 0;
+      // Turister och mässor ger butikerna fler kunder
+      const tourCom = BM.Tourism.comDemand(this);
+      if (tourCom > 0) s.demand.com = BM.clamp(s.demand.com + tourCom, -1, 1);
       // Borgmästarens beslut kan tillfälligt öka eller minska efterfrågan
       const pd = BM.Decisions.policy(this).demand;
       for (const k in pd) if (pd[k] && s.demand[k] > -1) s.demand[k] = BM.clamp(s.demand[k] + pd[k], -1, 1);
@@ -887,6 +905,8 @@
       const feeMood = this.feeMood();
       // Ingen brottslighet innan polisstationer går att bygga
       const crimeOn = BM.Milestones.isUnlocked(this, 'police_s');
+      // Många turister ger lite fler ficktjuvar
+      const tourCrime = BM.Tourism.crimeFactor(this);
       const G = BM.GROWTH;
       const day = BM.Growth.beginDay(this);
       for (const b of w.buildings.values()) {
@@ -918,7 +938,7 @@
           const target = Math.min(1, BM.Services.eduTarget(b) + this.civic.edu);
           b.edu = b.edu < target ? Math.min(target, b.edu + G.eduUp) : Math.max(target, b.edu - G.eduDown);
           const base = 0.05 + b.level * 0.03 + s.unemployment * 0.3 + (prof === 'dense' ? 0.04 : 0);
-          b.crime = crimeOn ? base * (1 - 0.85 * (cov.police || 0)) * (1 - this.civic.crime) : 0;
+          b.crime = crimeOn ? base * (1 - 0.85 * (cov.police || 0)) * (1 - this.civic.crime) * tourCrime : 0;
         }
 
         // Trivsel
@@ -1077,7 +1097,8 @@
         feeSchool: 0, feeHealth: 0, feeRescue: 0, feeDepot: 0, feeCulture: 0, feeSport: 0, incTransit: 0,
         utilPower: 0, utilWater: 0, utilSewage: 0, utilGarbage: 0,
         upBuild: 0, upService: 0, upCivic: 0, upTransit: 0, upLeisure: 0, upRoads: 0, upBridges: 0, upLines: 0, upPipes: 0,
-        loanAmort: 0, loanInterest: 0, incDecisions: 0, upDecisions: 0
+        loanAmort: 0, loanInterest: 0, incDecisions: 0, upDecisions: 0,
+        incHotel: 0, incTourShop: 0, upTourism: 0
       };
       // Hur stor del av underlaget som betalar varje månad, per avgift och taxa
       const use = {};
@@ -1092,7 +1113,8 @@
         }
         const extra = BM.Upgrades.upkeep(b);
         if (def.cat === 'civic') B.upCivic += def.upkeep || 0;
-        else if (def.kind === 'service' || def.kind === 'edu') B.upService += BM.Civic.serviceCost(this, (def.upkeep || 0) + extra);
+        else if (def.kind === 'service' || def.kind === 'edu' || def.kind === 'research') B.upService += BM.Civic.serviceCost(this, (def.upkeep || 0) + extra);
+        else if (def.cat === 'tourism') B.upTourism += (def.upkeep || 0) + extra;
         else if (def.kind === 'transit') B.upTransit += (def.upkeep || 0) + extra + (b.line ? b.line.buses * BM.BUS_UPKEEP : 0);
         else if (def.kind === 'leisure') B.upLeisure += def.upkeep || 0;
         else B.upBuild += (def.upkeep || 0) + extra;
@@ -1104,6 +1126,9 @@
         }
       }
       B.incFarm = BM.Farming.income(this);
+      const tour = BM.Tourism.income(this);
+      B.incHotel = tour.hotel;
+      B.incTourShop = tour.shop;
       B.incTransit = ((this.stats.transit && this.stats.transit.riders) || 0) * tx.fees.transit;
       B.utilPower = (this.stats.power.served || 0) * tx.utilities.power * use.power;
       B.utilWater = (this.stats.water.served || 0) * tx.utilities.water * use.water;
@@ -1129,8 +1154,8 @@
       if (dm > 0) B.incDecisions = dm;
       else B.upDecisions = -dm;
       for (const k in B) B[k] = Math.round(B[k]);
-      const income = B.incRes + B.incCom + B.incOff + B.incInd + B.incTech + B.incFarm + B.feeSchool + B.feeHealth + B.feeRescue + B.feeDepot + B.feeCulture + B.feeSport + B.incTransit + B.utilPower + B.utilWater + B.utilSewage + B.utilGarbage + B.incDecisions;
-      const expense = B.upBuild + B.upService + B.upCivic + B.upTransit + B.upLeisure + B.upRoads + B.upBridges + B.upLines + B.upPipes + B.loanAmort + B.loanInterest + B.upDecisions;
+      const income = B.incRes + B.incCom + B.incOff + B.incInd + B.incTech + B.incFarm + B.feeSchool + B.feeHealth + B.feeRescue + B.feeDepot + B.feeCulture + B.feeSport + B.incTransit + B.utilPower + B.utilWater + B.utilSewage + B.utilGarbage + B.incDecisions + B.incHotel + B.incTourShop;
+      const expense = B.upBuild + B.upService + B.upCivic + B.upTransit + B.upLeisure + B.upTourism + B.upRoads + B.upBridges + B.upLines + B.upPipes + B.loanAmort + B.loanInterest + B.upDecisions;
       return { income: income, expense: expense, breakdown: B };
     }
 
@@ -1146,6 +1171,7 @@
       this.cash += m.income - m.expense;
       BM.Loans.settleMonth(this);
       BM.Population.monthly(this);
+      BM.Tourism.monthly(this);
       this.stats.lastMonth = m;
       this.history.push({
         month: this.date.month,
@@ -1279,6 +1305,8 @@
           mayor: BM.Decisions.serialize(this.mayor),
           paper: BM.Newspaper.serialize(this.paper),
           follow: this.follow ? JSON.parse(JSON.stringify(this.follow)) : null,
+          tourism: BM.Tourism.serialize(this.tourism),
+          research: BM.Research.serialize(this.research),
           stats: { population: Math.round(this.stats.population), happiness: Math.round(this.stats.happiness), education: Math.round(this.stats.education * 100) },
           tick: this.tick,
           grid: {
@@ -1294,7 +1322,8 @@
           nextBuildingId: w.nextId,
           buildings: Array.from(w.buildings.values()).map((b) => {
             const def = BM.BUILDINGS[b.type];
-            const extra = BM.Upgrades.save(b);
+            // Påbyggnader, evenemang och forskningsprojekt
+            const extra = Object.assign(BM.Upgrades.save(b), BM.Venues.save(b), BM.Research.save(b));
             if (b.merged) Object.assign(extra, { merged: true, front: b.front, w: b.w, h: b.h });
             if (b.type === 'ruin') Object.assign(extra, { was: b.was, w: b.w, h: b.h });
             return Object.assign(extra, {
@@ -1361,6 +1390,8 @@
           h: merged || def.id === 'ruin' ? bd.h : 0
         });
         BM.Upgrades.load(b, bd);
+        BM.Venues.load(b, bd);
+        BM.Research.load(b, bd);
       }
       // Jordbruksmark (från v5). Okända värden och rutor som är upptagna av annat rensas.
       if (data.grid.farm) {
@@ -1397,6 +1428,8 @@
         mayor: data.mayor,
         paper: data.paper,
         follow: data.follow,
+        tourism: data.tourism,
+        research: data.research,
         tick: data.tick
       });
       // Zoner utan stadsdel (från äldre sparfiler) rensas
@@ -1413,7 +1446,13 @@
       if (BM.Population.normalize(data.people)) BM.Population.reconcile(sim);
       else BM.Population.seed(sim);
       BM.Civic.refresh(sim);
+      BM.Tourism.compute(sim);
       sim.updateForecast();
+      // Äldre sparfiler (före v8): turism, evenemang, forskning och blåljusfliken är nya
+      if (data.saveVersion < 8) {
+        const news = Object.keys(BM.BUILDINGS).filter((t) => (BM.BUILDINGS[t].cat === 'tourism' || BM.BUILDINGS[t].research) && BM.Milestones.isUnlocked(sim, t) && BM.BUILDINGS[t].unlock > 0);
+        if (news.length) sim.notify('milestone', 'Nytt att bygga: ' + news.map((t) => BM.BUILDINGS[t].name).join(', ') + '. Turism, evenemang och forskning finns under Turism & evenemang och Utbildning. Brand, polis och vård har flyttat till fliken Blåljus.');
+      }
       // Äldre sparfiler (före v6): berätta vad som har tillkommit för städer som redan har nått milstolparna
       if (data.saveVersion < 6) {
         const news = Object.keys(BM.BUILDINGS).filter((t) => (BM.BUILDINGS[t].kind === 'civic' || t === 'tech') && BM.Milestones.isUnlocked(sim, t));

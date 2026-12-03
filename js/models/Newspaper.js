@@ -140,7 +140,12 @@
       for (const n of notes) {
         kind = n.kind === 'decision' ? 'decision' + arts.length : n.kind;
         if (n.kind === 'milestone') add(n.pri, pickOf(rnd, [city + ' är nu en ' + n.name.toLowerCase() + '!', 'Historisk dag: ' + city + ' blir ' + n.name.toLowerCase()]), 'Staten delar ut ' + BM.formatMoney(n.grant) + ' i statsbidrag. ' + (n.unlocks.length ? 'Nu kan staden bygga bland annat ' + BM.listText(n.unlocks.map((u) => u.toLowerCase())) + '.' : ''), 'star');
-        else if (n.kind === 'decision' || n.kind === 'promise' || n.kind === 'election') add(n.pri, n.h, n.t, n.icon, n.x, n.y);
+        else if (n.kind === 'decision' || n.kind === 'promise' || n.kind === 'election' || n.kind === 'research' || n.kind === 'tourism') add(n.pri, n.h, n.t, n.icon, n.x, n.y);
+        else if (n.kind === 'venue') {
+          // Flera evenemang samma månad blir var sin artikel, men bara det största kommer högt upp
+          kind = 'venue' + arts.length;
+          add(n.pri, n.h, n.t, n.icon, n.x, n.y);
+        }
       }
       kind = 'opened';
       const opened = notes.filter((n) => n.kind === 'opened').sort((a, b) => b.pri - a.pri);
@@ -204,11 +209,16 @@
           [has('fire_s', 'fire_l'), 'Öppet hus på brandstationen', 'Barnen fick provsitta brandbilen och spruta vatten på en låtsasbrand.', 'fire'],
           [has('preschool', 'primary', 'secondary'), 'Skolan firar med loppis', 'Eleverna samlade in pengar till en klassresa genom att sälja kakor och gamla leksaker.', 'school'],
           [has('park_s', 'park_l'), 'Picknick i parken', 'Det fina vädret lockade ut både barnfamiljer och pensionärer på gräsmattorna.', 'cat_leisure'],
-          [has('football', 'hockey', 'tennis'), 'Hemmalaget vann igen', 'Publiken jublade när laget avgjorde i sista minuten.', 'smile'],
+          [has('football', 'hockey', 'tennis', 'storarena', 'ishall'), 'Hemmalaget vann igen', 'Publiken jublade när laget avgjorde i sista minuten.', 'smile'],
           [has('church'), 'Kyrkokören söker sångare', 'Kören behöver fler tenorer. ”Det räcker att man tycker om att sjunga”, säger körledaren.', 'smile'],
           [has('clinic', 'hospital'), 'Vårdcentralen tipsar', 'Glöm inte att tvätta händerna – förkylningarna går runt i ' + city + '.', 'health'],
           [has('koloni'), 'Rekordskörd i kolonilotterna', 'En odlare visade stolt upp en zucchini på nästan tre kilo.', 'cat_leisure'],
           [has('museum'), 'Ny utställning på museet', 'Stadsmuseet visar gamla vykort från ' + city + 's första år.', 'cat_civic'],
+          [has('hotell', 'lyxhotell', 'camping'), 'Fullbokat i helgen', 'Hotellen i ' + city + ' rapporterar att turisterna gärna stannar en natt extra.', 'cat_tourism'],
+          [has('djurpark'), 'Björnungar i djurparken', 'Två små björnungar har vaknat ur idet. Köerna ringlar sig långa.', 'cat_tourism'],
+          [has('nojesfalt'), 'Ny åkattraktion på nöjesfältet', 'Den nya berg- och dalbanan är ”den snabbaste i regionen”, lovar nöjesfältet.', 'cat_tourism'],
+          [has('observatorium'), 'Stjärnklart över ' + city, 'Observatoriet bjöd in till visning av Saturnus ringar. Kön ringlade sig ut på gatan.', 'telescope'],
+          [has('forskningslab'), 'Forskare prisas', 'En ung forskare från ' + city + 's forskningslabb har fått ett internationellt pris.', 'flask'],
           [has('elderly'), 'Bingo på äldreboendet', 'De boende spelade bingo hela eftermiddagen. Vinsten blev en tårta.', 'smile']
         ].filter((c) => c[0]);
         while (distinct() < 3 && calm.length) {

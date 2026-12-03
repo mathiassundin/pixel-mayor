@@ -60,6 +60,7 @@
         onPowerView: () => this.toggleView('power'),
         onCash: () => this.openEconomy(),
         onCitizens: () => this.citizens.open(),
+        onTourism: () => this.budget.open('tourism'),
         onMarkRead: () => {
           this.sim.notifications.markAllRead();
           this.hud.renderNotifications(this.sim.notifications);
@@ -77,6 +78,12 @@
           else if (action === 'upgrade') {
             const [bid, key] = id.split(':');
             this.startUpgrade(+bid, key);
+          } else if (action === 'venue') {
+            const [bid, key] = id.split(':');
+            this.startVenue(+bid, key);
+          } else if (action === 'project') {
+            const [bid, key] = id.split(':');
+            this.startProject(+bid, key);
           } else this.familyAction(action, id);
         },
         onPaper: () => this.openPaper(),
@@ -235,6 +242,58 @@
           seconds: ed.big ? 10 : 7
         });
       });
+      // Evenemang: gnistor när publiken kommer, och en notis efter de stora evenemangen (festival, final, fullsatta konserter)
+      sim.on('venue', (e) => {
+        const b = e.b;
+        if (e.phase === 'live') {
+          for (let i = 0; i < 5; i++) this.renderer.spawnSparkle(b.x + Math.random() * b.w, b.y + Math.random() * b.h);
+          this.sound.coin();
+        }
+        if (e.phase !== 'done') return;
+        const big = e.E.id === 'festival' || e.E.id === 'final' || (e.fill >= 0.95 && e.visitors >= 2000);
+        if (!big) return;
+        this.hud.popCard({
+          kind: 'paper',
+          icon: e.E.icon,
+          kicker: 'Evenemang',
+          stamp: e.fill >= 0.95 ? 'Fullsatt' : '',
+          title: e.E.name + ' på ' + BM.Venues.the(b.type) + ': ' + BM.formatNumber(e.visitors) + ' besökare',
+          text: BM.formatMoney(e.income) + ' i biljettintäkter. Feststämningen höjer trivseln en tid.',
+          go: 'Visa',
+          onGo: () => this.showPlace(b.x, b.y),
+          seconds: 7
+        });
+      });
+      // Forskningsgenombrott och nya stjärnor som resmål är sällsynta och får en egen notis
+      sim.on('research', (e) => {
+        if (e.phase !== 'done') return;
+        for (let i = 0; i < 4; i++) this.renderer.spawnSparkle(e.b.x + Math.random() * e.b.w, e.b.y + Math.random() * e.b.h);
+        this.hud.popCard({
+          kind: 'decision',
+          icon: e.p.icon,
+          kicker: 'Forskning',
+          title: e.p.id === 'komet' ? 'Kometen ' + sim.cityName + ' har upptäckts!' : e.p.name + ' är klart',
+          text: e.p.fact + '.',
+          go: 'Visa',
+          onGo: () => this.showPlace(e.b.x, e.b.y),
+          seconds: 8
+        });
+      });
+      sim.on('tourismStars', (e) => {
+        if (!e.up) return;
+        this.hud.popCard({
+          kind: 'paper',
+          icon: 'cat_tourism',
+          kicker: 'Turism',
+          stamp: e.stars + ' ★',
+          title: sim.cityName + ' är nu ' + BM.Tourism.STAR_NAMES[e.stars].toLowerCase(),
+          text: 'Fler turister kommer till stadens sevärdheter.',
+          go: 'Turismöversikt',
+          onGo: () => this.budget.open('tourism'),
+          nudge: 'stat-tour',
+          seconds: 8
+        });
+      });
       sim.on('merged', (b) => {
         this.renderer.spawnSparkle(b.x + b.w / 2, b.y + b.h / 2);
         if (this.selectedId != null && !sim.world.buildings.get(this.selectedId)) this.clearSelection();
@@ -385,7 +444,7 @@
       BM.DayCycle.advance(this.dayClock, dt, sim.speed, sim.paused);
       this.light = BM.DayCycle.light(mode, this.dayClock, sim.season.id, this.renderer.highContrast);
       this.hud.dayLight = mode === 'day' ? null : this.light;
-      this.traffic.update(gameDt, dt, sim.world, sim.stats.population, (sim.stats.coverage && sim.stats.coverage.transit) || 0, BM.DayCycle.activity(this.light, 'car'));
+      this.traffic.update(gameDt, dt, sim.world, sim.stats.population + ((sim.stats.tourism && sim.stats.tourism.guests) || 0) * 0.5, (sim.stats.coverage && sim.stats.coverage.transit) || 0, BM.DayCycle.activity(this.light, 'car'));
       this.walkers.update(gameDt, dt, sim.world, sim.stats.population, BM.DayCycle.activity(this.light, 'walk'));
       // Årstid, väder och fordon (fordonen interpoleras mellan de fasta logiska stegen)
       this.renderer.setSeasonState(BM.Weather.visual(sim));
@@ -451,10 +510,20 @@
             legend([['#ffd63c', 'Här når elen'], ['#ff5a28', 'Nätet har för lite el'], ['#ff4646', 'Byggnad eller ledning utan el']]) +
             '<p class="muted small">Byggnader och kraftledningar leder elen vidare till allt inom 2 rutor. Börja en ny ledning i det gula området, så får den el.</p>'
         );
+      } else if (this.viewMode === 'normal' && this.tourismFocus()) {
+        this.hud.showNet('Turism', BM.tourismNetHTML(this.sim));
       } else if (this.viewMode === 'happy' || this.viewMode === 'pollution' || this.viewMode === 'crime') {
         const v = this._overlayStats(this.viewMode);
         this.hud.showNet(v.title, v.html);
       } else this.hud.hideNet();
+    }
+
+    /** Ska turismens sammanfattning visas? När Turism-fliken är öppen eller ett verktyg därifrån är valt. */
+    tourismFocus() {
+      const tool = this.tools.tool;
+      const def = tool && BM.TOOLS[tool] && BM.TOOLS[tool].building ? BM.BUILDINGS[BM.TOOLS[tool].building] : null;
+      if (def) return def.cat === 'tourism';
+      return !tool && this.hud.activeCat === 'tourism';
     }
 
     /** Ska vattnets sammanfattning visas? När en vattenpump, ett vattentorn eller ett reningsverk är valt, eller när Vatten-fliken är öppen. */
@@ -744,6 +813,48 @@
       this.renderer.spawnDust(b.x, b.y, b.w, b.h);
       this.previewUpgrade(null);
       this.hud.announce(u.name + ' byggs för ' + BM.formatMoney(u.cost) + ' och är klar om ' + b.upg.days + ' dagar. Byggnaden är öppen som vanligt under tiden.');
+      this.refreshHud();
+    }
+
+    /** Bokar ett evenemang från byggnadens inforuta. */
+    startVenue(bid, key) {
+      const b = this.sim.world.buildings.get(bid);
+      if (!b) return;
+      const reason = BM.Venues.blocked(this.sim, b, key);
+      if (reason) {
+        this.sound.error();
+        this.hud.toast(reason);
+        this.hud.announce(reason, true);
+        return;
+      }
+      const E = BM.VENUE_EVENTS[key];
+      const exp = BM.Venues.expected(this.sim, b, key);
+      BM.Venues.start(this.sim, b, key);
+      this.sound.coin();
+      const text = E.name + ' bokad för ' + BM.formatMoney(E.cost) + '. Förberedelserna tar ' + E.prep + ' dagar, och ca ' + BM.formatNumber(exp.visitors) + ' besökare väntas.';
+      this.hud.toast(text);
+      this.hud.announce(text);
+      this.refreshHud();
+    }
+
+    /** Startar ett forskningsprojekt från byggnadens inforuta. */
+    startProject(bid, key) {
+      const b = this.sim.world.buildings.get(bid);
+      if (!b) return;
+      const reason = BM.Research.blocked(this.sim, b, key);
+      if (reason) {
+        this.sound.error();
+        this.hud.toast(reason);
+        this.hud.announce(reason, true);
+        return;
+      }
+      const p = BM.Research.byId(key);
+      BM.Research.start(this.sim, b, key);
+      this.sound.build();
+      const left = BM.Research.daysLeft(this.sim, b);
+      const text = p.name + ' har startat för ' + BM.formatMoney(p.cost) + (left < Infinity ? ' och är klart om ca ' + left + ' dagar.' : '. Forskningen står still tills byggnaden får el.');
+      this.hud.toast(text);
+      this.hud.announce(text);
       this.refreshHud();
     }
 

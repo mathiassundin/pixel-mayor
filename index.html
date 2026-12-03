@@ -154,6 +154,11 @@
             <span class="msp-pct" id="dec-pct">60 %</span>
             <span id="dec-badge" class="badge ms" hidden>!</span>
           </button>
+          <!-- Turismen: stjärnor, besökare per månad och hur långt det är kvar till nästa stjärna -->
+          <button id="stat-tour" class="vbtn ms-progress tour-progress" type="button" hidden aria-label="Turism – öppna turismöversikt">
+            <span class="vicon" id="tourprogress-icon"></span>
+            <span class="msp-text"><span class="msp-name"><span id="tour-stars" class="stars" aria-hidden="true"></span> <span id="tour-val">0</span>/mån</span><span class="msp-bar"><span id="tour-fill"></span></span></span>
+          </button>
         </div>
 
         <div id="warning-ticker" class="ticker" hidden></div>
@@ -272,6 +277,9 @@
     <script src="js/models/Events.js"></script>
     <script src="js/models/Growth.js"></script>
     <script src="js/models/Upgrades.js"></script>
+    <script src="js/models/Tourism.js"></script>
+    <script src="js/models/Venues.js"></script>
+    <script src="js/models/Research.js"></script>
     <script src="js/models/Farming.js"></script>
     <script src="js/models/Merging.js"></script>
     <script src="js/models/Population.js"></script>
@@ -302,6 +310,7 @@
     <script src="js/views/CivicSprites.js"></script>
     <script src="js/views/StationSprites.js"></script>
     <script src="js/views/FarmSprites.js"></script>
+    <script src="js/views/TourismSprites.js"></script>
     <script src="js/views/SpriteCache.js"></script>
     <script src="js/views/NightFx.js"></script>
     <script src="js/views/SoundView.js"></script>
@@ -313,6 +322,7 @@
     <script src="js/views/GuideView.js"></script>
     <script src="js/views/DecisionsView.js"></script>
     <script src="js/views/NewspaperView.js"></script>
+    <script src="js/views/VenueView.js"></script>
     <script src="js/views/MenuView.js"></script>
     <!-- Controller -->
     <script src="js/controllers/InputController.js"></script>

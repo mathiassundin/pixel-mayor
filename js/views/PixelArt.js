@@ -621,6 +621,16 @@
     up_reach: ['....cccc....', '..cc....cc..', '.c........c.', '.c..kkkk..c.', 'c..kyyyyk..c', 'c..kyyyyk..c', 'c..kyyyyk..c', 'c..kyyyyk..c', '.c..kkkk..c.', '.c........c.', '..cc....cc..', '....cccc....'],
     cat_civic: ['.....krrrr..', '.....krrrr..', '.....kk.....', '...kkyykk...', '.kkyyyyyykk.', 'kkkkkkkkkkkk', '.kWkWkkWkWk.', '.kWkWkkWkWk.', '.kWkWkkWkWk.', '.kWkWnnWkWk.', 'kWWWWnnWWWWk', 'kkkkkkkkkkkk'],
     chip: ['...k..k..k..', '.kkkkkkkkkk.', '.kGGGGGGGGk.', 'kkGkkkkkkGkk', '.kGkccccgGk.', '.kGkccbbkGk.', 'kkGkcbbbkGkk', '.kGkcbbbkGk.', '.kGkkkkkkGk.', 'kkGGGGGGGGkk', '.kkkkkkkkkk.', '...k..k..k..'],
+    // Blåljus, turism, evenemang och forskning
+    cat_rescue: ['.....kk.....', 'b...kbck...b', '.b.kbbcbk.b.', '...kbbbbk...', 'bb.kbbbbk.bb', '...kbbbbk...', '.b.kbbbbk.b.', 'b.kkkkkkkk.b', '..kWWWWWWk..', '.kkkkkkkkkk.', '.krrrrrrrrk.', '.kkkkkkkkkk.'],
+    cat_tourism: ['....kkkk....', '...kk..kk...', '.kkkkkkkkkk.', 'kooooooooook', 'kobbooooyyok', 'kobboooyyyok', 'kNNNNNNNNNNk', 'kooooooooook', 'kooggooooook', 'kooggooooook', 'kkkkkkkkkkkk', '.kk......kk.'],
+    ticket: ['............', '............', 'kkkkkkkkkkkk', 'kyyyyyYyyyyk', 'kyrrryYyyyyk', '.kyyyyYyyyk.', '.kyyyyYyyyk.', 'kyrrryYyyyyk', 'kyyyyyYyyyyk', 'kkkkkkkkkkkk', '............', '............'],
+    ball: ['....kkkk....', '..kkwwwwkk..', '.kwwwkkwwwk.', '.kwwkkkkwwk.', 'kwwwkkkkwwwk', 'kkwwwkkwwwkk', 'kkkwwwwwwkkk', 'kwwwwwwwwwwk', '.kwwkwwkwwk.', '.kwkkwwkkwk.', '..kkwwwwkk..', '....kkkk....'],
+    note: ['.....kk.....', '.....kvk....', '.....kvvk...', '.....kvkvk..', '.....kvk.vk.', '.....kvk..k.', '.....kvk....', '..kkkkvk....', '.kvvvvvk....', 'kvvvvvvk....', 'kvvvvvk.....', '.kkkkk......'],
+    mask: ['............', '.kkkkkkkkkk.', 'kWWWWWWWWWWk', 'kWkkWWWWkkWk', 'kWkkWWWWkkWk', 'kWWWWWWWWWWk', 'kWWWWkkWWWWk', '.kWWWWWWWWk.', '.kWkWWWWkWk.', '..kWkkkkWk..', '...kWWWWk...', '....kkkk....'],
+    telescope: ['..........kk', '........kkbk', '......kkbbk.', '....kkbbbk..', '..kkbbbkk...', '.kbbbkkk....', 'kbbkk.k.....', '.kk..k.k....', '.....k.k....', '....k...k...', '....k...k...', '...kk...kk..'],
+    flask: ['....kkkk....', '....kWWk....', '....kWWk....', '....kWWk....', '...kWWWWk...', '..kWWWWWWk..', '.kWggggggWk.', '.kggwggggGk.', 'kgggggwgggGk', 'kggggggggGGk', '.kkkkkkkkkk.', '............'],
+    trip_tour: ['..kk....', 'kkkkkkkk', 'kWWkkWWk', 'kWkbbkWk', 'kWkbbkWk', 'kWWkkWWk', 'kkkkkkkk', '........'],
     // Små ikoner (8×8) för bilarnas ärenden
     trip_work: ['..kkkk..', '..k..k..', 'kkkkkkkk', 'knnnnnnk', 'kkkyykkk', 'knnnnnnk', 'knnnnnnk', 'kkkkkkkk'],
     trip_shop: ['..kkkk..', '..k..k..', 'kkkkkkkk', 'kbbbbbbk', 'kwwwwwwk', 'kbbbbbbk', 'kbbbbbbk', 'kkkkkkkk'],

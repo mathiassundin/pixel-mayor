@@ -11,9 +11,9 @@
    */
   BM.MILESTONES = [
     { id: 'byalag', name: 'Byalag', req: { pop: 150 }, sectors: 2, grant: 10000, unlocks: ['mayor', 'preschool', 'primary', 'fire_s', 'police_s', 'clinic', 'garbage', 'pump_l', 'church', 'busdepot', 'busstop', 'park_l', 'koloni', 'skatepark', 'strandbad', 'isbana', 'kungastaty', 'borgstaty'] },
-    { id: 'smastad', name: 'Småstad', req: { pop: 500 }, sectors: 4, grant: 20000, unlocks: ['secondary', 'library', 'elderly', 'cemetery', 'off', 'hydro', 'sewage', 'football', 'tennis', 'simhall', 'stadstorg', 'stadshus'], features: ['taxes', 'districts'] },
-    { id: 'kopstad', name: 'Köpstad', req: { pop: 1200, edu: 25 }, sectors: 6, grant: 30000, unlocks: ['upper', 'fire_l', 'police_l', 'hospital', 'hockey', 'scen', 'skattekontor'] },
-    { id: 'stad', name: 'Stad', req: { pop: 2500, edu: 40, net: 0 }, sectors: 9, grant: 50000, unlocks: ['university', 'tech', 'nuclear', 'tingsratt'] },
+    { id: 'smastad', name: 'Småstad', req: { pop: 500 }, sectors: 4, grant: 20000, unlocks: ['secondary', 'library', 'elderly', 'cemetery', 'off', 'hydro', 'sewage', 'football', 'tennis', 'simhall', 'stadstorg', 'stadshus', 'turistbyra', 'camping', 'hotell', 'konsthall', 'utsiktstorn'], features: ['taxes', 'districts', 'tourism'] },
+    { id: 'kopstad', name: 'Köpstad', req: { pop: 1200, edu: 25 }, sectors: 6, grant: 30000, unlocks: ['upper', 'fire_l', 'police_l', 'hospital', 'hockey', 'scen', 'skattekontor', 'observatorium', 'konserthus', 'eventhall', 'sjofart', 'fyr', 'nojesfalt'] },
+    { id: 'stad', name: 'Stad', req: { pop: 2500, edu: 40, net: 0 }, sectors: 9, grant: 50000, unlocks: ['university', 'tech', 'nuclear', 'tingsratt', 'forskningslab', 'lyxhotell', 'djurpark', 'teknikmuseum', 'storarena', 'ishall'] },
     { id: 'regionstad', name: 'Regionstad', req: { pop: 5000, edu: 50, happy: 60 }, sectors: 12, grant: 80000, unlocks: ['museum'] },
     { id: 'storstad', name: 'Storstad', req: { pop: 10000, edu: 60, happy: 65 }, sectors: 16, grant: 120000, unlocks: ['palats'] }
   ];
@@ -21,7 +21,8 @@
   /** Funktioner (inte byggnader) som låses upp av milstolpar. icon = nyckel i SpriteCache.toolIcon. */
   BM.FEATURES = {
     taxes: { id: 'taxes', name: 'Skattejustering', icon: 'feature_taxes', desc: 'Bestäm stadens skatter, avgifter och taxor under Skatter & avgifter i budgeten.' },
-    districts: { id: 'districts', name: 'Stadsdelar', icon: 'feature_districts', desc: 'Dela in staden i stadsdelar med egen planeringsinriktning och egna skatter.' }
+    districts: { id: 'districts', name: 'Stadsdelar', icon: 'feature_districts', desc: 'Dela in staden i stadsdelar med egen planeringsinriktning och egna skatter.' },
+    tourism: { id: 'tourism', name: 'Turism', icon: 'feature_tourism', desc: 'Turister kommer till stadens sevärdheter. Bygg hotell så att de kan sova över, och följ turismen i mätaren under toppraden.' }
   };
 
   /** Vad som börjar hända i staden vid varje milstolpe (visas i popupen). [ikon, text] */
@@ -46,20 +47,25 @@
       ['drop', 'Reningsverk renar avloppet och marken runt omkring.'],
       ['bolt', 'Vattenkraft kan byggas vid strömmande vatten.'],
       ['cat_leisure', 'Fotbollsmatcher, friidrott och en simhall som är öppen året runt.'],
-      ['candle', 'Invånare kan avlida. Kyrkogården ger de anhöriga stillhet och äldreboenden ger trygghet.']
+      ['candle', 'Invånare kan avlida. Kyrkogården ger de anhöriga stillhet och äldreboenden ger trygghet.'],
+      ['cat_tourism', 'Turism: sevärdheter lockar besökare, och hotell och camping ger dem bäddar. Turismmätaren under toppraden visar hur det går.']
     ],
     kopstad: [
       ['fire', 'Större brand- och polisstationer med fler utryckningsfordon och längre räckvidd.'],
       ['health', 'Sjukhus kan ta hand om hela staden.'],
       ['school', 'Gymnasium höjer kunskapsnivån ytterligare.'],
       ['cat_civic', 'Skattekontoret ger mer skatteintäkter och lugnar invånarna när du höjer skatten.'],
-      ['cat_leisure', 'Ishockeymatcher året runt och konserter på friluftsscenen från vår till höst.']
+      ['cat_leisure', 'Ishockeymatcher året runt och konserter på friluftsscenen från vår till höst.'],
+      ['ticket', 'Evenemang: klicka på arenor, scener, konserthus och evenemangshallar för att boka matcher, konserter, festivaler och mässor.'],
+      ['telescope', 'Observatoriet startar projekt som stjärnkvällar och kometjakt.']
     ],
     stad: [
       ['school', 'Universitet lockar studenter från hela regionen.'],
       ['chip', 'Hi-tech-industri ger höga skatteintäkter utan utsläpp. Den kräver gymnasium, universitet och välutbildade invånare.'],
       ['cat_civic', 'Tingsrätten minskar brottsligheten i hela staden.'],
-      ['bolt', 'Kärnkraft ger enorma mängder el – men kräver hög utbildningsnivå.']
+      ['bolt', 'Kärnkraft ger enorma mängder el – men kräver hög utbildningsnivå.'],
+      ['flask', 'Forskningslabbet tar fram ny teknik som ger staden bestående fördelar.'],
+      ['ticket', 'Storarenor för fotboll och ishockey med plats för finaler och stora konserter.']
     ],
     regionstad: [
       ['people', 'Staden är nu en regionstad, och marken räcker längre.'],

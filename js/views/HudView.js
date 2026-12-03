@@ -158,6 +158,7 @@
       $('powerview-icon').innerHTML = BM.iconImg('bolt');
       $('happy-icon').src = BM.iconURL('smile', 2);
       $('edu-icon').src = BM.iconURL('school', 2);
+      $('tourprogress-icon').innerHTML = BM.iconImg('cat_tourism');
       // Toppanelens höjd styr placeringen av paneler under den (radbryts på mobil)
       const tb = $('topbar');
       this._syncTopbar = () => {
@@ -194,6 +195,7 @@
       $('btn-powerview').addEventListener('click', () => this.h.onPowerView());
       $('stat-cash').addEventListener('click', () => this.h.onCash());
       $('stat-pop').addEventListener('click', () => this.h.onCitizens());
+      $('stat-tour').addEventListener('click', () => this.h.onTourism());
       $('notif-markread').addEventListener('click', () => this.h.onMarkRead());
       $('notif-clear').addEventListener('click', () => this.h.onClearRead());
       $('info-close').addEventListener('click', () => this.h.onInfoClose());
@@ -333,6 +335,27 @@
         $('stat-pop').title = 'Invånare, trivsel och utbildningsnivå – klicka för vad invånarna tycker och önskar';
         lv.edu = edu;
         lv.pop2 = pop;
+      }
+      // Turismen: stjärnor och besökare per månad, när turismen är upplåst
+      const tour = sim.stats.tourism;
+      const tourKey = tour && tour.on ? tour.stars + '|' + tour.visitors : 'off';
+      if (lv.tour !== tourKey) {
+        const el = $('stat-tour');
+        el.hidden = tourKey === 'off';
+        if (tour && tour.on) {
+          // Fem stjärnor där de tomma är grå. Mätaren visar hur långt det är kvar till nästa stjärna.
+          let st = '';
+          for (let i = 0; i < 5; i++) st += '<span class="' + (i < tour.stars ? 'on' : 'off') + '">★</span>';
+          $('tour-stars').innerHTML = st;
+          $('tour-val').textContent = BM.formatNumber(tour.visitors);
+          const S = BM.TOURISM.stars;
+          const lo = tour.stars > 0 ? S[tour.stars - 1] : 0;
+          const hi = S[tour.stars];
+          $('tour-fill').style.width = (hi ? BM.clamp(((tour.visitors - lo) / (hi - lo)) * 100, 0, 100) : 100) + '%';
+          el.setAttribute('aria-label', 'Turism: ' + tour.stars + ' av 5 stjärnor, ' + BM.formatNumber(tour.visitors) + ' besökare i månaden – öppna turismöversikt');
+          el.title = BM.Tourism.STAR_NAMES[tour.stars] + ' – ' + BM.formatNumber(tour.visitors) + ' besökare i månaden, varav ' + BM.formatNumber(tour.guests) + ' sover över. Klicka för turismöversikten.';
+        }
+        lv.tour = tourKey;
       }
       const date = sim.dateLabel();
       const dateChanged = lv.date !== date;
@@ -1223,7 +1246,7 @@
       row('El', b.powered ? yes : no);
       row('Vatten', b.watered ? yes : no);
       row('Driftskostnad', '<span class="bad">' + BM.formatMoney(def.upkeep) + '/mån</span>');
-    } else if (def.kind === 'service' || def.kind === 'edu' || def.kind === 'leisure' || def.kind === 'transit' || def.kind === 'civic') {
+    } else if (def.kind === 'service' || def.kind === 'edu' || def.kind === 'leisure' || def.kind === 'transit' || def.kind === 'civic' || (def.kind === 'research' && def.service)) {
       const svc = def.service;
       constr();
       civicRows();
@@ -1244,7 +1267,8 @@
       if (def.seasonal) {
         const sf = BM.Services.seasonFactor(sim, def);
         const ice = def.seasonal === 'winter';
-        row('Säsong', sf >= 1 ? '<span class="ok">' + (ice ? 'Öppet – isen är spolad' : 'Högsäsong – fullt med badgäster') + '</span>' : '<span class="muted">' + (ice ? 'Stängt – öppnar i december' : (sim.season.id === 'winter' ? 'Vinterstängt' : 'Lågsäsong') + ' (' + Math.round(sf * 100) + ' %)') + '</span>');
+        const fun = b.type === 'nojesfalt';
+        row('Säsong', sf >= 1 ? '<span class="ok">' + (ice ? 'Öppet – isen är spolad' : fun ? 'Högsäsong – alla attraktioner är öppna' : 'Högsäsong – fullt med badgäster') + '</span>' : '<span class="muted">' + (ice ? 'Stängt – öppnar i december' : (sim.season.id === 'winter' ? 'Vinterstängt' : 'Lågsäsong') + ' (' + Math.round(sf * 100) + ' %)') + '</span>');
       }
       if (b.type === 'park_l') row('Fontän', b.powered && sim.season.id !== 'winter' ? '<span class="ok">Igång</span>' : '<span class="muted">Avstängd' + (sim.season.id === 'winter' ? ' under vintern' : ' (ingen el)') + '</span>');
       if (def.green) row('Grönska', '<span class="ok">Räknas som park i gröna zoner</span>');
@@ -1254,7 +1278,7 @@
       knowledge();
       if (b.eff != null && b.eff < 0.99 && b.constr === 0 && !def.civic) row('Effektivitet', '<span class="warn">' + Math.round(b.eff * 100) + ' %</span>');
       const full = (def.upkeep || 0) + BM.Upgrades.upkeep(b);
-      const service = def.cat !== 'civic' && (def.kind === 'service' || def.kind === 'edu');
+      const service = def.cat !== 'civic' && (def.kind === 'service' || def.kind === 'edu' || def.kind === 'research');
       const up = service ? BM.Civic.serviceCost(sim, full) : full;
       // Stadshuset gör driften billigare, och besluten kan göra den billigare eller dyrare
       const base = (sim.civicBase && sim.civicBase.upkeep) || 0;
@@ -1263,6 +1287,15 @@
       if (service && base > 0) notes.push('<span class="ok">−' + BM.formatDec(base * 100) + ' % av stadshuset</span>');
       if (service && Math.abs(fromDecisions) > 0.001) notes.push('<span class="' + (fromDecisions > 0 ? 'ok' : 'bad') + '">' + (fromDecisions > 0 ? '−' : '+') + BM.formatDec(Math.abs(fromDecisions) * 100) + ' % av beslut</span>');
       row('Driftskostnad', up ? '<span class="bad">' + BM.formatMoney(up) + '/mån</span>' + (notes.length ? ' (' + notes.join(', ') + ')' : '') : '<span class="ok">0 kr</span>');
+    } else if (def.kind === 'tourism' || def.kind === 'research') {
+      // Hotell, turistbyråer, sevärdheter utan service och forskningslabbet
+      constr();
+      if (def.powerUse) row('El', b.powered ? yes : no);
+      if (def.water) row('Vatten', b.watered ? yes : no);
+      if (def.needsShore) row('Vid vatten', sim.world.waterAdjacent(b.x, b.y, b.w, b.h) ? yes : no);
+      knowledge();
+      const up = def.kind === 'research' ? BM.Civic.serviceCost(sim, def.upkeep || 0) : def.upkeep || 0;
+      row('Driftskostnad', up ? '<span class="bad">' + BM.formatMoney(up) + '/mån</span>' : '<span class="ok">0 kr</span>');
     } else if (def.kind === 'treatment') {
       constr();
       row('El', b.powered ? yes : no);
@@ -1297,6 +1330,13 @@
       const wt = sim.stats.water;
       row('Vattentryck', Math.round(wt.pressure * 100) + ' %');
       row('Driftskostnad', '<span class="bad">' + BM.formatMoney(def.upkeep + BM.Upgrades.upkeep(b)) + '/mån</span>');
+    }
+    // Turism, evenemang och forskning
+    if (!def.growable && def.kind !== 'ruin') {
+      const tour = BM.tourInfoRows(b, sim);
+      if (tour) rows.push(tour);
+      rows.push(BM.venueSectionHTML(b, sim));
+      rows.push(BM.researchSectionHTML(b, sim));
     }
     // Familjerna som bor i huset
     if (def.kind === 'res' && b.level > 0 && b.occ > 0) rows.push(BM.familyHTML(sim, b, opts));

@@ -231,7 +231,8 @@
     { id: 'taxes', label: 'Skatter & avgifter' },
     { id: 'loans', label: 'Lån' },
     { id: 'districts', label: 'Stadsdelar' },
-    { id: 'services', label: 'Service' }
+    { id: 'services', label: 'Service' },
+    { id: 'tourism', label: 'Turism' }
   ];
 
   class BudgetView {
@@ -350,15 +351,97 @@
         '<div class="eco-grid"><section><h3>Intäkter (prognos)</h3><table class="eco">' +
         row('Skatt bostäder', b.incRes, 'ok') + row('Skatt butiker', b.incCom, 'ok') + row('Skatt kontor', b.incOff, 'ok') + row('Skatt industri', b.incInd, 'ok') + row('Skatt hi-tech', b.incTech, 'ok') + row('Jordbruk', b.incFarm, 'ok') +
         row('Avgift skola & förskola', b.feeSchool, 'ok') + row('Avgift vård & omsorg', b.feeHealth, 'ok') + row('Avgift räddning & polis', b.feeRescue, 'ok') + row('Avgift driftdepå', b.feeDepot, 'ok') + row('Avgift kultur', b.feeCulture, 'ok') + row('Entré sportarenor', b.feeSport, 'ok') + row('Biljettintäkter buss', b.incTransit, 'ok') +
+        (b.incHotel || b.incTourShop ? row('Turistskatt (hotellnätter)', b.incHotel, 'ok') + row('Skatt på turisternas inköp', b.incTourShop, 'ok') : '') +
         row('Eltaxa', b.utilPower, 'ok') + row('Vattentaxa', b.utilWater, 'ok') + row('Avloppstaxa', b.utilSewage, 'ok') + row('Sophämtning', b.utilGarbage, 'ok') +
         (b.incDecisions ? row('Avtal från beslut', b.incDecisions, 'ok') : '') +
         '<tr class="sum"><th scope="row">Summa</th><td class="ok">' + BM.formatMoney(est.income) + '</td></tr></table></section>' +
         '<section><h3>Kostnader (prognos)</h3><table class="eco">' +
-        row('Kraftverk & vattenverk', b.upBuild, 'bad') + row('Service & skolor', b.upService, 'bad') + row('Stadsbyggnader', b.upCivic, 'bad') + row('Kollektivtrafik', b.upTransit, 'bad') + row('Parker, sport & dekor', b.upLeisure, 'bad') + row('Vägar', b.upRoads, 'bad') + row('Broar', b.upBridges, 'bad') + row('Kraftledningar', b.upLines, 'bad') + row('Vattenrör', b.upPipes, 'bad') +
+        row('Kraftverk & vattenverk', b.upBuild, 'bad') + row('Service & skolor', b.upService, 'bad') + row('Stadsbyggnader', b.upCivic, 'bad') + row('Kollektivtrafik', b.upTransit, 'bad') + row('Parker, sport & dekor', b.upLeisure, 'bad') + (b.upTourism ? row('Turism & evenemang', b.upTourism, 'bad') : '') + row('Vägar', b.upRoads, 'bad') + row('Broar', b.upBridges, 'bad') + row('Kraftledningar', b.upLines, 'bad') + row('Vattenrör', b.upPipes, 'bad') +
         row('Amortering på lån', b.loanAmort, 'bad') + row('Ränta på lån', b.loanInterest, 'bad') +
         (b.upDecisions ? row('Åtaganden från beslut', b.upDecisions, 'bad') : '') +
         '<tr class="sum"><th scope="row">Summa</th><td class="bad">' + BM.formatMoney(est.expense) + '</td></tr>' +
         '<tr class="sum"><th scope="row">Netto</th><td class="' + (est.income - est.expense >= 0 ? 'ok' : 'bad') + '">' + BM.formatMoney(est.income - est.expense) + '</td></tr></table></section></div>';
+    }
+
+    /* ---------------- Turism ---------------- */
+    render_tourism(p) {
+      const sim = this.sim;
+      if (!BM.Tourism.on(sim)) {
+        p.innerHTML = this._locked(this.g.app.sprites.toolIcon('feature_tourism'), 'Turismen är låst', BM.Milestones.featureLockText('tourism'), 'Då kan du bygga hotell, camping, sevärdheter och arenor för evenemang under Turism & evenemang.');
+        return;
+      }
+      const t = BM.Tourism.compute(sim);
+      const inc = BM.Tourism.income(sim);
+      const T = BM.TOURISM;
+      const tile = (label, value, cls) => '<div class="stat-tile"><span class="st-label">' + label + '</span><span class="st-value ' + (cls || '') + '">' + value + '</span></div>';
+      const next = T.stars[t.stars];
+      let html =
+        '<div class="tour-head">' + BM.starsHTML(t.stars) + '<div><strong>' + esc(BM.Tourism.STAR_NAMES[t.stars]) + '</strong><span class="muted">' + (next ? BM.formatNumber(next) + ' besökare i månaden ger ' + (t.stars + 1) + ' stjärnor' : 'Högsta betyget') + '</span></div></div>' +
+        '<div class="tiles">' +
+        tile('Besökare per månad', BM.formatNumber(t.visitors)) +
+        tile('Sover över', BM.formatNumber(t.guests)) +
+        tile('Dagsbesökare', BM.formatNumber(t.day + t.family)) +
+        tile('Bäddar', BM.formatNumber(t.beds) + ' <small>(' + Math.round(t.occupancy * 100) + ' %)</small>', t.occupancy >= 0.9 ? 'warn' : '') +
+        tile('Intäkter per månad', '+' + BM.formatMoney(inc.hotel + inc.shop), 'ok') +
+        tile('Utan bädd', BM.formatNumber(t.lost), t.lost > 0 ? 'bad' : 'ok') +
+        '</div>';
+      // Vad som lockar turisterna
+      const rows = t.sources.map((s) => '<tr><th scope="row">' + esc(s.name) + (s.n > 1 ? ' <span class="muted">×' + s.n + '</span>' : '') + '</th><td>' + BM.formatDec(s.attract) + '</td></tr>');
+      if (t.nature) rows.push('<tr><th scope="row">Naturen <span class="muted">(karttyp och berg på din mark)</span></th><td>' + BM.formatDec(t.nature) + '</td></tr>');
+      if (t.science) rows.push('<tr><th scope="row">Forskning <span class="muted">(kometen)</span></th><td>' + BM.formatDec(t.science) + '</td></tr>');
+      html +=
+        '<div class="eco-grid"><section><h3>Vad som lockar</h3><table class="eco"><thead><tr><th scope="col">Sevärdhet</th><th scope="col">Lockelse</th></tr></thead><tbody>' + rows.join('') +
+        '<tr class="sum"><th scope="row">Summa</th><td>' + BM.formatDec(t.attract) + '</td></tr></tbody></table>' +
+        '<p class="muted small">Flera av samma sort lockar mindre: den andra ger ' + Math.round(T.same[1] * 100) + ' % och de följande ' + Math.round(T.same[2] * 100) + ' %.</p></section>';
+      // Hur staden uppfattas och vart pengarna går
+      const fee = sim.taxes.fees.tourism;
+      html +=
+        '<section><h3>Resmålet</h3><table class="eco">' +
+        '<tr><th scope="row">Stadens dragningskraft</th><td class="' + (t.appeal >= 0.9 ? 'ok' : t.appeal >= 0.6 ? 'warn' : 'bad') + '">' + Math.round(t.appeal * 100) + ' %</td></tr>' +
+        '<tr><th scope="row">Marknadsföring (turistbyråer)</th><td>+' + Math.round(t.market * 100) + ' %</td></tr>' +
+        '<tr><th scope="row">Årstid (' + esc(sim.season.name.toLowerCase()) + ')</th><td>' + Math.round((T.season[sim.season.id] || 1) * 100) + ' %</td></tr>' +
+        '<tr><th scope="row">Besökare från evenemang i månaden</th><td>' + BM.formatNumber(t.events) + '</td></tr>' +
+        '<tr><th scope="row">Turistskatt ' + String(fee).replace('.', ',') + ' kr/natt × ' + BM.formatNumber(t.nights) + ' nätter</th><td class="ok">+' + BM.formatMoney(inc.hotel) + '</td></tr>' +
+        '<tr><th scope="row">Skatt på turisternas inköp</th><td class="ok">+' + BM.formatMoney(inc.shop) + '</td></tr>' +
+        '</table><p class="muted small">Dragningskraften beror på trivsel, brottslighet och luften. Turistskatten ändrar du under Skatter & avgifter – en hög skatt skrämmer bort turister.</p></section></div>';
+      // Tips
+      const tips = [];
+      if (t.lost > 0) tips.push(BM.formatNumber(t.lost) + ' turister hittade ingen bädd. Bygg hotell eller camping.');
+      else if (t.beds === 0) tips.push('Utan hotell eller camping åker alla turister hem samma dag. Bygg ett hotell så stannar de och handlar mer.');
+      if (t.appeal < 0.7) tips.push('Låg trivsel, brottslighet eller dålig luft skrämmer bort turister.');
+      if (t.market < T.marketMax - 0.001) tips.push('En turistbyrå marknadsför staden och ger fler besökare.');
+      if (!t.sources.some((s) => BM.BUILDINGS[s.type].venue)) tips.push('Arenor, scener och konserthus kan hålla evenemang som lockar tusentals besökare. Klicka på byggnaden för att boka.');
+      if (BM.feePressure(fee, BM.FEE_KEYS.find((f) => f.key === 'tourism')) > 0.3) tips.push('Turistskatten är hög och gör att färre kommer.');
+      if (tips.length) html += '<h3>Så lockar du fler</h3><ul class="tour-tips">' + tips.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>';
+      // Arenor och scener
+      const venues = Array.from(sim.world.buildings.values()).filter((b) => BM.BUILDINGS[b.type].venue && b.constr === 0);
+      if (venues.length) {
+        html += '<h3>Arenor och scener</h3><table class="svc"><thead><tr><th scope="col">Byggnad</th><th scope="col">Rykte</th><th scope="col">Just nu</th></tr></thead><tbody>';
+        for (const b of venues) {
+          const rep = Math.round(BM.Venues.rep(b));
+          const ev = b.ev ? BM.VENUE_EVENTS[b.ev.id] : null;
+          html += '<tr><th scope="row"><button type="button" class="linkbtn" data-goto="' + b.x + ',' + b.y + '">' + esc(BM.BUILDINGS[b.type].name) + '</button></th><td><span class="meter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + rep + '"><span style="width:' + rep + '%" class="' + (rep >= 60 ? 'good' : rep >= 30 ? 'mid' : 'bad') + '"></span></span> ' + rep + '</td><td>' + (ev ? esc(ev.name) + (b.ev.phase === 'prep' ? ' om ' + b.ev.days + ' d' : ' pågår') : '<span class="muted">Ledig</span>') + '</td></tr>';
+        }
+        html += '</tbody></table>';
+      }
+      p.innerHTML = html;
+      p.addEventListener('click', (e) => {
+        const g = e.target.closest('[data-goto]');
+        if (!g) return;
+        const [x, y] = g.dataset.goto.split(',').map(Number);
+        this.g.dialog.close();
+        this.g.showPlace(x, y);
+      });
+      const h = sim.tourism.hist;
+      if (h.length) {
+        const labels = h.map((e) => BM.C.MONTHS[e.m] + (h.length > 1 && e.m === 0 ? ' År ' + e.y : ''));
+        const c = new Chart({ title: 'Besökare per månad', aria: 'Linjediagram över turisterna de senaste ' + h.length + ' månaderna', labels: labels, kind: 'line', series: [{ name: 'Besökare', color: VIZ.s1, values: h.map((e) => e.v) }] });
+        const wrap = document.createElement('div');
+        wrap.className = 'viz-grid';
+        wrap.appendChild(c.el);
+        this.charts.push(c);
+        p.appendChild(wrap);
+      }
     }
 
     /* ---------------- Skatter & avgifter ---------------- */
@@ -654,6 +737,19 @@
         '<div class="stat-tile"><span class="st-label">Plogade vägar</span><span class="st-value ' + (sn.share > 0.45 ? 'bad' : sn.share > 0.15 ? 'warn' : 'ok') + '">' + (sn.roads ? Math.round((1 - sn.share) * 100) : 100) + ' %</span></div>' +
         '<div class="stat-tile"><span class="st-label">Pågående händelser</span><span class="st-value ' + (this.sim.events.length ? 'warn' : 'ok') + '">' + this.sim.events.length + '</span></div>' +
         '</div>';
+      // Forskning: klara och pågående projekt
+      const done = this.sim.research.done.map((id) => BM.Research.byId(id));
+      const running = Array.from(this.sim.world.buildings.values()).filter((b) => b.proj);
+      if (done.length || running.length) {
+        html += '<h3>Forskning</h3><ul class="tour-tips">';
+        for (const b of running) {
+          const pr = BM.Research.byId(b.proj.id);
+          const left = BM.Research.daysLeft(this.sim, b);
+          html += '<li>' + BM.iconImg(pr.icon) + ' <strong>' + esc(pr.name) + '</strong> pågår – ' + (left < Infinity ? 'ca ' + left + ' dagar kvar' : 'står still') + '</li>';
+        }
+        for (const pr of done) html += '<li>' + BM.iconImg('check') + ' <strong>' + esc(pr.name) + '</strong> – ' + esc(pr.fact) + '</li>';
+        html += '</ul>';
+      }
       p.innerHTML = html;
     }
   }

@@ -36,6 +36,8 @@
     cemetery: ['kyrkogårdsarbetare'],
     culture: ['kantor', 'präst', 'scentekniker'],
     library: ['bibliotekarie'],
+    tourism: ['receptionist', 'hotellstädare', 'guide', 'kock', 'evenemangsvärd', 'servitör'],
+    research: ['forskare', 'laboratorieassistent', 'astronom'],
     edu: ['lärare', 'fritidspedagog', 'skolkurator'],
     preschool: ['förskollärare', 'barnskötare'],
     university: ['universitetslektor', 'forskare'],
@@ -96,6 +98,8 @@
       else if (def.kind === 'farm') list = JOBS.farm;
       else if (b.type === 'preschool') list = JOBS.preschool;
       else if (b.type === 'university') list = JOBS.university;
+      else if (def.kind === 'research') list = JOBS.research;
+      else if (def.cat === 'tourism' && !def.venue && def.kind === 'tourism') list = JOBS.tourism;
       else if (def.kind === 'edu') list = key === 'library' ? JOBS.library : JOBS.edu;
       else if (def.cat === 'civic' || def.kind === 'civic') list = JOBS.civic;
       else if (def.kind === 'transit') list = JOBS.transit;

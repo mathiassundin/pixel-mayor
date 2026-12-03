@@ -165,7 +165,8 @@
         const prods = dev.filter((b) => BM.BUILDINGS[b.type].kind === 'power' && b.powered && w.roadAdjacent(b.x, b.y, b.w, b.h));
         if (live + prods.length * 6 >= 20) {
           const t = BM.Weather.type(sim.weather);
-          const p = Math.min(0.01, (live * 0.000028 + prods.length * 0.0011) * (t.wind >= 0.9 || t.precip === 'snow' ? 2 : 1));
+          // Varning för solstormar (observatoriets projekt) gör el-felen ovanligare
+          const p = Math.min(0.01, (live * 0.000028 + prods.length * 0.0011) * (t.wind >= 0.9 || t.precip === 'snow' ? 2 : 1)) * Math.max(0, 1 + BM.Research.fx(sim, 'faults'));
           if (rnd() < p) {
             cd.fault = 25;
             const k = live > 0 && (rnd() < 0.7 || !prods.length) ? this._serviceTile(sim, (i) => w.lineLive[i]) : -1;

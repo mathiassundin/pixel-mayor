@@ -54,6 +54,7 @@
         label: 'Service & händelser',
         icon: 'cat_service',
         html:
+          '<p>Brandstationer, polisstationer, vårdcentraler och sjukhus finns under ' + path('Blåljus') + '. Äldreboenden, driftdepåer, sopstationer, kyrkor och kyrkogårdar finns under ' + path('Service') + '.</p>' +
           '<p>Varje servicebyggnad har en räckvidd och en kapacitet, och hjälper alltid de närmaste husen först. När du väljer en servicebyggnad tonas resten av staden ned. Byggnader av samma typ lyser upp med sina cirklar, så att du ser var täckningen saknas.</p>' +
           '<h4>Bygg ut service och skolor</h4><p>Klicka på en servicebyggnad eller skola och välj under <strong>Bygg ut</strong>. Byggnaden är öppen medan bygget pågår, och påbyggnaden syns på kartan när den är klar.</p>' +
           '<ul><li><strong>Antenn eller mast:</strong> längre räckvidd och snabbare fordon.</li><li><strong>Garage:</strong> fler fordon som kan vara ute samtidigt.</li><li><strong>Extra våning eller flygel:</strong> plats för fler.</li><li><strong>Skolor och bibliotek:</strong> fler våningar, en i taget.</li><li>Varje påbyggnad ökar driftskostnaden.</li></ul>' +
@@ -64,7 +65,7 @@
           '<h4>Händelser</h4>' +
           '<ul><li><strong>Brand:</strong> brandbilar kommer från brandstationen. Släcks branden inte i tid blir huset en ruin.</li>' +
           '<li><strong>Ruiner</strong> sänker trivseln i närheten och blockerar rutan. Röj dem med bulldozern (X).</li>' +
-          '<li><strong>Brott, sjukdom och sopor:</strong> polisstation, vårdcentral och sopstation.</li>' +
+          '<li><strong>Brott, sjukdom och sopor:</strong> polisstation och vårdcentral (under Blåljus) och sopstation (under Service).</li>' +
           '<li><strong>Vattenläckor och el-fel</strong> uppstår bara vid vägar, så att driftdepåns servicebilar kan köra fram.</li>' +
           '<li><strong>Dödsfall</strong> hör till livets gång. Bygg kyrkogårdar och äldreboenden när staden växer.</li></ul>' +
           '<p>Första gången något händer pausas spelet, och en ruta visar vilken byggnad som hjälper och var den finns i menyn. Bränder, brott, sjukdomar, läckor och el-fel kan inträffa från milstolpen ' + BM.MILESTONES[0].name + ', dödsfall från ' + BM.MILESTONES[1].name + '.</p>'
@@ -77,6 +78,33 @@
           '<p>Skolorna finns under ' + path('Utbildning') + ': förskola, låg- och mellanstadium, högstadium, gymnasium, universitet och bibliotek. En skola byter aldrig skolform, men du kan bygga ut den med fler våningar. Klicka på skolan och välj under <strong>Bygg ut</strong>. Där ser du också hur många i närheten som saknar plats, och du får en notis när en skola har varit full en tid.</p>' +
           '<p>Ju fler hushåll som når skolorna, desto högre blir <strong>utbildningsnivån</strong>. Den behövs för flera milstolpar och för de högsta bostadsnivåerna. Kärnkraftverk, sjukhus, reningsverk, kontor och hi-tech arbetar sämre om nivån är för låg.</p>' +
           '<p>Klicka på <strong>Invånare</strong> i toppraden för att se snittålder, åldersgrupper och hur många som har läst varje skolnivå. Barn läser i rätt ålder. Vuxna kan läsa in nivåerna efteråt, men det går långsammare. Bussar förlänger vägen eleverna kan resa till skolan.</p>'
+      },
+      {
+        id: 'tourism',
+        label: 'Turism & evenemang',
+        icon: 'cat_tourism',
+        html:
+          '<p>Från milstolpen ' + BM.Milestones.featureMilestone('tourism').name + ' börjar turister komma till staden. Turismmätaren under toppraden visar hur många besökare som kommer varje månad och hur många stjärnor staden har som resmål. Klicka på den för en översikt med tips. Byggnaderna finns under ' + path('Turism & evenemang') + ', och när fliken är öppen visar rutan till vänster läget just nu.</p>' +
+          '<h4>Så kommer turisterna</h4><ul>' +
+          '<li><strong>Sevärdheter</strong> lockar besökare: museer, konsthallen, nöjesfältet, djurparken, utsiktstornet, fyren, arenorna, friluftsscenen, strandbadet och stadsmuseet. Flera av samma sort lockar mindre än olika sorter.</li>' +
+          '<li><strong>Läget</strong> spelar roll. Utsiktstornet och observatoriet lockar mer nära berg, campingen och utsiktstornet vid vatten och fyren på kust- och skärgårdskartor. Kartan och berg på din mark ger också lite turism.</li>' +
+          '<li><strong>Dragningskraften</strong> beror på trivsel, brottslighet och luften. En turistbyrå marknadsför staden. Fler turister kommer på sommaren.</li>' +
+          '<li><strong>Bäddar:</strong> hotell, lyxhotell och camping låter turisterna sova över. Då handlar de mer och betalar turistskatt per natt. Utan lediga bäddar åker de flesta hem samma dag. Campingen är mest öppen på sommaren.</li></ul>' +
+          '<p>Turismen ger intäkter från turistskatten och från turisternas inköp i butikerna, och fler turister ger butikerna fler kunder. Många turister ger lite mer trafik och ficktjuvar. Turistskatten ändras under Skatter & avgifter i budgeten – en hög skatt gör att färre kommer.</p>' +
+          '<h4>Evenemang</h4><p>Klicka på en arena, friluftsscenen, konserthuset eller evenemangshallen för att boka ett evenemang: matcher, konserter, festivaler, teater, mässor, galor och isshower. Kommunen betalar när du bokar, och sedan tar förberedelserna några dagar.</p><ul>' +
+          '<li>Publiken är invånare som vill gå och besökare utifrån. Fler stjärnor och ett bättre <strong>rykte</strong> för byggnaden lockar fler. Fullsatta evenemang höjer ryktet mest.</li>' +
+          '<li>Kommunen får en del av biljettintäkterna. Besökarna utifrån sover på hotellen och handlar i staden, och efteråt höjer feststämningen trivseln en tid. Mässor ger butikerna extra affärer en månad.</li>' +
+          '<li>Utomhus kan regn hålla folk hemma. Festivaler hålls bara på sommaren, friluftsscenen är stängd på vintern och finaler kräver ett gott rykte.</li>' +
+          '<li>Efter ett evenemang behöver byggnaden vila några dagar, och samma evenemang kan bokas igen först efter en tid.</li></ul>'
+      },
+      {
+        id: 'research',
+        label: 'Forskning',
+        icon: 'flask',
+        html:
+          '<p>Under ' + path('Utbildning') + ' finns <strong>observatoriet</strong> (från ' + BM.MILESTONES[BM.BUILDINGS.observatorium.unlock - 1].name + ') och <strong>forskningslabbet</strong> (från ' + BM.MILESTONES[BM.BUILDINGS.forskningslab.unlock - 1].name + ', kräver ett universitet). Klicka på byggnaden och starta ett projekt. Varje byggnad driver ett projekt i taget, och varje projekt görs en gång. Projekten kräver inget mer av dig – du får en notis när de är klara.</p>' +
+          '<ul>' + BM.RESEARCH.map((p) => '<li><strong>' + BM.esc(p.name) + '</strong> (' + (p.at === 'obs' ? 'observatoriet' : 'labbet') + ', ' + BM.formatMoney(p.cost) + '): ' + BM.esc(p.fact) + '.</li>').join('') + '</ul>' +
+          '<p>Forskningen går fortare med hög utbildningsnivå och el. Observatoriet ser bäst långt från stadens ljus och nära berg, och det ger också kultur åt bostäderna runt omkring.</p>'
       },
       {
         id: 'economy',

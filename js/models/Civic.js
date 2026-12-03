@@ -45,6 +45,9 @@
       // Stadsbyggnadernas egna effekter, utan besluten (visas i byggnadernas inforuta)
       sim.civicBase = Object.assign({}, out);
       if (BM.Decisions) BM.Decisions.addCivic(sim, out);
+      // Forskningens klara projekt, evenemangens feststämning och stadens rykte som resmål
+      if (BM.Research && sim.research) BM.Research.addCivic(sim, out);
+      if (BM.Tourism && sim.tourism) BM.Tourism.addCivic(sim, out);
       sim.civic = out;
     },
 

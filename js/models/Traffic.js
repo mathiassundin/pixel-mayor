@@ -15,6 +15,8 @@
     school: { title: 'Bil på väg till skolan', name: 'Skjutsa till skolan', icon: 'trip_school', share: 0.08, stay: [2, 4] },
     leisure: { title: 'Bil på väg till fritid', name: 'Fritid och kultur', icon: 'trip_leisure', share: 0.08, stay: [8, 16] },
     visit: { title: 'Bil på väg till vänner', name: 'Hälsa på vänner', icon: 'trip_visit', share: 0.04, stay: [8, 16] },
+    // Turister kör från hotellen till sevärdheterna. Ärendet slumpas inte för invånarna (share saknas).
+    tour: { title: 'Turister på väg till en sevärdhet', name: 'Turistbesök', icon: 'trip_tour', stay: [8, 18] },
     home: { title: 'Bil på väg hem', name: 'Hem', icon: 'trip_home' }
   };
   const KINDS = Object.keys(ERRANDS).filter((k) => ERRANDS[k].share);
@@ -66,6 +68,7 @@
       this.homes = [];
       this.places = {};
       for (const k of KINDS) this.places[k] = [];
+      this.places.tour = [];
       const add = (kind, b, w) => this.places[kind].push({ b: b, w: w });
       for (const b of world.buildings.values()) {
         const def = BM.BUILDINGS[b.type];
@@ -81,9 +84,12 @@
         if (b.constr > 0 || (b.eff != null && b.eff <= 0)) continue;
         const key = def.service && def.service.key;
         const size = b.w * b.h;
+        // Hotell och camping: turisterna som bor där åker ut till sevärdheterna
+        if (def.tour && def.tour.beds && b.guests > 0) this.homes.push({ b: b, w: b.guests, tour: true });
+        if (def.tour && (def.tour.attract || def.venue)) add('tour', b, size + (def.tour.attract || 0));
         if (def.kind === 'farm') add('work', b, size);
         else if (def.kind === 'edu' && key !== 'library') add('school', b, size);
-        else if (key === 'library' || key === 'culture' || b.type === 'museum' || def.cat === 'leisure') add('leisure', b, size);
+        else if (key === 'library' || key === 'culture' || b.type === 'museum' || def.cat === 'leisure' || (def.cat === 'tourism' && !(def.tour && def.tour.beds))) add('leisure', b, size);
       }
     }
 
@@ -152,14 +158,16 @@
         used.set(k, (used.get(k) || 0) + 1);
       }
       const home = this._pick(this.homes, (it) => ((used.get(world.idx(it.b.x, it.b.y)) || 0) < Math.ceil(it.w / CFG.perCar) ? it.w : 0));
-      const errand = this._errand();
+      // Turister från hotellen åker alltid till en sevärdhet
+      const tourist = !!home && !!BM.BUILDINGS[home.type].tour;
+      const errand = tourist ? (this.places.tour.length ? 'tour' : null) : this._errand();
       const to = home && errand ? this._destination(home, errand) : null;
       if (!to) return null;
       const c = {
         id: this.nextId++,
         home: this._ref(home),
         // En villa har samma bil varje gång. Stora hus har flera olika.
-        color: Math.floor(BM.hash2(home.x, home.y, 40 + Math.floor((this.rnd() * home.occ) / CFG.perCar)) * 6),
+        color: Math.floor(BM.hash2(home.x, home.y, 40 + Math.floor((this.rnd() * (home.occ || home.guests || 1)) / CFG.perCar)) * 6),
         speed: 1.3 + this.rnd() * 0.4
       };
       if (!this._depart(world, c, home, to, errand)) return null;
