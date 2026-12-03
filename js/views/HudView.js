@@ -810,12 +810,14 @@
           const pct = Math.round(Math.abs(v) * 100);
           return '<div class="rci-bar ' + cls + '" title="' + lbl + ': ' + (v >= 0 ? '+' : '−') + pct + ' %"><span class="rci-fill ' + (v >= 0 ? 'pos' : 'neg') + '" style="height:' + Math.max(4, pct / 2) + '%"></span><b>' + lbl[0] + '</b></div>';
         };
+        // Kontor och hi-tech visas först när de är upplåsta
+        const off = BM.Milestones.isUnlocked(sim, 'off');
         const tech = BM.Milestones.isUnlocked(sim, 'tech');
         const el = document.createElement('div');
         el.className = 'rci';
         el.setAttribute('role', 'img');
-        el.setAttribute('aria-label', 'Efterfrågan: bostäder ' + Math.round(d.res * 100) + ' procent, butiker ' + Math.round(d.com * 100) + ' procent, kontor ' + Math.round(d.off * 100) + ' procent, industri ' + Math.round(d.ind * 100) + ' procent' + (tech ? ', hi-tech ' + Math.round(d.tech * 100) + ' procent' : ''));
-        el.innerHTML = bar('Bostäder', d.res, 'r') + bar('Handel', d.com, 'c') + bar('Kontor', d.off, 'o') + bar('Industri', d.ind, 'i') + (tech ? bar('Teknik (hi-tech)', d.tech, 't') : '');
+        el.setAttribute('aria-label', 'Efterfrågan: bostäder ' + Math.round(d.res * 100) + ' procent, butiker ' + Math.round(d.com * 100) + ' procent' + (off ? ', kontor ' + Math.round(d.off * 100) + ' procent' : '') + ', industri ' + Math.round(d.ind * 100) + ' procent' + (tech ? ', hi-tech ' + Math.round(d.tech * 100) + ' procent' : ''));
+        el.innerHTML = bar('Bostäder', d.res, 'r') + bar('Handel', d.com, 'c') + (off ? bar('Kontor', d.off, 'o') : '') + bar('Industri', d.ind, 'i') + (tech ? bar('Teknik (hi-tech)', d.tech, 't') : '');
         sub.appendChild(el);
         sub.appendChild(this._districtPicker(sim));
       }

@@ -791,7 +791,8 @@
       const tr = (s.coverage && s.coverage.transit) || 0;
       s.demand.res = BM.clamp((allJobs + 40 - workers) / (workers * 0.5 + 40) + taxAdj(tax.residential) + tr * 0.08, -1, 1);
       s.demand.com = BM.clamp((pop * 0.22 + 10 - comJobs) / (comJobs * 0.5 + 20) + taxAdj(tax.commercial) + tr * 0.05, -1, 1);
-      s.demand.off = BM.clamp((workers * 0.35 * (0.2 + s.education) + 5 - offJobs) / (offJobs * 0.5 + 20) + taxAdj(tax.office), -1, 1);
+      // Kontor och hi-tech efterfrågas först när de är upplåsta, så att spelaren aldrig ser ett behov som inte går att fylla
+      s.demand.off = BM.Milestones.isUnlocked(this, 'off') ? BM.clamp((workers * 0.35 * (0.2 + s.education) + 5 - offJobs) / (offJobs * 0.5 + 20) + taxAdj(tax.office), -1, 1) : -1;
       // Jordbruk och hi-tech sysselsätter en del av dem som annars skulle arbeta i den tunga industrin
       s.demand.ind = BM.clamp((pop * 0.38 + 25 - indJobs - farmJobs * BM.FARM.indShare - techJobs * BM.TECH.indShare) / (indJobs * 0.5 + 25) + taxAdj(tax.industry) - s.education * 0.25, -1, 1);
       s.demand.tech = BM.Milestones.isUnlocked(this, 'tech') ? BM.clamp(BM.HighTech.demand(this, workers, techJobs) + taxAdj(tax.tech), -1, 1) : -1;
