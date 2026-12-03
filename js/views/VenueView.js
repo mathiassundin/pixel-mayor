@@ -35,8 +35,12 @@
     }
     if (t.beds) {
       const f = BM.Tourism.bedFactor(sim, b);
-      h += row('Bäddar', BM.formatNumber(Math.round(t.beds * f)) + (f < 1 ? ' <span class="muted">(' + Math.round(f * 100) + ' % öppet den här årstiden)</span>' : ''));
-      h += row('Gäster', BM.formatNumber(b.guests || 0) + '/mån <span class="muted">(hela staden: ' + Math.round(st.occupancy * 100) + ' % belagt)</span>');
+      const open = b.bedsOpen != null ? b.bedsOpen : Math.round(t.beds * f);
+      h += row('Bäddar', BM.formatNumber(open) + (f < 1 ? ' <span class="muted">(av ' + t.beds + ', ' + Math.round(f * 100) + ' % öppet den här årstiden)</span>' : ''));
+      h += row('Belagda', BM.bedMeter(b.bedsUsed || 0, open, st.full));
+      h += row('Gäster', BM.formatNumber(b.guests || 0) + '/mån');
+      h += row('Hela staden', BM.formatNumber(st.bedsUsed) + ' av ' + BM.formatNumber(st.beds) + ' bäddar belagda');
+      h += BM.bedAdvice(st);
     }
     if (t.market) h += row('Marknadsföring', '<span class="ok">+' + Math.round(t.market * 100) + ' % turister</span> <span class="muted">(högst +' + Math.round(BM.TOURISM.marketMax * 100) + ' % totalt)</span>');
     if (def.research === 'obs') {
@@ -44,6 +48,23 @@
       h += row('Mörker', '<span class="' + (d >= 1 ? 'ok' : d >= 0.7 ? 'warn' : 'bad') + '">' + Math.round(d * 100) + ' %</span> <span class="muted">(stadens ljus stör, berg hjälper)</span>');
     }
     return h;
+  };
+
+  /** Mätare för belagda bäddar: "46 av 50 (92 %)". full = fler turister vill sova över än det finns bäddar. */
+  BM.bedMeter = function (used, open, full) {
+    const pct = open > 0 ? Math.round((used / open) * 100) : 0;
+    const cls = full ? 'bad' : pct >= 75 ? 'mid' : 'good';
+    return '<span class="meter" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><span style="width:' + pct + '%" class="' + cls + '"></span></span> ' + BM.formatNumber(used) + ' av ' + BM.formatNumber(open) + (full ? ' <span class="bad">(fullt)</span>' : ' (' + pct + ' %)');
+  };
+
+  /** Behöver staden fler bäddar? En rad med besked och hur många som saknas. */
+  BM.bedAdvice = function (st) {
+    if (!st || !st.on) return '';
+    const more = Math.max(0, st.bedsNeeded - st.beds);
+    if (st.full && more > 0) return row('Behov', '<span class="bad">Fullt – ca ' + BM.formatNumber(more) + ' bäddar till behövs. Bygg fler hotell eller campingar.</span>');
+    if (st.beds === 0) return row('Behov', '<span class="warn">Inga bäddar – turisterna åker hem samma dag.</span>');
+    if (st.bedsUsed >= st.beds * 0.75) return row('Behov', '<span class="warn">Nästan fullt – bygg fler bäddar om turismen växer.</span>');
+    return row('Behov', '<span class="ok">Gott om lediga bäddar.</span>');
   };
 
   /** Evenemang som kan bokas i en arena, scen eller hall. */
@@ -123,7 +144,8 @@
       '<div class="net-sub">' + BM.starsHTML(t.stars) + ' ' + esc(BM.Tourism.STAR_NAMES[t.stars]) + '</div>' +
       row('Besökare', BM.formatNumber(t.visitors) + '/mån') +
       row('Sover över', BM.formatNumber(t.guests) + ' <span class="muted">av ' + BM.formatNumber(t.wantStay) + ' som vill</span>') +
-      row('Bäddar', BM.formatNumber(t.beds) + ' <span class="' + (t.occupancy >= 0.9 ? 'warn' : 'muted') + '">(' + Math.round(t.occupancy * 100) + ' % belagt)</span>') +
+      row('Belagda bäddar', BM.bedMeter(t.bedsUsed, t.beds, t.full)) +
+      BM.bedAdvice(t) +
       (t.lost > 0 ? row('Utan bädd', '<span class="bad">' + BM.formatNumber(t.lost) + ' åkte vidare</span>') : '') +
       row('Lockelse', BM.formatDec(t.attract) + ' poäng') +
       row('Intäkter', '<span class="ok">+' + BM.formatMoney(inc.hotel + inc.shop) + '/mån</span>') +

@@ -4114,3 +4114,6 @@ body.hc .venue-now {
 body.hc #tour-fill {
   background: #00e5ff;
 }
+.svc .meter {
+  vertical-align: middle;
+}

@@ -65,7 +65,7 @@
     },
 
     empty() {
-      return { on: false, attract: 0, nature: 0, appeal: 0, market: 0, visitors: 0, guests: 0, day: 0, family: 0, nights: 0, beds: 0, bedNights: 0, occupancy: 0, lost: 0, spend: 0, stars: 0, sources: [], events: 0 };
+      return { on: false, attract: 0, nature: 0, appeal: 0, market: 0, visitors: 0, guests: 0, day: 0, family: 0, nights: 0, beds: 0, bedNights: 0, occupancy: 0, bedsUsed: 0, bedsNeeded: 0, full: false, lost: 0, spend: 0, stars: 0, sources: [], events: 0 };
     },
 
     /** Är turismen upplåst? */
@@ -193,7 +193,10 @@
       for (const b of sim.world.buildings.values()) {
         const t = BM.BUILDINGS[b.type].tour;
         if (!t || !t.beds) continue;
+        // Öppna bäddar just nu, och hur många av dem som är belagda en vanlig natt
+        b.bedsOpen = b.constr === 0 ? Math.round(t.beds * this.bedFactor(sim, b) * this.eff(sim, b)) : 0;
         b.guests = beds > 0 && b.constr === 0 ? Math.round((guests * t.beds * this.bedFactor(sim, b) * this.eff(sim, b)) / beds) : 0;
+        b.bedsUsed = Math.min(b.bedsOpen, Math.round((b.guests * T.nights) / 30));
       }
       out.attract = A;
       out.nature = nature;
@@ -209,6 +212,10 @@
       out.beds = Math.round(beds);
       out.bedNights = Math.round(bedNights);
       out.occupancy = bedNights > 0 ? Math.min(1, nights / bedNights) : 0;
+      // Belagda bäddar en vanlig natt, och hur många bäddar som skulle behövas för alla som vill sova över
+      out.bedsUsed = Math.min(out.beds, Math.round(nights / 30));
+      out.bedsNeeded = Math.ceil((want * T.nights) / (30 * T.fill));
+      out.full = want > guests + 0.5;
       out.lost = Math.round(lost * (1 - T.dayBack));
       out.spend = Math.round(guests * T.spendGuest + day * T.spendDay);
       out.wantStay = Math.round(want);

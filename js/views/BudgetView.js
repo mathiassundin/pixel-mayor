@@ -381,7 +381,7 @@
         tile('Besökare per månad', BM.formatNumber(t.visitors)) +
         tile('Sover över', BM.formatNumber(t.guests)) +
         tile('Dagsbesökare', BM.formatNumber(t.day + t.family)) +
-        tile('Bäddar', BM.formatNumber(t.beds) + ' <small>(' + Math.round(t.occupancy * 100) + ' %)</small>', t.occupancy >= 0.9 ? 'warn' : '') +
+        tile('Belagda bäddar', BM.formatNumber(t.bedsUsed) + ' <small>av ' + BM.formatNumber(t.beds) + '</small>', t.full ? 'bad' : t.bedsUsed >= t.beds * 0.75 ? 'warn' : '') +
         tile('Intäkter per månad', '+' + BM.formatMoney(inc.hotel + inc.shop), 'ok') +
         tile('Utan bädd', BM.formatNumber(t.lost), t.lost > 0 ? 'bad' : 'ok') +
         '</div>';
@@ -413,6 +413,21 @@
       if (!t.sources.some((s) => BM.BUILDINGS[s.type].venue)) tips.push('Arenor, scener och konserthus kan hålla evenemang som lockar tusentals besökare. Klicka på byggnaden för att boka.');
       if (BM.feePressure(fee, BM.FEE_KEYS.find((f) => f.key === 'tourism')) > 0.3) tips.push('Turistskatten är hög och gör att färre kommer.');
       if (tips.length) html += '<h3>Så lockar du fler</h3><ul class="tour-tips">' + tips.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>';
+      // Boende: varje hotell och camping med bäddar och beläggning, och totalen
+      const stays = Array.from(sim.world.buildings.values()).filter((b) => { const d = BM.BUILDINGS[b.type]; return d.tour && d.tour.beds; });
+      html += '<h3>Boende</h3>';
+      if (stays.length) {
+        html += '<table class="svc"><thead><tr><th scope="col">Hotell och campingar</th><th scope="col">Belagda bäddar</th><th scope="col">Gäster per månad</th></tr></thead><tbody>';
+        for (const b of stays) {
+          const d = BM.BUILDINGS[b.type];
+          const open = b.bedsOpen || 0;
+          const note = b.constr > 0 ? ' <span class="muted">(byggs)</span>' : open < d.tour.beds ? ' <span class="muted">(' + open + ' av ' + d.tour.beds + ' öppna)</span>' : '';
+          html += '<tr><th scope="row"><button type="button" class="linkbtn" data-goto="' + b.x + ',' + b.y + '">' + esc(d.name) + '</button>' + note + '</th><td>' + BM.bedMeter(b.bedsUsed || 0, open, t.full && open > 0) + '</td><td>' + BM.formatNumber(b.guests || 0) + '</td></tr>';
+        }
+        html += '<tr class="sum"><th scope="row">Totalt</th><td>' + BM.bedMeter(t.bedsUsed, t.beds, t.full) + '</td><td>' + BM.formatNumber(t.guests) + '</td></tr></tbody></table>';
+      }
+      const more = Math.max(0, t.bedsNeeded - t.beds);
+      html += '<p class="' + (t.full && more > 0 ? 'bad' : 'muted') + '">' + (t.full && more > 0 ? 'Alla bäddar är fulla. Turisterna skulle behöva ca ' + BM.formatNumber(t.bedsNeeded) + ' bäddar – ' + BM.formatNumber(more) + ' fler än i dag. Ett hotell har ' + BM.BUILDINGS.hotell.tour.beds + ', ett lyxhotell ' + BM.BUILDINGS.lyxhotell.tour.beds + ' och en camping ' + BM.BUILDINGS.camping.tour.beds + ' (mest på sommaren).' : stays.length ? 'Turisterna behöver just nu ca ' + BM.formatNumber(t.bedsNeeded) + ' bäddar. Belagda bäddar räknas en vanlig natt den här månaden.' : 'Staden har inga hotell eller campingar ännu.') + '</p>';
       // Arenor och scener
       const venues = Array.from(sim.world.buildings.values()).filter((b) => BM.BUILDINGS[b.type].venue && b.constr === 0);
       if (venues.length) {
