@@ -134,6 +134,7 @@
         const gravel = BM.roadSpeed(C.ROAD.GRAVEL);
         const facts = [BM.INFRA[t.infra].desc];
         facts.push(speed < 1 ? 'Bilar, bussar och utryckningar kör ' + Math.round((1 - speed) * 100) + ' % långsammare än på asfalt' : 'Bilar, bussar och utryckningar kör ' + Math.round((1 / gravel - 1) * 100) + ' % snabbare än på grus');
+        if (this.r._wintry()) facts.push('Snö på marken: befintliga vägar visas i blått medan du bygger');
         html += '<ul class="tool-facts">' + facts.map((f) => '<li>' + BM.esc(f) + '</li>').join('') + '</ul>';
       }
       if (this.tool === 'buyland') {

@@ -603,6 +603,8 @@
         else if (this.focusService) this._renderFocusVeil(ctx, inView);
         // Kraftledning eller kraftverk valt, eller El-fliken öppen: visa var elen når
         if (this.powerFocus && this.mode === 'normal') this._renderPowerCover(ctx, range, inView, 0.85);
+        // Vägverktyg valt i snö eller vinter: befintliga vägar markeras, så att de syns även när de är oplogade
+        if (this.roadFocus && this.mode === 'normal' && this._wintry()) this._renderRoadHighlight(ctx, range, inView);
         this._drawSectors(ctx);
         if (this.showDistricts) this._drawDistricts(ctx, range, inView);
         this._drawPreviewTints(ctx);
@@ -1731,6 +1733,55 @@
         const yTop = tt[1] + (spr ? spr.topY : -20) - 14;
         ctx.drawImage(s.s.icon_nopower, Math.round(c[0] - 5), Math.round(yTop));
       }
+    }
+
+    /** Ligger det snö på marken, eller är det vinter? */
+    _wintry() {
+      return this.gstate === 'winter' || this.gstate.indexOf('snow') === 0;
+    }
+
+    /** Befintliga vägar (och broar) färgas blå med en kant runt vägnätet. Bara när man bygger väg i snö. */
+    _renderRoadHighlight(ctx, range, inView) {
+      const w = this.world;
+      const s = this.sp.s;
+      const S = w.size;
+      for (let y = range.y0; y <= range.y1; y++)
+        for (let x = range.x0; x <= range.x1; x++) {
+          if (!w.road[w.idx(x, y)]) continue;
+          const tt = this.tileTop(x, y);
+          if (!inView(tt[0], tt[1], 20, 20, 20)) continue;
+          ctx.drawImage(s.tint_road, tt[0] - 16, tt[1]);
+        }
+      ctx.lineWidth = Math.max(1, 1.6 / this.cam.zoom);
+      ctx.strokeStyle = this.highContrast ? '#00e5ff' : 'rgba(30,110,255,0.95)';
+      ctx.beginPath();
+      const off = (x, y) => x < 0 || y < 0 || x >= S || y >= S || !w.road[w.idx(x, y)];
+      for (let y = range.y0; y <= range.y1; y++)
+        for (let x = range.x0; x <= range.x1; x++) {
+          if (!w.road[w.idx(x, y)]) continue;
+          const a = this.tileTop(x, y);
+          if (!inView(a[0], a[1], 20, 20, 20)) continue;
+          const b = this.tileTop(x + 1, y);
+          const c = this.tileTop(x + 1, y + 1);
+          const d = this.tileTop(x, y + 1);
+          if (off(x, y - 1)) {
+            ctx.moveTo(a[0], a[1]);
+            ctx.lineTo(b[0], b[1]);
+          }
+          if (off(x + 1, y)) {
+            ctx.moveTo(b[0], b[1]);
+            ctx.lineTo(c[0], c[1]);
+          }
+          if (off(x, y + 1)) {
+            ctx.moveTo(c[0], c[1]);
+            ctx.lineTo(d[0], d[1]);
+          }
+          if (off(x - 1, y)) {
+            ctx.moveTo(d[0], d[1]);
+            ctx.lineTo(a[0], a[1]);
+          }
+        }
+      ctx.stroke();
     }
 
     /** Rutor där en ny byggnad skulle få el, med en kant runt området. */

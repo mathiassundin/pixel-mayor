@@ -739,6 +739,8 @@
       // Elens räckvidd: gul där elen räcker, orange där nätet har för lite el
       this.s.tint_power = tint(255, 220, 60, 85);
       this.s.tint_powershort = tint(255, 70, 30, 120);
+      // Befintliga vägar när man bygger väg i snö: klarblått syns tydligt mot både snö och gräs
+      this.s.tint_road = tint(60, 140, 255, 130);
       const outline = (hex) =>
         tileBuf(0, (u, v) => {
           const d = Math.min(u, v, 1 - u, 1 - v);

@@ -318,6 +318,8 @@
       this.renderer.mode = 'normal';
       this.renderer.weather = null;
       this.renderer.focusService = null;
+      this.renderer.powerFocus = false;
+      this.renderer.roadFocus = false;
       this.renderer.setSeasonState(null);
       document.body.classList.remove('view-pipes');
     }
@@ -392,6 +394,9 @@
       this._lastWx = sim.weather.current;
       const alpha = sim.paused ? 1 : BM.clamp(this.acc / step, 0, 1);
       this.renderer.powerFocus = this.viewMode === 'normal' && this.powerFocus();
+      // Vägverktyg valt: i snö markeras befintliga vägar (se MapRenderer._renderRoadHighlight)
+      const tool = this.tools.tool && BM.TOOLS[this.tools.tool];
+      this.renderer.roadFocus = !!(tool && tool.infra && BM.INFRA[tool.infra].road);
       this.renderer.render(dt, { traffic: this.traffic, walkers: this.walkers, fleet: sim.fleet, events: sim.events, alpha: alpha, paused: sim.paused, speed: sim.speed, light: this.light });
     }
 
