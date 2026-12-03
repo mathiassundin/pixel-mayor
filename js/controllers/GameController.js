@@ -184,6 +184,10 @@
       this.hud.setDistrictView(false);
       this.hud.clearPops();
       this._paperPopAt = null; // månaden då tidningens notis senast visades
+      // När besluten senast visades i ett eget fönster (och vilket år), och som notiskort
+      this._decBigAt = null;
+      this._decBigYear = null;
+      this._decCardAt = null;
       this.hud.setMilestoneBadge(false);
       if (camera && isFinite(camera.x)) {
         r.cam.x = camera.x;
@@ -228,7 +232,7 @@
           go: 'Läs tidningen (P)',
           onGo: () => this.openPaper(),
           nudge: 'btn-paper',
-          seconds: ed.big ? 18 : 12
+          seconds: ed.big ? 10 : 7
         });
       });
       sim.on('merged', (b) => {
@@ -1017,18 +1021,37 @@
     }
 
     /**
-     * Ett nytt ärende har kommit. Det första ärendet och ärendena under valåret visas i ett eget fönster och spelet pausas.
-     * Övriga ärenden glider in som en mellanstor notis.
+     * Ett nytt ärende har kommit. Så att det inte blir för många notiser:
+     * - stadens första ärende visas alltid i ett eget fönster, och spelet pausas
+     * - under valåret visas valårets första ärende i ett eget fönster, sedan högst var tredje månad. Övriga blir ett notiskort.
+     * - andra år glider ärendet in som ett notiskort högst var tredje månad. Däremellan gungar bara Beslut-knappen,
+     *   som visar "Nytt ärende!" tills ärendet är besvarat.
      */
     onDecision(first) {
       const sim = this.sim;
       const D = BM.Decisions;
       const p = D.pendingView(sim);
       if (!p) return;
-      if (first || D.electionYear(sim)) {
-        this.showDecisionPopup(first);
+      const now = sim.date.year * 12 + sim.date.month;
+      const due = (at) => at == null || now - at >= 3;
+      if (first) {
+        this._decBigAt = now;
+        this._decBigYear = sim.date.year;
+        this.showDecisionPopup(true);
         return;
       }
+      const valar = D.electionYear(sim);
+      if (valar && (this._decBigYear !== sim.date.year || due(this._decBigAt))) {
+        this._decBigAt = now;
+        this._decBigYear = sim.date.year;
+        this.showDecisionPopup(false);
+        return;
+      }
+      if (!valar && !due(this._decCardAt)) {
+        this.hud.nudge('btn-decprogress');
+        return;
+      }
+      if (!valar) this._decCardAt = now;
       let text = p.text;
       if (text.length > 150) text = text.slice(0, text.lastIndexOf(' ', 147)) + ' …';
       this.hud.popCard({
@@ -1040,7 +1063,7 @@
         go: 'Svara (F)',
         onGo: () => this.openDecisions(),
         nudge: 'btn-decprogress',
-        seconds: 15
+        seconds: 9
       });
     }
 
