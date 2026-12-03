@@ -675,6 +675,8 @@
         this.hud.toast(name + (w.powerLine[k] ? ' med kraftledning' : '') + (w.roadMaint[k] ? ' (underhållen)' : '') + snow);
       } else if (w.powerLine[k]) {
         this.hud.toast('Kraftledning – ' + (w.fault[k] ? 'el-fel, väntar på servicebil' : w.lineLive[k] ? 'strömförande' : 'ingen ström'));
+      } else if (w.terrain[k] === C.TERRAIN.MOUNTAIN) {
+        this.hud.toast('Berg – här kan inget byggas.');
       } else if (!w.isOwned(tile.x, tile.y)) {
         this.hud.toast('Ej köpt mark – använd verktyget Köp mark.');
       }
@@ -864,7 +866,7 @@
       } else if (w.farm[k]) {
         const crop = BM.Farming.cropAt(w, k);
         parts.push(crop ? 'åker, ' + crop.name.toLowerCase() : 'jordbruksmark som inte är odlad ännu');
-      } else parts.push(['gräs', 'vatten', 'sand', 'skog'][ter]);
+      } else parts.push(['gräs', 'vatten', 'sand', 'skog', 'berg, här kan inget byggas'][ter]);
       const ev = this.sim.events.find((e) => (b && (e.bid === b.id || e.prod === b.id)) || (e.x === t.x && e.y === t.y));
       if (ev) parts.push('pågående händelse: ' + BM.EVENT_TYPES[ev.type].name.toLowerCase());
       if (w.powerLine[k]) parts.push('kraftledning');

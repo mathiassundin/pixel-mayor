@@ -186,6 +186,7 @@
           if (!w.isOwned(xx, yy)) return { ok: false, reason: 'Marken är inte köpt' };
           const k = w.idx(xx, yy);
           if (w.terrain[k] === T.WATER) return { ok: false, reason: 'Kan inte byggas på vatten' };
+          if (w.terrain[k] === T.MOUNTAIN) return { ok: false, reason: 'Kan inte byggas på berg' };
           if (w.road[k]) return { ok: false, reason: 'Rutan är upptagen av en väg' };
           const here = w.buildingAt(xx, yy);
           // Zoner kan målas över kraftledningar. Det som byggs på tomten ersätter ledningen.
@@ -216,6 +217,7 @@
       if (!w.isOwned(x, y)) return { ok: false, reason: 'Marken är inte köpt' };
       const k = w.idx(x, y);
       if (w.terrain[k] === T.WATER) return { ok: false, reason: 'Kan inte odlas på vatten' };
+      if (w.terrain[k] === T.MOUNTAIN) return { ok: false, reason: 'Kan inte odlas på berg' };
       if (w.road[k]) return { ok: false, reason: 'Rutan är upptagen av en väg' };
       if (w.farm[k]) return { ok: false, reason: 'Här är det redan jordbruk' };
       const b = w.buildingAt(x, y);
@@ -235,6 +237,8 @@
       if (!w.inB(x, y)) return { ok: false, reason: 'Utanför kartan' };
       if (!w.isOwned(x, y)) return { ok: false, reason: 'Marken är inte köpt' };
       const k = w.idx(x, y);
+      // Inget går att bygga på berg: dra vägar, ledningar och rör runt berget
+      if (w.terrain[k] === T.MOUNTAIN) return { ok: false, reason: 'Kan inte byggas på berg – dra runt berget' };
       if (toolId === 'pipe') {
         if (w.pipe[k]) return { ok: true, skip: true, cost: 0 };
         return { ok: true, cost: inf.cost };
@@ -634,6 +638,7 @@
       let n = 0;
       for (const tl of tiles) {
         if (!w.inB(tl.x, tl.y) || !w.isOwned(tl.x, tl.y) || w.isWater(tl.x, tl.y)) continue;
+        if (w.terrain[w.idx(tl.x, tl.y)] === T.MOUNTAIN) continue;
         if (w.setZone(tl.x, tl.y, id)) n++;
       }
       if (n) {

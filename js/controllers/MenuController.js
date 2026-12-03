@@ -47,7 +47,8 @@
     }
 
     _buildDemo() {
-      const world = BM.MapGenerator.generate('river', 64, 777);
+      // Menyns bakgrundsstad har inga berg, så att stadens vägnät får plats
+      const world = BM.MapGenerator.generate('river', 64, 777, { mountains: false });
       BM.MapGenerator.buildDemoTown(world);
       this.demo = world;
       const st = world.startSector;

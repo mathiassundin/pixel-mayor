@@ -27,7 +27,8 @@
     START_CASH: 50000, // räcker till vägar, el, vatten och de första kvarteren – sedan får skatterna bära staden
     AUTOSAVE_MS: 60000,
 
-    TERRAIN: { GRASS: 0, WATER: 1, SAND: 2, FOREST: 3 },
+    // MOUNTAIN: berg, där inget går att bygga
+    TERRAIN: { GRASS: 0, WATER: 1, SAND: 2, FOREST: 3, MOUNTAIN: 4 },
     ROAD: { NONE: 0, GRAVEL: 1, ASPHALT: 2, AVENUE: 3 },
 
     MONTHS: ['Jan', 'Feb', 'Mar', 'Apr', 'Maj', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dec'],

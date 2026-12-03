@@ -150,6 +150,110 @@
     }
   }
 
+  /**
+   * Berg: en del av ett stort berg på startmarken, vid kanten mot en grannsektor, och fler berg på resten av kartan.
+   * Bergen läggs bara på gräs och skog, aldrig på vatten, stränder eller vid kartans kant. Ingen sektor blir mer
+   * än ungefär en fjärdedel berg, och startmarkens mitt hålls fri.
+   */
+  function mountains(world, rnd, noise, st) {
+    const N = world.size;
+    const S = world.sec;
+    const sc = world.sectorCenter(st.sx, st.sy);
+    const keep = Math.round(S * 0.16) + 5; // fri radie runt startsektorns mitt
+    const MARGIN = 3;
+    const land = (k) => world.terrain[k] === T.GRASS || world.terrain[k] === T.FOREST;
+    const inStart = (x, y, pad) => x >= st.sx * S - pad && x < (st.sx + 1) * S + pad && y >= st.sy * S - pad && y < (st.sy + 1) * S + pad;
+    const perSector = new Int32Array(world.sps * world.sps);
+    // Rutorna som ett berg skulle täcka: en ojämn ellips med brus i kanten
+    const blob = (cx, cy, r, ratio, ang, skip) => {
+      const out = [];
+      const co = Math.cos(ang);
+      const si = Math.sin(ang);
+      const off = rnd() * 100;
+      const R = Math.ceil(r + 3);
+      for (let y = Math.round(cy) - R; y <= Math.round(cy) + R; y++)
+        for (let x = Math.round(cx) - R; x <= Math.round(cx) + R; x++) {
+          if (x < MARGIN || y < MARGIN || x >= N - MARGIN || y >= N - MARGIN) continue;
+          const dx = x - cx;
+          const dy = y - cy;
+          const a = dx * co + dy * si;
+          const b = (-dx * si + dy * co) / ratio;
+          const d = Math.hypot(a, b) / r + (noise.value(x * 0.21 + off, y * 0.21 + off) - 0.5) * 0.55;
+          if (d >= 1 || skip(x, y)) continue;
+          out.push(world.idx(x, y));
+        }
+      return out;
+    };
+    const landShare = (tiles) => {
+      let n = 0;
+      for (const k of tiles) if (land(k)) n++;
+      return tiles.length ? n / tiles.length : 0;
+    };
+    const raise = (tiles) => {
+      for (const k of tiles) {
+        if (!land(k)) continue;
+        world.terrain[k] = T.MOUNTAIN;
+        world.trees[k] = 0;
+        perSector[world.sectorIndex(k % N, (k / N) | 0)]++;
+      }
+    };
+
+    // 1) Det stora berget vid startmarkens kant. Sidan med mest land väljs, och berget ligger mest utanför startsektorn.
+    //    Berget tar högst ungefär 12 % av startsektorns land, så att små startöar i skärgården inte blir för trånga.
+    const nearStart = (x, y) => Math.hypot(x - sc.x, y - sc.y) < keep;
+    let startLand = 0;
+    for (let y = st.sy * S; y < (st.sy + 1) * S; y++) for (let x = st.sx * S; x < (st.sx + 1) * S; x++) if (land(world.idx(x, y))) startLand++;
+    const insideStart = (tiles) => {
+      let n = 0;
+      for (const k of tiles) if (land(k) && inStart(k % N, (k / N) | 0, 0)) n++;
+      return n;
+    };
+    const sides = [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1]
+    ].filter(([dx, dy]) => {
+      const nx = st.sx + dx;
+      const ny = st.sy + dy;
+      return nx >= 0 && ny >= 0 && nx < world.sps && ny < world.sps;
+    });
+    let best = null;
+    for (const [dx, dy] of sides) {
+      const along = (rnd() - 0.5) * S * 0.4;
+      const ratio = 0.75 + rnd() * 0.2;
+      const ang = rnd() * Math.PI;
+      // Mindre berg tills det får plats
+      let tiles = null;
+      for (const f of [0.27, 0.23, 0.19, 0.15]) {
+        const R = S * f;
+        const cx = sc.x + dx * (S / 2 + R * 0.2) + (dy ? along : 0);
+        const cy = sc.y + dy * (S / 2 + R * 0.2) + (dx ? along : 0);
+        tiles = blob(cx, cy, R, ratio, ang, nearStart);
+        if (insideStart(tiles) <= startLand * 0.12) break;
+      }
+      const score = landShare(tiles) + rnd() * 0.05;
+      if (!best || score > best.score) best = { tiles: tiles, score: score };
+    }
+    if (best && best.score > 0.5) raise(best.tiles);
+
+    // 2) Fler, mindre berg på resten av kartan
+    const count = Math.max(1, Math.round(world.sps * world.sps * 0.75) - 1);
+    const cap = S * S * 0.25;
+    for (let m = 0, tries = 0; m < count && tries < count * 40; tries++) {
+      const r = 3.5 + rnd() * 4;
+      const cx = MARGIN + r + rnd() * (N - 2 * (MARGIN + r));
+      const cy = MARGIN + r + rnd() * (N - 2 * (MARGIN + r));
+      if (inStart(cx, cy, r + 2)) continue;
+      const tiles = blob(cx, cy, r, 0.55 + rnd() * 0.45, rnd() * Math.PI, (x, y) => inStart(x, y, 2));
+      if (tiles.length < 12 || landShare(tiles) < 0.7) continue;
+      const sec = world.sectorIndex(Math.round(cx), Math.round(cy));
+      if (perSector[sec] + tiles.length > cap) continue;
+      raise(tiles);
+      m++;
+    }
+  }
+
   /** Rensa kantrutor runt startsektorns mitt så spelaren får en bra början. */
   function clearStartArea(world, st) {
     const c = world.sectorCenter(st.sx, st.sy);
@@ -167,7 +271,8 @@
   }
 
   BM.MapGenerator = {
-    generate(type, size, seed) {
+    /** opts.mountains: false ger en karta utan berg (menyns bakgrundsstad). */
+    generate(type, size, seed, opts) {
       const world = new BM.World(size, type, seed);
       const rnd = BM.RNG(seed);
       const noise = new BM.Noise(seed ^ 0x5bd1e995);
@@ -186,6 +291,7 @@
         default:
           genRiver(world, rnd, noise, st);
       }
+      if (!opts || opts.mountains !== false) mountains(world, rnd, noise, st);
       clearStartArea(world, st);
       world.sectors[st.sy * world.sps + st.sx] = 1;
       return world;
@@ -219,7 +325,7 @@
             const yy = y + j;
             if (!world.inB(xx, yy)) return false;
             const k = world.idx(xx, yy);
-            if (world.terrain[k] === T.WATER || world.road[k] || world.bldg[k] >= 0) return false;
+            if (world.terrain[k] === T.WATER || world.terrain[k] === T.MOUNTAIN || world.road[k] || world.bldg[k] >= 0) return false;
           }
         return true;
       };

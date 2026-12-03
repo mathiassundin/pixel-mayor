@@ -7,7 +7,7 @@
 
   const CH = 16; // rutor per chunk-sida
   const PADX = 10;
-  const PADT = 40;
+  const PADT = 64; // plats ovanför rutorna för träd och de högsta bergstopparna (se SpriteCache.MTN_H)
   const PADB = 6;
   const ZOOMS = [0.5, 0.75, 1, 1.5, 2, 2.5, 3, 4, 5];
 
@@ -294,6 +294,10 @@
         draw(s[key + 'r'], bx, by);
       } else if (r === C.ROAD.AVENUE) {
         draw(s['avenue_' + this.fstate + '_' + this._roadMask(x, y)], tt[0] + offX - 18, tt[1] + offY - this.sp.AVENUE_TOP);
+      } else if (ter === T.MOUNTAIN) {
+        // Berget ritas som ett block som är högre ju längre in i berget rutan ligger
+        const h = w.mountainLevels()[i] || 1;
+        draw(s['mtn_' + this.gstate + '_' + h + '_' + (BM.hash2(x, y, 3) < 0.5 ? 0 : 1)], tt[0] + offX - 16, tt[1] + offY - BM.SpriteCache.MTN_H[h]);
       } else if (ter === T.FOREST && w.trees[i]) {
         draw(s['forest_' + this.fstate + '_' + ((w.trees[i] - 1) % 8)], tt[0] + offX - 18, tt[1] + offY - this.sp.FOREST_TOP);
       }
@@ -652,8 +656,9 @@
       ctx.fill();
       for (let y = r.y0; y <= r.y1; y++)
         for (let x = r.x0; x <= r.x1; x++) {
-          const z = w.zone[w.idx(x, y)];
-          if (!z || !tints[z]) continue;
+          const k = w.idx(x, y);
+          const z = w.zone[k];
+          if (!z || !tints[z] || w.terrain[k] === T.MOUNTAIN) continue;
           const tt = this.tileTop(x, y);
           if (!inView(tt[0], tt[1], 20, 20, 20)) continue;
           ctx.drawImage(tints[z], tt[0] - 16, tt[1]);
@@ -1645,7 +1650,7 @@
       const i = w.idx(x, y);
       if (w.bldg[i] >= 0) return;
       const r = w.road[i];
-      if ((w.terrain[i] === T.FOREST && w.trees[i] && !r) || (r === C.ROAD.AVENUE && w.terrain[i] !== T.WATER)) this._drawDecor(ctx, x, y, 0, 0, true);
+      if ((w.terrain[i] === T.FOREST && w.trees[i] && !r) || w.terrain[i] === T.MOUNTAIN || (r === C.ROAD.AVENUE && w.terrain[i] !== T.WATER)) this._drawDecor(ctx, x, y, 0, 0, true);
     }
 
     _drawPole(ctx, x, y, live) {

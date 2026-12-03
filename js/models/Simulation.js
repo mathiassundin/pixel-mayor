@@ -315,7 +315,7 @@
       const cover = (x, y, v) => {
         if (x < 0 || y < 0 || x >= S || y >= S) return;
         const k = y * S + x;
-        if (w.terrain[k] === C.TERRAIN.WATER) return;
+        if (w.terrain[k] === C.TERRAIN.WATER || w.terrain[k] === C.TERRAIN.MOUNTAIN) return;
         if (!w.powerCover[k] || v === 1) w.powerCover[k] = v;
       };
       const coverNode = (node, v) => {

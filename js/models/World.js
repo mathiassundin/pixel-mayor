@@ -125,6 +125,64 @@
     isWater(x, y) {
       return this.inB(x, y) && this.terrain[this.idx(x, y)] === T.WATER;
     }
+    isMountain(x, y) {
+      return this.inB(x, y) && this.terrain[this.idx(x, y)] === T.MOUNTAIN;
+    }
+
+    /**
+     * Bergens höjd per ruta: 0 = inget berg, 1 = bergsfot ... World.MOUNTAIN_MAX = topp. Höjden växer med avståndet
+     * till närmaste ruta utan berg, med lite variation inne i berget så att topparna blir taggiga.
+     * Bergen ändras aldrig under spelet, så höjderna räknas ut en gång.
+     */
+    mountainLevels() {
+      if (this._mtn) return this._mtn;
+      const S = this.size;
+      const lv = new Uint8Array(this.n);
+      const q = [];
+      for (let i = 0; i < this.n; i++) {
+        if (this.terrain[i] !== T.MOUNTAIN) continue;
+        const x = i % S;
+        const y = (i / S) | 0;
+        let edge = false;
+        for (let dy = -1; dy <= 1 && !edge; dy++)
+          for (let dx = -1; dx <= 1; dx++) {
+            const nx = x + dx;
+            const ny = y + dy;
+            if (nx < 0 || ny < 0 || nx >= S || ny >= S || this.terrain[ny * S + nx] !== T.MOUNTAIN) {
+              edge = true;
+              break;
+            }
+          }
+        if (edge) {
+          lv[i] = 1;
+          q.push(i);
+        }
+      }
+      for (let h = 0; h < q.length; h++) {
+        const i = q[h];
+        const x = i % S;
+        const y = (i / S) | 0;
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++) {
+            const nx = x + dx;
+            const ny = y + dy;
+            if (nx < 0 || ny < 0 || nx >= S || ny >= S) continue;
+            const k = ny * S + nx;
+            if (this.terrain[k] === T.MOUNTAIN && !lv[k]) {
+              lv[k] = lv[i] + 1;
+              q.push(k);
+            }
+          }
+      }
+      for (let i = 0; i < this.n; i++) {
+        if (!lv[i]) continue;
+        let h = Math.min(World.MOUNTAIN_MAX, lv[i]);
+        if (lv[i] >= 3 && BM.hash2(i % S, (i / S) | 0, 911) < 0.3) h--;
+        lv[i] = h;
+      }
+      this._mtn = lv;
+      return lv;
+    }
     hasRoad(x, y) {
       return this.inB(x, y) && this.road[this.idx(x, y)] > 0;
     }
@@ -485,5 +543,7 @@
     }
   }
 
+  /** Högsta bergshöjden (antal avsatser). */
+  World.MOUNTAIN_MAX = 8;
   BM.World = World;
 })();

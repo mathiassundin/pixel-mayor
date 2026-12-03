@@ -23,7 +23,8 @@
           '<li><strong>Ordna vatten</strong> under ' + path('Vatten') + '. Sätt en vattenpump vid vatten, eller ett vattentorn med el. Pumpar och torn kan byggas ut för mer vatten, och kol-, vatten- och kärnkraftverk kan byggas ut för mer el, och från milstolpen ' + BM.MILESTONES[BM.BUILDINGS.pump_l.unlock - 1].name + ' finns en stor vattenpump som ger lika mycket som sex vanliga. Dra sedan rör i den underjordiska vyn (V). Byggnader får vatten inom 2 rutor från ett rör med vattenflöde. När Vatten är öppet i byggmenyn visas vattnets produktion och förbrukning i rutan till vänster.</li>' +
           '<li><strong>Måla bostäder</strong> under ' + path('Zoner') + ', och butiker och industri intill. De byggs när de första invånarna har flyttat in.</li>' +
           '<li><strong>Nå milstolpar</strong> (K). De ger statsbidrag, nya byggnader och rätt att köpa mer mark (L).</li>' +
-          '</ol><p class="gd-tip">Håll muspekaren över en byggnad i menyn för att se vad den producerar och hur många hus den räcker till.</p>'
+          '</ol><p class="gd-tip">Håll muspekaren över en byggnad i menyn för att se vad den producerar och hur många hus den räcker till.</p>' +
+          '<p class="gd-tip"><strong>Berg:</strong> på berg går det inte att bygga något, varken hus, vägar, ledningar eller rör. Startmarken har en del av ett stort berg vid kanten, och fler berg finns längre bort. Planera vägarna runt dem.</p>'
       },
       {
         id: 'zones',

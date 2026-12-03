@@ -147,6 +147,53 @@
           this.s['sand_' + st + '_' + v] = cv;
           if (st === 'summer') this.s['sand_' + v] = cv;
         }
+        // Berg: ett block per höjd. Toppen är en upphöjd romb och sidorna går ner till marken, avsats för avsats.
+        // Avsatserna blir högre in mot mitten, så att berget blir brantare mot toppen. De högsta topparna har snö
+        // året runt, och på vintern ligger snö även på avsatserna.
+        const HP = SpriteCache.MTN_H;
+        const MAX = BM.World.MOUNTAIN_MAX;
+        const ROCK = Px.hex('#8f8a80');
+        const ROCK_D = Px.hex('#6f6a62');
+        const CAP = { spring: 0.55, summer: 0.32, autumn: 0.6, winter: 0.85 };
+        const grass = Px.hex(TONES[se][2]);
+        for (let h = 1; h <= MAX; h++) {
+          const cov = Math.max(COVER[st] || 0, h >= 5 ? 1.2 : h === 4 ? CAP[se] : 0);
+          for (let v = 0; v < 2; v++) {
+            const D = HP[h];
+            const b = new BM.PixelBuffer(32, 16 + D);
+            for (let py = 0; py < b.h; py++)
+              for (let px = 0; px < 32; px++) {
+                const sx = px + 0.5 - 16;
+                const sy = py + 0.5;
+                const u = (sx / 16 + sy / 8) / 2;
+                const w = (sy / 8 - sx / 16) / 2;
+                if (u >= 0 && u < 1 && w >= 0 && w < 1) {
+                  // Toppen: snö, gräs på de lägsta avsatserna, annars sten
+                  const n = noise.value((px + v * 41 + h * 13) * 0.2, (py + v * 17) * 0.35);
+                  if (n < cov) b.set(px, py, Px.snowAt(n < cov - 0.12 ? 1 : 0.88, px, py));
+                  else if ((h === 1 && n > 0.3) || (h === 2 && n > 0.62 && se !== 'winter')) b.set(px, py, Px.shadeD(grass, H2(px, py, 951 + v) < 0.1 ? 0.88 : 1, px, py));
+                  else {
+                    const r = H2(px, py, 961 + v + h * 3);
+                    b.set(px, py, Px.shadeD(ROCK, r < 0.08 ? 0.84 : r > 0.93 ? 1.18 : 1.05, px, py));
+                  }
+                  continue;
+                }
+                // Sidorna: vänster i ljus, höger i skugga
+                const left = px < 16;
+                const d = left ? sy - (sx / 2 + 16) : sy - (16 - sx / 2);
+                if (d < 0 || d >= D) continue;
+                let f = (left ? 0.95 : 0.7) * (1 - (d / D) * 0.12);
+                const r = H2(px, py, 971 + v + h);
+                if (r < 0.07) f *= 0.8;
+                else if (r > 0.94) f *= 1.15;
+                // Avsats: där en lägre nivå slutar
+                const ledge = d >= 1 && HP.indexOf(Math.round(D - d)) > 0;
+                if (ledge && COVER[st] && H2(px, py, 981 + v) < 0.85) b.set(px, py, Px.snowAt(0.9, px, py));
+                else b.set(px, py, Px.shadeD(d >= D - 1 ? ROCK_D : ROCK, ledge ? f * 1.15 : f, px, py));
+              }
+            this.s['mtn_' + st + '_' + h + '_' + v] = b.toCanvas();
+          }
+        }
       }
     },
 
@@ -1181,6 +1228,11 @@
             const near = world.isWater(x - 1, y) && world.isWater(x + 1, y) && world.isWater(x, y - 1) && world.isWater(x, y + 1);
             col = near ? (H2(x, y, 1) < 0.05 ? '#7cc4f2' : '#2f7fcf') : '#5fb0ea';
           } else if (t === T.SAND) col = '#e2cd8e';
+          else if (t === T.MOUNTAIN) {
+            // Snö på toppen, sten på sluttningarna
+            const lv = world.mountainLevels()[i];
+            col = lv >= 5 ? '#eef2f5' : lv >= 2 ? '#8f8a80' : '#a29d92';
+          }
           else if (t === T.FOREST) col = H2(x, y, 2) < 0.5 ? '#2c6b37' : '#3a8243';
           else col = H2(x, y, 3) < 0.15 ? '#78b852' : '#6aae47';
           d[i] = Px.col(col);
@@ -1194,5 +1246,7 @@
   SpriteCache.GROUND = ['spring', 'summer', 'autumn', 'winter', 'snow1', 'snow2', 'snow3'];
   SpriteCache.FOLIAGE = ['spring', 'summer', 'autumn', 'winter', 'snow'];
   SpriteCache.CLIFF_D = CLIFF_D;
+  /** Bergets höjd i pixlar för varje nivå (index = nivå, 1 = bergsfot). Brantare in mot toppen. */
+  SpriteCache.MTN_H = [0, 5, 11, 18, 26, 35, 44, 53, 62];
   BM.SpriteCache = SpriteCache;
 })();
