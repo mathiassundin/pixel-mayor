@@ -61,6 +61,7 @@
         onCash: () => this.openEconomy(),
         onCitizens: () => this.citizens.open(),
         onTourism: () => this.budget.open('tourism'),
+        onMuteWarnings: () => this.muteNotices('notifyWarnings'),
         onMarkRead: () => {
           this.sim.notifications.markAllRead();
           this.hud.renderNotifications(this.sim.notifications);
@@ -1046,7 +1047,10 @@
         this.refreshHud();
         return;
       }
-      if (sev === 'warn') {
+      if (sev === 'warn' && this.settings.data.notifyWarnings === false) {
+        // Avstängda varningar: ingen remsa och inget varningsljud. Varningen finns i notislistan och läses upp.
+        this.hud.announce('Varning: ' + item.text);
+      } else if (sev === 'warn') {
         // Är notisfliken öppen syns varningen redan överst i den
         if (!this.hud.notifOpen) this.hud.showTicker(item.text, item.icon);
         this.sound.warn();
@@ -1237,7 +1241,7 @@
     /** Stänger av notiserna för nya ärenden (notifyDecisions) eller tidningen (notifyPaper). Slås på igen under Inställningar. */
     muteNotices(key) {
       this.settings.set(key, false);
-      const text = (key === 'notifyPaper' ? 'Notiserna om lokaltidningen' : 'Notiserna om nya ärenden') + ' är avstängda. Du kan slå på dem igen under Inställningar.';
+      const text = (key === 'notifyPaper' ? 'Notiserna om lokaltidningen' : key === 'notifyWarnings' ? 'Varningarna överst på skärmen' : 'Notiserna om nya ärenden') + ' är avstängda. Du kan slå på dem igen under Inställningar.';
       this.hud.toast(text);
       this.hud.announce(text);
     }

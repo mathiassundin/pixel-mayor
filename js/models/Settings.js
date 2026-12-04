@@ -17,6 +17,8 @@
     // Notiskort för borgmästarens nya ärenden och nya nummer av lokaltidningen
     notifyDecisions: true,
     notifyPaper: true,
+    // Varningsremsan överst (bränder, elbrist, snö med mera)
+    notifyWarnings: true,
     singleKeys: true,
     dayCycle: 'auto', // 'auto' = dag och natt växlar (standard), 'day' = alltid dag, 'evening' = alltid kväll
     lastMapType: 'river',

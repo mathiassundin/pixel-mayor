@@ -132,6 +132,8 @@
         if (p && p.onGo) p.onGo();
       });
       $('pc-later').addEventListener('click', () => this._closePop(true));
+      // Varningsremsan, pausskylten och notisen placeras om när fönstret ändrar storlek
+      window.addEventListener('resize', () => this._placeStack());
       // Stäng av den här sortens notiser. De som väntar i kön tas också bort.
       $('pc-mute').addEventListener('click', () => {
         const p = this._pop;
@@ -648,6 +650,18 @@
      */
     _placeStack() {
       const t = $('warning-ticker');
+      // I smala fönster bryts vyknapparna på flera rader. Då läggs varningsremsan under dem i stället för ovanpå.
+      t.style.top = '';
+      if (!t.hidden) {
+        const r0 = t.getBoundingClientRect();
+        let bottom = 0;
+        for (const el of $('view-toggles').children) {
+          const r = el.getBoundingClientRect();
+          if (!r.height) continue;
+          if (r.right > r0.left && r.left < r0.right && r.bottom > r0.top && r.top < r0.bottom) bottom = Math.max(bottom, r.bottom);
+        }
+        if (bottom) t.style.top = Math.round(bottom + 6) + 'px';
+      }
       const tr = !t.hidden && t.getBoundingClientRect();
       let below = tr && tr.height ? tr.bottom + 8 : 0;
       // Varje ruta flyttas bara nedåt från sin vanliga plats, och bara när något ovanför är i vägen
@@ -926,11 +940,19 @@
 
     showTicker(text, icon) {
       const el = $('warning-ticker');
-      el.innerHTML = BM.iconImg(icon || 'warn') + ' <span class="warn-word">Varning:</span> ' + esc(text);
+      el.innerHTML = BM.iconImg(icon || 'warn') + ' <span class="warn-word">Varning:</span> ' + esc(text) + ' <button type="button" class="ticker-mute" aria-label="Visa inte varningar. Går att slå på igen under Inställningar.">Visa inte varningar</button>';
+      el.querySelector('.ticker-mute').addEventListener('click', () => {
+        clearTimeout(this._tickerTimer);
+        el.hidden = true;
+        this._placeStack();
+        if (this.h.onMuteWarnings) this.h.onMuteWarnings();
+      });
       el.hidden = false;
+      this._placeStack();
       clearTimeout(this._tickerTimer);
       this._tickerTimer = setTimeout(() => {
         el.hidden = true;
+        this._placeStack();
       }, 7000);
     }
 

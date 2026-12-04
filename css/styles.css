@@ -694,6 +694,25 @@ body.in-menu #game-canvas {
 .ticker .warn-word {
   color: var(--bad);
 }
+/* Knappen som stänger av varningsremsan */
+.ticker-mute {
+  margin-left: 8px;
+  padding: 1px 6px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-dim);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.ticker-mute:hover,
+.ticker-mute:focus-visible {
+  color: var(--ink);
+  border-color: #59504a;
+}
 @keyframes tickerIn {
   from {
     transform: translate(-50%, -12px);
@@ -1338,10 +1357,66 @@ body.hc .tool-run {
   align-items: center;
   min-height: 32px;
 }
+/* Egna kryssrutor: mörk ruta med tydlig kant när de är av, guld med bock när de är på */
 .settings input[type='checkbox'] {
-  width: 22px;
-  height: 22px;
-  accent-color: var(--gold);
+  appearance: none;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  background: #15110e;
+  border: 2px solid #8a7f70;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.settings input[type='checkbox']::after {
+  content: '';
+  width: 6px;
+  height: 12px;
+  margin-top: -3px;
+  border: solid #1b1a24;
+  border-width: 0 3px 3px 0;
+  transform: rotate(45deg);
+  opacity: 0;
+}
+.settings input[type='checkbox']:checked {
+  background: var(--gold);
+  border-color: #fff3b0;
+}
+.settings input[type='checkbox']:checked::after {
+  opacity: 1;
+}
+.settings input[type='checkbox']:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+/* På/Av till höger på raden */
+.settings .set-state {
+  margin-left: auto;
+  flex: none;
+  min-width: 34px;
+  padding: 2px 8px;
+  font-size: 12px;
+  text-align: center;
+  border-radius: 10px;
+}
+.settings .set-state.on {
+  color: #0f2a14;
+  background: #6fd07a;
+}
+.settings .set-state.off {
+  color: #ffd9d2;
+  background: #5a2620;
+  border: 1px solid #ff9484;
+}
+body.hc .settings input[type='checkbox'] {
+  background: #000;
+  border-color: #fff;
+}
+body.hc .settings input[type='checkbox']:checked {
+  background: #ffe600;
 }
 .settings input[type='range'] {
   width: 100%;
@@ -4123,13 +4198,26 @@ body.hc #tour-fill {
   background: none;
   border-color: transparent;
   box-shadow: none;
-  color: var(--ink-dim);
+  font-weight: 700;
   text-decoration: underline;
+  text-shadow: none;
 }
-.pc-actions .pc-mute:hover,
-.pc-actions .pc-mute:focus-visible {
-  color: var(--ink);
-  border-color: #59504a;
+/* Mörk text på tidningens ljusa papper, ljus text på ärendets mörka kort */
+.pop-card.paper .pc-mute {
+  color: #2a1f17;
+}
+.pop-card.decision .pc-mute {
+  color: #f3ead8;
+}
+.pop-card.paper .pc-mute:hover,
+.pop-card.paper .pc-mute:focus-visible {
+  color: #000;
+  border-color: #2a1f17;
+}
+.pop-card.decision .pc-mute:hover,
+.pop-card.decision .pc-mute:focus-visible {
+  color: #fff;
+  border-color: #f3ead8;
 }
 .pc-mute[hidden] {
   display: none;

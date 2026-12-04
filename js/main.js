@@ -140,6 +140,8 @@
         '<p class="muted small">Utan notiser ser du nya ärenden på knappen Beslut (F). Ärenden som inte besvaras avgörs av sig själva efter några månader.</p>' +
         '<label class="check"><input type="checkbox" id="set-npaper"' + (d.notifyPaper !== false ? ' checked' : '') + '> Visa notiser när lokaltidningen kommer ut</label>' +
         '<p class="muted small">Utan notiser visar tidningsknappen (P) fortfarande när ett nytt nummer finns.</p>' +
+        '<label class="check"><input type="checkbox" id="set-nwarn"' + (d.notifyWarnings !== false ? ' checked' : '') + '> Visa varningar överst på skärmen (bränder, elbrist, snö med mera)</label>' +
+        '<p class="muted small">Utan varningsremsan hamnar varningarna ändå i notislistan (N), och skärmläsare får dem upplästa.</p>' +
         '</fieldset>' +
         '<fieldset><legend>Skärmläsare och tangentbord</legend>' +
         '<label class="check"><input type="checkbox" id="set-av"' + (d.announceVehicles !== false ? ' checked' : '') + '> Läs upp utryckningar och åtgärdade händelser (skärmläsare)</label>' +
@@ -194,11 +196,26 @@
         else if (id === 'set-av') s.set('announceVehicles', e.target.checked);
         else if (id === 'set-ndec') s.set('notifyDecisions', e.target.checked);
         else if (id === 'set-npaper') s.set('notifyPaper', e.target.checked);
+        else if (id === 'set-nwarn') s.set('notifyWarnings', e.target.checked);
         else if (id === 'set-keys') s.set('singleKeys', e.target.checked);
         else return;
         this.applyVisualSettings();
         this.sound.click();
       });
+      // Varje bock visar också i text om inställningen är på eller av
+      const mark = (input) => {
+        const tag = input.parentElement.querySelector('.set-state');
+        tag.textContent = input.checked ? 'På' : 'Av';
+        tag.className = 'set-state ' + (input.checked ? 'on' : 'off');
+      };
+      for (const input of node.querySelectorAll('label.check input[type=checkbox]')) {
+        const tag = document.createElement('span');
+        tag.setAttribute('aria-hidden', 'true');
+        input.parentElement.appendChild(tag);
+        tag.className = 'set-state';
+        mark(input);
+        input.addEventListener('change', () => mark(input));
+      }
       this.dialog.open({ title: 'Inställningar', node: node, actions: [{ label: 'Klar', kind: 'primary' }], initialFocus: '#set-muted' });
     }
   };
