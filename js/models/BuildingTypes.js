@@ -287,7 +287,11 @@
     pipe: { id: 'pipe', mode: 'line', label: 'Vattenrör', infra: 'pipe', underground: true },
     powerline: { id: 'powerline', mode: 'line', label: 'Kraftledning', infra: 'powerline' },
     buyland: { id: 'buyland', mode: 'sector', label: 'Köp mark' },
-    bulldozer: { id: 'bulldozer', mode: 'area', label: 'Bulldozer' }
+    bulldozer: { id: 'bulldozer', mode: 'area', label: 'Bulldozer' },
+    // Rivning av bara en sak: kraftledningar, vattenrör eller obebyggda tomter och åkrar. Allt annat lämnas orört.
+    erase_power: { id: 'erase_power', mode: 'area', label: 'Ta bort kraftledningar', erase: 'power' },
+    erase_pipe: { id: 'erase_pipe', mode: 'area', label: 'Ta bort vattenrör', erase: 'pipe', underground: true },
+    erase_zone: { id: 'erase_zone', mode: 'area', label: 'Ta bort zoner', erase: 'zone' }
   };
   // Alla byggnader som inte är tomter blir placeringsverktyg
   for (const id in BM.BUILDINGS) {
@@ -296,11 +300,11 @@
   }
 
   BM.CATEGORIES = [
-    { id: 'zones', label: 'Zoner', icon: 'cat_zones', tools: ['res', 'com', 'off', 'ind', 'tech', 'farm', 'district', 'district_erase'] },
+    { id: 'zones', label: 'Zoner', icon: 'cat_zones', tools: ['res', 'com', 'off', 'ind', 'tech', 'farm', 'erase_zone', 'district', 'district_erase'] },
     { id: 'roads', label: 'Vägar', icon: 'cat_roads', tools: ['road_gravel', 'road_asphalt', 'road_avenue'] },
     { id: 'transit', label: 'Trafik', icon: 'cat_transit', tools: ['busdepot', 'busstop'] },
-    { id: 'water', label: 'Vatten', icon: 'cat_water', tools: ['pipe', 'pump', 'pump_l', 'tower', 'sewage'] },
-    { id: 'power', label: 'El', icon: 'cat_power', tools: ['powerline', 'wind', 'solar', 'coal', 'hydro', 'nuclear'] },
+    { id: 'water', label: 'Vatten', icon: 'cat_water', tools: ['pipe', 'erase_pipe', 'pump', 'pump_l', 'tower', 'sewage'] },
+    { id: 'power', label: 'El', icon: 'cat_power', tools: ['powerline', 'erase_power', 'wind', 'solar', 'coal', 'hydro', 'nuclear'] },
     // Blåljus: räddningstjänst, polis och sjukvård. Service: övrig kommunal service.
     { id: 'rescue', label: 'Blåljus', icon: 'cat_rescue', tools: ['fire_s', 'fire_l', 'police_s', 'police_l', 'clinic', 'hospital'] },
     { id: 'service', label: 'Service', icon: 'cat_service', tools: ['elderly', 'depot', 'garbage', 'church', 'cemetery'] },
@@ -314,7 +318,7 @@
   ];
 
   /** Verktygsrad i underjordisk vy (som i konceptbilden). */
-  BM.UNDERGROUND_TOOLS = ['pipe', 'pump', 'pump_l', 'tower', 'sewage', 'powerline', 'bulldozer'];
+  BM.UNDERGROUND_TOOLS = ['pipe', 'erase_pipe', 'pump', 'pump_l', 'tower', 'sewage', 'powerline', 'erase_power', 'bulldozer'];
 
   BM.toolCost = function (toolId) {
     const t = BM.TOOLS[toolId];

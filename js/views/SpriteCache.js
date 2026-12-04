@@ -1025,6 +1025,27 @@
     },
 
     /* ======================= Ikoner till UI ======================= */
+    /** Lägger ett rött kryss med mörk kant i nedre högra hörnet av en ikon (rivningsverktygen). */
+    _crossed(cv) {
+      const ctx = cv.getContext('2d');
+      const n = Math.round(cv.width * 0.45);
+      const x0 = cv.width - n - 1;
+      const y0 = cv.height - n - 1;
+      const dot = (x, y, s, c) => {
+        ctx.fillStyle = c;
+        ctx.fillRect(x, y, s, s);
+      };
+      for (let i = 0; i < n; i++) {
+        dot(x0 + i - 1, y0 + i - 1, 5, '#1b1a24');
+        dot(x0 + n - i - 4, y0 + i - 1, 5, '#1b1a24');
+      }
+      for (let i = 0; i < n; i++) {
+        dot(x0 + i, y0 + i, 3, '#e04436');
+        dot(x0 + n - i - 3, y0 + i, 3, '#e04436');
+      }
+      return cv;
+    },
+
     _fitIcon(canvas, size, bg) {
       const out = document.createElement('canvas');
       out.width = size;
@@ -1165,6 +1186,24 @@
         }
         case 'powerline':
           cv = this._fitIcon(this.s.pole, 40);
+          break;
+        // Rivningsverktygen: samma bild som det som tas bort, med ett rött kryss
+        case 'erase_power':
+          cv = this._crossed(this._fitIcon(this.s.pole, 40));
+          break;
+        case 'erase_pipe': {
+          const c = document.createElement('canvas');
+          c.width = 36;
+          c.height = 22;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#0e2340';
+          ctx.fillRect(0, 0, 36, 22);
+          ctx.drawImage(this.s.pipe_1_5, 0, 0);
+          cv = this._crossed(this._fitIcon(c, 40));
+          break;
+        }
+        case 'erase_zone':
+          cv = this._crossed(this._fitIcon(this.b.lot_res.canvas, 40));
           break;
         case 'off':
           cv = this._fitIcon(this.b.off_2_0.canvas, 40);

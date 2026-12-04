@@ -135,6 +135,12 @@
         '<label class="check"><input type="checkbox" id="set-weather"' + (d.showWeather !== false ? ' checked' : '') + '> Visa regn och snöfall på kartan</label>' +
         '<label class="check"><input type="checkbox" id="set-lt"' + (d.largeText ? ' checked' : '') + '> Större text i menyer och paneler</label>' +
         '</fieldset>' +
+        '<fieldset><legend>Notiser i spelet</legend>' +
+        '<label class="check"><input type="checkbox" id="set-ndec"' + (d.notifyDecisions !== false ? ' checked' : '') + '> Visa notiser om nya ärenden (borgmästarens beslut)</label>' +
+        '<p class="muted small">Utan notiser ser du nya ärenden på knappen Beslut (F). Ärenden som inte besvaras avgörs av sig själva efter några månader.</p>' +
+        '<label class="check"><input type="checkbox" id="set-npaper"' + (d.notifyPaper !== false ? ' checked' : '') + '> Visa notiser när lokaltidningen kommer ut</label>' +
+        '<p class="muted small">Utan notiser visar tidningsknappen (P) fortfarande när ett nytt nummer finns.</p>' +
+        '</fieldset>' +
         '<fieldset><legend>Skärmläsare och tangentbord</legend>' +
         '<label class="check"><input type="checkbox" id="set-av"' + (d.announceVehicles !== false ? ' checked' : '') + '> Läs upp utryckningar och åtgärdade händelser (skärmläsare)</label>' +
         '<label class="check"><input type="checkbox" id="set-keys"' + (d.singleKeys !== false ? ' checked' : '') + '> Kortkommandon med en tangent även när fokus är utanför kartan</label>' +
@@ -186,6 +192,8 @@
         else if (id === 'set-weather') s.set('showWeather', e.target.checked);
         else if (id === 'set-lt') s.set('largeText', e.target.checked);
         else if (id === 'set-av') s.set('announceVehicles', e.target.checked);
+        else if (id === 'set-ndec') s.set('notifyDecisions', e.target.checked);
+        else if (id === 'set-npaper') s.set('notifyPaper', e.target.checked);
         else if (id === 'set-keys') s.set('singleKeys', e.target.checked);
         else return;
         this.applyVisualSettings();

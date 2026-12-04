@@ -132,6 +132,14 @@
         if (p && p.onGo) p.onGo();
       });
       $('pc-later').addEventListener('click', () => this._closePop(true));
+      // Stäng av den här sortens notiser. De som väntar i kön tas också bort.
+      $('pc-mute').addEventListener('click', () => {
+        const p = this._pop;
+        if (!p || !p.onMute) return;
+        this._popQueue = this._popQueue.filter((q) => q.kind !== p.kind || q.mute !== p.mute);
+        p.onMute();
+        this._closePop(true);
+      });
       $('pc-close').addEventListener('click', () => this._closePop(true));
       $('pop-card').addEventListener('pointerenter', () => (this._popHover = true));
       $('pop-card').addEventListener('pointerleave', () => (this._popHover = false));
@@ -605,6 +613,12 @@
       $('pc-text').textContent = p.text || '';
       $('pc-text').hidden = !p.text;
       $('pc-go').textContent = p.go;
+      // "Visa inte fler" finns bara på notiser som går att stänga av (tidningen och nya ärenden)
+      $('pc-mute').hidden = !p.onMute;
+      if (p.onMute) {
+        $('pc-mute').textContent = p.muteLabel || 'Visa inte fler';
+        $('pc-mute').setAttribute('aria-label', (p.muteLabel || 'Visa inte fler') + '. Går att slå på igen under Inställningar.');
+      }
       el.hidden = false;
       // Starta animationen på nytt för varje notis
       el.style.animation = 'none';

@@ -102,7 +102,8 @@
           if (this.tool === 'district') return 'Dra över ett område för att måla stadsdelen.';
           if (this.tool === 'district_erase') return 'Dra över ett område för att ta bort stadsdelsindelning.';
           if (this.tool === 'farm') return 'Dra över ett större område (minst ' + BM.FARM.minArea + ' rutor). Det räcker att en ruta ligger intill en väg – gård och åkrar kommer av sig själva.';
-          return this.tool === 'bulldozer' ? (this.g.viewMode === 'pipes' ? 'Underjordisk rivning – river endast vattenrör.' : 'Dra över ett område för att riva (även zonindelning).') : 'Dra över ett område för att måla tomter, upp till två rutor från en väg. ' + (this.tool !== 'res' && this.sim.stats.population <= 0 ? 'Byggs först när de första invånarna har flyttat in.' : 'Det går bra att måla över kraftledningar.');
+          if (t.erase) return { power: 'Dra över ett område för att ta bort kraftledningar. Vägar, hus och allt annat lämnas kvar.', pipe: 'Dra över ett område för att ta bort vattenrör. Inget ovan jord påverkas.', zone: 'Dra över ett område för att ta bort obebyggda tomter och jordbruksmark. Byggda hus, gårdar och vägar lämnas kvar.' }[t.erase];
+          return this.tool === 'bulldozer' ? (this.g.viewMode === 'pipes' ? 'Underjordisk rivning – river endast vattenrör.' : 'Dra över ett område för att riva allt (även zonindelning). Bara ledningar, rör eller tomter? Använd Ta bort under El, Vatten eller Zoner.') : 'Dra över ett område för att måla tomter, upp till två rutor från en väg. ' + (this.tool !== 'res' && this.sim.stats.population <= 0 ? 'Byggs först när de första invånarna har flyttat in.' : 'Det går bra att måla över kraftledningar.');
         case 'building':
           if (BM.BUILDINGS[t.building].noRoad) return 'Klicka för att placera. Behöver ingen väg intill.';
           if (BM.BUILDINGS[t.building].cluster) return 'Klicka för att placera. Bygg flera intill varandra så växer de ihop – det räcker att en når en väg.';
@@ -121,7 +122,7 @@
       let costTxt = '';
       if (this.tool === 'buyland') costTxt = BM.formatMoney(BM.sectorPrice(this.world.ownedCount(), this.sim)) + ' per sektor';
       else if (t.infra) costTxt = cost + ' kr/ruta' + (t.infra.indexOf('road') === 0 ? ', bro ' + BM.INFRA.bridge.cost + ' kr/ruta' : '');
-      else if (this.tool === 'bulldozer') costTxt = 'återbetalar ' + Math.round(BM.REFUND * 100) + ' %';
+      else if (this.tool === 'bulldozer' || t.erase) costTxt = 'återbetalar ' + Math.round(BM.REFUND * 100) + ' %';
       else if (t.district) {
         const d = this.sim.districtById(this.sim.activeDistrict);
         costTxt = this.tool === 'district' && d ? d.name + ' · ' + BM.districtPlan(d).name : 'gratis';
@@ -337,9 +338,36 @@
       return { list: list, people: Math.round(people), cx: cx, cy: cy, r: r };
     }
 
+    /**
+     * Vad ett rivningsverktyg tar bort på en ruta, och vad det ger tillbaka. null om det inte finns något att ta bort.
+     * power: kraftledning. pipe: vattenrör. zone: obebyggd tomt (även under byggnation) eller jordbruksmark utan gård.
+     */
+    _eraseAt(kind, x, y) {
+      const w = this.world;
+      if (!w.inB(x, y)) return null;
+      const k = w.idx(x, y);
+      if (kind === 'power') return w.powerLine[k] ? { refund: BM.INFRA.powerline.cost * BM.REFUND } : null;
+      if (kind === 'pipe') return w.pipe[k] ? { refund: BM.INFRA.pipe.cost * BM.REFUND } : null;
+      const b = w.bldg[k] >= 0 ? w.buildings.get(w.bldg[k]) : null;
+      if (b) return BM.BUILDINGS[b.type].growable && b.level === 0 ? { b: b, refund: BM.refundOf(b) } : null;
+      return w.farm[k] ? { farm: true, refund: BM.FARM.cost * BM.REFUND } : null;
+    }
+
     _previewFor(tiles) {
       const t = BM.TOOLS[this.tool];
       const p = { tiles: [], cost: 0, count: 0, reason: null };
+      if (t.erase) {
+        p.bulldozer = true;
+        for (const tl of tiles) {
+          const e = this._eraseAt(t.erase, tl.x, tl.y);
+          p.tiles.push({ x: tl.x, y: tl.y, ok: !!e });
+          if (!e) continue;
+          p.cost -= e.refund;
+          p.count++;
+        }
+        if (!p.count) p.reason = { power: 'Ingen kraftledning här', pipe: 'Inget vattenrör här', zone: 'Ingen obebyggd tomt eller åker här' }[t.erase];
+        return p;
+      }
       if (this.tool === 'bulldozer') {
         p.bulldozer = true;
         const seen = new Set();
@@ -485,6 +513,7 @@
       if (this.pointer) {
         let html;
         if (this.tool === 'bulldozer') html = p.count + ' objekt' + (p.cost < 0 ? ' · <span class="ok">+' + BM.formatMoney(-p.cost) + '</span>' : '');
+        else if (BM.TOOLS[this.tool].erase) html = p.count ? p.count + ' rutor · <span class="ok">+' + BM.formatMoney(-p.cost) + '</span>' : BM.esc(p.reason);
         else if (BM.TOOLS[this.tool].district) html = p.count ? p.count + ' rutor' : BM.esc(p.reason || 'Inget att ändra');
         else {
           const t = BM.TOOLS[this.tool];
@@ -540,6 +569,7 @@
       const t = BM.TOOLS[this.tool];
       if (!t) return;
       if (this.tool === 'bulldozer') return this.bulldoze(tiles);
+      if (t.erase) return this.erase(tiles, t.erase);
       if (t.district) return this.paintDistrict(tiles);
       const sim = this.sim;
       const w = this.world;
@@ -765,6 +795,43 @@
       } else {
         this.g.hud.toast(ug ? 'Inga vattenrör att riva här' : 'Inget att riva här');
       }
+    }
+
+    /** Tar bort bara kraftledningar, vattenrör eller obebyggda tomter och åkrar i området. Allt annat lämnas orört. */
+    erase(tiles, kind) {
+      const w = this.world;
+      const sim = this.sim;
+      let refund = 0;
+      let count = 0;
+      let farm = false;
+      for (const tl of tiles) {
+        const e = this._eraseAt(kind, tl.x, tl.y);
+        if (!e) continue;
+        refund += e.refund;
+        count++;
+        if (kind === 'power') w.setPowerLine(tl.x, tl.y, 0);
+        else if (kind === 'pipe') w.setPipe(tl.x, tl.y, 0);
+        else if (e.b) {
+          if (this.g.selectedId === e.b.id) this.g.clearSelection();
+          w.removeBuilding(e.b.id);
+        } else {
+          w.setFarm(tl.x, tl.y, 0);
+          farm = true;
+        }
+        this.r.spawnDust(tl.x, tl.y, 1, 1);
+      }
+      const what = { power: ['kraftledning', 'kraftledningar'], pipe: ['vattenrör', 'vattenrör'], zone: ['tomt eller åker', 'tomter och åkrar'] }[kind];
+      if (!count) {
+        this.g.hud.toast('Inga ' + what[1] + ' att ta bort här');
+        return;
+      }
+      refund = Math.round(refund);
+      sim.cash += refund;
+      if (farm) BM.Farming.refresh(sim);
+      sim.markNetworksDirty();
+      this.g.sound.demolish();
+      this.g.hud.announce('Borttaget: ' + count + ' ' + (count === 1 ? what[0] : what[1]) + '. Återbetalning ' + BM.formatMoney(refund) + '.');
+      this.g.refreshHud();
     }
 
     demolishBuilding(id) {

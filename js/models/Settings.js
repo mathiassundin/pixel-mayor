@@ -14,6 +14,9 @@
     showWeather: true,
     largeText: false,
     announceVehicles: true,
+    // Notiskort för borgmästarens nya ärenden och nya nummer av lokaltidningen
+    notifyDecisions: true,
+    notifyPaper: true,
     singleKeys: true,
     dayCycle: 'auto', // 'auto' = dag och natt växlar (standard), 'day' = alltid dag, 'evening' = alltid kväll
     lastMapType: 'river',

@@ -221,6 +221,8 @@
       // Nya nummer glider in som en mellanstor notis med förstasidans rubrik: alltid vid stora nyheter, annars högst
       // var tredje månad. Övriga månader gungar bara tidningsknappen till, så att det inte blir för många notiser.
       sim.on('paper', (ed) => {
+        // Avstängda tidningsnotiser: bara tidningsknappens märke visar det nya numret
+        if (this.settings.data.notifyPaper === false) return;
         const now = ed.year * 12 + ed.month;
         if (!ed.big && this._paperPopAt != null && now - this._paperPopAt < 3) {
           this.hud.nudge('btn-paper');
@@ -238,6 +240,9 @@
           text: more > 0 ? 'Och ' + more + (more === 1 ? ' nyhet till' : ' nyheter till') + ' från ' + sim.cityName + '.' : '',
           go: 'Läs tidningen (P)',
           onGo: () => this.openPaper(),
+          mute: 'notifyPaper',
+          muteLabel: 'Visa inte tidningsnotiser',
+          onMute: () => this.muteNotices('notifyPaper'),
           nudge: 'btn-paper',
           seconds: ed.big ? 10 : 7
         });
@@ -1031,6 +1036,13 @@
 
     onNotify(item) {
       const sev = (BM.NOTIF_TYPES[item.type] || BM.NOTIF_TYPES.info).severity;
+      // Avstängda notiser för ärenden och tidningen hamnar bara i notislistan, utan ljud
+      const quiet = (item.type === 'decision' && this.settings.data.notifyDecisions === false) || (item.type === 'paper' && this.settings.data.notifyPaper === false);
+      if (quiet) {
+        if (this.hud.notifOpen) this.hud.renderNotifications(this.sim.notifications);
+        this.refreshHud();
+        return;
+      }
       if (sev === 'warn') {
         // Är notisfliken öppen syns varningen redan överst i den
         if (!this.hud.notifOpen) this.hud.showTicker(item.text, item.icon);
@@ -1150,6 +1162,8 @@
       const D = BM.Decisions;
       const p = D.pendingView(sim);
       if (!p) return;
+      // Avstängda ärendenotiser: inga fönster eller kort. Beslut-knappen visar ändå att ett ärende väntar.
+      if (this.settings.data.notifyDecisions === false) return;
       const now = sim.date.year * 12 + sim.date.month;
       const due = (at) => at == null || now - at >= 3;
       if (first) {
@@ -1180,6 +1194,9 @@
         text: text + ' Svara inom ' + p.left + (p.left === 1 ? ' månad.' : ' månader.'),
         go: 'Svara (F)',
         onGo: () => this.openDecisions(),
+        mute: 'notifyDecisions',
+        muteLabel: 'Visa inte ärendenotiser',
+        onMute: () => this.muteNotices('notifyDecisions'),
         nudge: 'btn-decprogress',
         seconds: 9
       });
@@ -1205,9 +1222,21 @@
           '<p>Under valåret kommer ärendena tätare. Tänk på hur invånarna tar emot dina svar.</p>';
       }
       this.hud.announce(title + ' Spelet är pausat.');
-      this.decisionsView.open({ lead: lead, leadCls: first ? '' : 'valar', leadIcon: first ? 'gavel' : 'ballot', title: title, later: true }).then(() => {
+      // Knappen i fönstret stänger av ärendenotiserna, och fönstret stängs som vanligt efteråt
+      const onMute = () => {
+        this.muteNotices('notifyDecisions');
+      };
+      this.decisionsView.open({ lead: lead, leadCls: first ? '' : 'valar', leadIcon: first ? 'gavel' : 'ballot', title: title, later: true, onMute: onMute }).then(() => {
         if (!wasPaused && sim === this.sim && sim.paused) this.togglePause();
       });
+    }
+
+    /** Stänger av notiserna för nya ärenden (notifyDecisions) eller tidningen (notifyPaper). Slås på igen under Inställningar. */
+    muteNotices(key) {
+      this.settings.set(key, false);
+      const text = (key === 'notifyPaper' ? 'Notiserna om lokaltidningen' : 'Notiserna om nya ärenden') + ' är avstängda. Du kan slå på dem igen under Inställningar.';
+      this.hud.toast(text);
+      this.hud.announce(text);
     }
 
     /** Svarar på ärendet i beslutsfönstret. */

@@ -26,6 +26,7 @@
     /**
      * Öppnar fönstret. Returnerar ett löfte som uppfylls när det stängs.
      * opts.lead: en ruta överst (första ärendet eller valår), opts.title: egen rubrik, opts.later: knappen heter "Svara senare".
+     * opts.onMute: visar en knapp som stänger av ärendenotiserna.
      */
     open(opts) {
       const o = opts || {};
@@ -50,7 +51,8 @@
         title: o.title || 'Borgmästarens beslut',
         node: node,
         wide: true,
-        actions: [{ label: o.later ? 'Svara senare' : 'Stäng', kind: o.later ? '' : 'primary' }],
+        // opts.onMute: knapp för att stänga av ärendenotiserna (i de stora fönstren som öppnas av sig själva)
+        actions: (o.onMute ? [{ label: 'Stäng av ärendenotiser', kind: 'ghost', onClick: o.onMute }] : []).concat([{ label: o.later ? 'Svara senare' : 'Stäng', kind: o.later ? '' : 'primary' }]),
         initialFocus: '[data-choice]'
       });
     }
