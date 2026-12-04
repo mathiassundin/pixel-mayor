@@ -42,6 +42,9 @@
     pollution: { value: (b, def, w) => (def.growable && b.level > 0 ? 1 - Math.min(1, (w.pollution[w.idx(b.x, b.y)] || 0) / 0.6) : null), focus: (def) => !!def.pollution }
   };
 
+  /** Genomsiktens radie i världspixlar (ungefär fyra rutor åt varje håll). */
+  const XRAY_RADIUS = 70;
+
   class MapRenderer {
     constructor(canvas, sprites) {
       this.canvas = canvas;
@@ -1146,8 +1149,56 @@
       return list;
     }
 
+    /**
+     * Genomsikt när en väg eller ledning byggs: husen runt muspekaren (och längs linjen som dras) tonas ned,
+     * så att vägar och ledningar bakom höga hus syns innan man pekar på dem. Punkterna är världskoordinater.
+     */
+    _xrayPoints() {
+      if (!this.xray || this.mode !== 'normal' || this.menuMode) return null;
+      const out = [];
+      if (this.pointerScreen) out.push(this.screenToWorld(this.pointerScreen.x, this.pointerScreen.y));
+      else if (this.hover) out.push(this.tileCenter(this.hover.x + 0.5, this.hover.y + 0.5));
+      else if (this.showCursor && this.cursor) out.push(this.tileCenter(this.cursor.x + 0.5, this.cursor.y + 0.5));
+      // Under dragning: hela linjen, med några rutors mellanrum
+      const p = this.preview;
+      if (p && p.tiles && p.tiles.length > 1) {
+        const step = Math.max(2, Math.ceil(p.tiles.length / 120));
+        for (let i = 0; i < p.tiles.length; i += step) out.push(this.tileCenter(p.tiles[i].x + 0.5, p.tiles[i].y + 0.5));
+        const last = p.tiles[p.tiles.length - 1];
+        out.push(this.tileCenter(last.x + 0.5, last.y + 0.5));
+      }
+      return out.length ? out : null;
+    }
+
+    /**
+     * Hur synlig en byggnad ska vara under genomsikten (1 = som vanligt). Byggnadens siluett räknas som en rektangel
+     * från fotavtryckets vänstra till högra hörn och från taket ned till det främre hörnet. Nära en punkt blir huset
+     * nästan genomskinligt, och längre bort tonas det mjukt tillbaka.
+     */
+    _xrayAlpha(b, pts) {
+      const spr = this.sp.buildingSprite(b);
+      if (!spr) return 1;
+      const L = this.tileCenter(b.x, b.y + b.h);
+      const R = this.tileCenter(b.x + b.w, b.y);
+      const B = this.tileCenter(b.x + b.w, b.y + b.h);
+      const top = this.tileTop(b.x, b.y)[1] + (spr.topY != null ? spr.topY : -spr.ay);
+      const RAD = XRAY_RADIUS;
+      let d = Infinity;
+      for (const [px, py] of pts) {
+        const dx = px < L[0] ? L[0] - px : px > R[0] ? px - R[0] : 0;
+        const dy = py < top ? top - py : py > B[1] ? py - B[1] : 0;
+        d = Math.min(d, Math.hypot(dx, dy * 1.4));
+        if (d === 0) break;
+      }
+      if (d >= RAD) return 1;
+      const k = d / RAD;
+      const min = this.highContrast ? 0.15 : 0.22;
+      return min + (1 - min) * k * k;
+    }
+
     _drawObjects(ctx, range, inView, o) {
       const list = this._collectObjects(range, inView, o);
+      this._xray = this._xrayPoints();
       const w = this.world;
       const s = this.sp;
       const powerMode = this.mode === 'power';
@@ -1164,10 +1215,42 @@
     }
 
     /** Ritar ett objekt på kartan: byggnad, stolpe, fordon, djur, fotgängare eller bil. */
+    /** Tunn ljus kontur runt en genomskinlig byggnad, så att man ser var huset står. */
+    _outlineGhost(ctx, b) {
+      const spr = this.sp.buildingSprite(b);
+      if (!spr) return;
+      const L = this.tileCenter(b.x, b.y + b.h);
+      const R = this.tileCenter(b.x + b.w, b.y);
+      const B = this.tileCenter(b.x + b.w, b.y + b.h);
+      const T = this.tileTop(b.x, b.y);
+      const top = spr.topY != null ? T[1] + spr.topY : T[1] - spr.ay;
+      // Lådan räcker upp till spritens högsta punkt ovanför fotavtryckets bakre hörn
+      const h = Math.max(4, T[1] - top);
+      ctx.save();
+      ctx.strokeStyle = this.highContrast ? '#ffffff' : 'rgba(255,255,255,0.5)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([2, 2]);
+      ctx.beginPath();
+      // Fotavtryckets främre kanter och lodräta hörn upp till taket
+      ctx.moveTo(L[0] + 0.5, L[1] + 0.5);
+      ctx.lineTo(B[0] + 0.5, B[1] + 0.5);
+      ctx.lineTo(R[0] + 0.5, R[1] + 0.5);
+      for (const c of [L, B, R]) {
+        ctx.moveTo(c[0] + 0.5, c[1] + 0.5);
+        ctx.lineTo(c[0] + 0.5, c[1] - h + 0.5);
+      }
+      ctx.moveTo(L[0] + 0.5, L[1] - h + 0.5);
+      ctx.lineTo(B[0] + 0.5, B[1] - h + 0.5);
+      ctx.lineTo(R[0] + 0.5, R[1] - h + 0.5);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     _drawObject(ctx, it, w, s, powerMode, ov) {
       if (it.t === 0) {
         let tint = null;
         let dim = false;
+        const fade = this._xray && !ov && !powerMode ? this._xrayAlpha(it.b, this._xray) : 1;
         if (ov) {
           // Kartvyer: husen färgas efter trivsel, brottslighet eller luft. Övriga byggnader tonas ned.
           const def = BM.BUILDINGS[it.b.type];
@@ -1177,6 +1260,14 @@
         }
         // I el-vyn tonas byggnaderna ned så att gul/röd elmarkering syns igenom
         else if (powerMode && BM.BUILDINGS[it.b.type].kind !== 'power') ctx.globalAlpha = 0.5;
+        // Väg eller ledning byggs: husen runt muspekaren blir genomskinliga så att det bakom dem syns
+        else if (fade < 0.98) {
+          ctx.globalAlpha = fade;
+          this._drawBuilding(ctx, it.b, false);
+          ctx.globalAlpha = 1;
+          if (fade < 0.45) this._outlineGhost(ctx, it.b);
+          return;
+        }
         // Ny servicebyggnad på gång: bara byggnader av samma servicetyp är fullt upplysta
         else if (this.focusService) {
           if (BM.serviceFocusKey(it.b.type) === this.focusService) this._outlineBuilding(ctx, it.b);

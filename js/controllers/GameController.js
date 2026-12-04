@@ -384,6 +384,7 @@
       this.renderer.focusService = null;
       this.renderer.powerFocus = false;
       this.renderer.roadFocus = false;
+      this.renderer.xray = false;
       this.renderer.setSeasonState(null);
       document.body.classList.remove('view-pipes');
     }
@@ -461,6 +462,8 @@
       // Vägverktyg valt: i snö markeras befintliga vägar (se MapRenderer._renderRoadHighlight)
       const tool = this.tools.tool && BM.TOOLS[this.tools.tool];
       this.renderer.roadFocus = !!(tool && tool.infra && BM.INFRA[tool.infra].road);
+      // Vägar och kraftledningar: byggnader som skymmer det du bygger blir genomskinliga (se MapRenderer._xrayPoints)
+      this.renderer.xray = !!(tool && ((tool.mode === 'line' && !tool.underground) || tool.erase === 'power'));
       this.renderer.render(dt, { traffic: this.traffic, walkers: this.walkers, fleet: sim.fleet, events: sim.events, alpha: alpha, paused: sim.paused, speed: sim.speed, light: this.light });
     }
 

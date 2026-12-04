@@ -46,6 +46,7 @@
       c.addEventListener('pointerleave', (e) => {
         if (e.pointerType === 'mouse' && !this.pointers.size) {
           this.g.renderer.hover = null;
+          this.g.renderer.pointerScreen = null;
           this.g.hud.hideCursorTip();
         }
       });
@@ -115,6 +116,8 @@
       const tile = this._tile(p);
       if (e.pointerType === 'mouse' || this.mode === 'tool') {
         if (!r.hover || r.hover.x !== tile.x || r.hover.y !== tile.y) r.hover = tile;
+        // Pekarens exakta position, för genomsikten när vägar byggs
+        r.pointerScreen = { x: p.x, y: p.y };
       }
       if (!ptr) {
         if (e.pointerType === 'mouse') this.g.tools.hover(tile, { x: p.cx, y: p.cy });
@@ -332,6 +335,8 @@
       const mx = r.canvas.clientWidth * 0.18;
       const my = r.canvas.clientHeight * 0.2;
       if (s[0] < mx || s[0] > r.canvas.clientWidth - mx || s[1] < my || s[1] > r.canvas.clientHeight - my) r.centerOnTile(g.cursor.x, g.cursor.y, true);
+      // Tangentbordsmarkören styr genomsikten i stället för muspekaren
+      g.renderer.pointerScreen = null;
       g.tools.hover(g.cursor, null);
       g.announceTile(g.cursor);
     }
