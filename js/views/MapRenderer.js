@@ -9,6 +9,7 @@
   const PADX = 10;
   const PADT = 64; // plats ovanför rutorna för träd och de högsta bergstopparna (se SpriteCache.MTN_H)
   const PADB = 6;
+  const POLE_SPAN = 2; // längsta spannet i rutor mellan två elstolpar på en rak sträcka
   const ZOOMS = [0.5, 0.75, 1, 1.5, 2, 2.5, 3, 4, 5];
 
   /** Ljus och färgton över kartan per vädertyp: [r, g, b, alfa]. */
@@ -121,7 +122,10 @@
       this.selectedId = null;
       this.preview = null;
       this.upgradePreview = null;
+      this._poleMap = null;
       world.onChange((x, y, layer) => {
+        // Stolparnas placering beror på hur ledningarna hänger ihop (ångra skriver om rutor som 'terrain')
+        if (layer !== 'pipe' && layer !== 'sector') this._poleMap = null;
         if (layer === 'pipe' || layer === 'power' || layer === 'sector') return;
         if (layer === 'snowall') {
           this.invalidateAll();
@@ -1095,6 +1099,7 @@
     _collectObjects(range, inView, o) {
       const w = this.world;
       const list = [];
+      const poles = this._poles();
       for (const b of w.buildings.values()) {
         const tt = this.tileTop(b.x, b.y);
         if (!inView(tt[0], tt[1], 120, 140, 120)) continue;
@@ -1114,9 +1119,10 @@
             const c = this.tileCenter(fx, fy);
             if (inView(c[0], c[1], 20, 20, 20)) list.push({ k: fx + fy, t: 4, x: x, y: y, c: c, left: Math.cos(tm + ph) < 0, graze: Math.floor(tm * 3 + ph) % 3 > 0 });
           }
-          if (!w.powerLine[i]) continue;
+          // Bara rutor med stolpe ritas. Ledningen spänns mellan stolparna över rutorna däremellan.
+          if (!w.powerLine[i] || !poles[i]) continue;
           const tt = this.tileTop(x, y);
-          if (!inView(tt[0], tt[1], 40, 60, 40)) continue;
+          if (!inView(tt[0], tt[1], 80, 60, 80)) continue;
           list.push({ k: x + y + 0.3, t: 1, x: x, y: y });
         }
       if (o.traffic) {
@@ -1832,20 +1838,73 @@
       if ((w.terrain[i] === T.FOREST && w.trees[i] && !r) || w.terrain[i] === T.MOUNTAIN || (r === C.ROAD.AVENUE && w.terrain[i] !== T.WATER)) this._drawDecor(ctx, x, y, 0, 0, true);
     }
 
+    /**
+     * Var stolparna står. Ändar, hörn och korsningar har alltid en stolpe. På raka sträckor fördelas stolparna jämnt
+     * med högst POLE_SPAN rutor emellan, så att en ledning över tre rutor inte har någon stolpe i mitten.
+     * 1 = fästpunkt (ände, hörn, korsning), 2 = stolpe på en rak sträcka. Räknas om när ledningarna ändras.
+     */
+    _poles() {
+      if (this._poleMap) return this._poleMap;
+      const w = this.world;
+      const S = w.size;
+      const pole = new Uint8Array(w.n);
+      const line = (x, y) => w.hasLine(x, y);
+      // Rak ruta: ledning på båda sidor längs axeln och ingen åt sidorna
+      const straight = (x, y, alongX) =>
+        line(x, y) && (alongX ? line(x - 1, y) && line(x + 1, y) && !line(x, y - 1) && !line(x, y + 1) : line(x, y - 1) && line(x, y + 1) && !line(x - 1, y) && !line(x + 1, y));
+      for (let i = 0; i < w.n; i++) {
+        if (!w.powerLine[i]) continue;
+        const x = i % S;
+        const y = (i / S) | 0;
+        if (!straight(x, y, true) && !straight(x, y, false)) pole[i] = 1;
+      }
+      // Från varje fästpunkt: gå längs den raka sträckan till nästa fästpunkt och fördela stolparna jämnt
+      for (let i = 0; i < w.n; i++) {
+        if (pole[i] !== 1) continue;
+        const x = i % S;
+        const y = (i / S) | 0;
+        for (const alongX of [true, false]) {
+          const dx = alongX ? 1 : 0;
+          const dy = alongX ? 0 : 1;
+          let d = 1;
+          while (straight(x + dx * d, y + dy * d, alongX)) d++;
+          if (d < 2) continue;
+          const segs = Math.ceil(d / POLE_SPAN);
+          for (let k = 1; k < segs; k++) {
+            const j = Math.round((k * d) / segs);
+            pole[w.idx(x + dx * j, y + dy * j)] = 2;
+          }
+        }
+      }
+      this._poleMap = pole;
+      return pole;
+    }
+
     _drawPole(ctx, x, y, live) {
       const w = this.world;
       const s = this.sp;
+      const poles = this._poles();
       const p = this.tileCenter(x + 0.18, y + 0.18);
       const armY = p[1] - s.POLE_ARM;
       const powerMode = this.mode === 'power';
       const isLive = w.lineLive[w.idx(x, y)];
-      // Ledningar till grannar (+x, +y)
-      const wire = (nx, ny) => {
-        if (!w.hasLine(nx, ny)) return;
-        const q = this.tileCenter(nx + 0.18, ny + 0.18);
+      const base = powerMode ? (w.fault[w.idx(x, y)] ? 'rgba(255,70,70,0.95)' : isLive ? 'rgba(255,220,60,0.95)' : 'rgba(160,160,170,0.8)') : 'rgba(30,28,36,0.75)';
+      // Ledning till nästa stolpe i riktningen (dx, dy). Längre spann hänger lite mer.
+      const wire = (dx, dy) => {
+        let k = 1;
+        let fault = false;
+        while (w.hasLine(x + dx * k, y + dy * k)) {
+          const i = w.idx(x + dx * k, y + dy * k);
+          if (w.fault[i]) fault = true;
+          if (poles[i]) break;
+          k++;
+        }
+        if (!w.hasLine(x + dx * k, y + dy * k)) return;
+        const q = this.tileCenter(x + dx * k + 0.18, y + dy * k + 0.18);
         const qY = q[1] - s.POLE_ARM;
         const midX = (p[0] + q[0]) / 2;
-        const midY = (armY + qY) / 2 + 2.5;
+        const midY = (armY + qY) / 2 + 2.5 * k;
+        ctx.strokeStyle = powerMode && fault ? 'rgba(255,70,70,0.95)' : base;
         for (const off of [-4, 4]) {
           ctx.beginPath();
           ctx.moveTo(p[0] + off, armY);
@@ -1853,17 +1912,11 @@
           ctx.stroke();
         }
       };
-      if (powerMode) {
-        ctx.strokeStyle = w.fault[w.idx(x, y)] ? 'rgba(255,70,70,0.95)' : isLive ? 'rgba(255,220,60,0.95)' : 'rgba(160,160,170,0.8)';
-        ctx.lineWidth = isLive ? 1.4 : 0.9;
-      } else {
-        ctx.strokeStyle = 'rgba(30,28,36,0.75)';
-        ctx.lineWidth = 0.6;
-      }
-      wire(x + 1, y);
-      wire(x, y + 1);
-      wire(x - 1, y);
-      wire(x, y - 1);
+      ctx.lineWidth = powerMode ? (isLive ? 1.4 : 0.9) : 0.6;
+      wire(1, 0);
+      wire(0, 1);
+      wire(-1, 0);
+      wire(0, -1);
       ctx.drawImage(this._n(s.s.pole), Math.round(p[0] - s.POLE_AX), Math.round(p[1] - s.POLE_AY));
       if (powerMode && isLive) {
         ctx.fillStyle = 'rgba(255,230,90,0.9)';

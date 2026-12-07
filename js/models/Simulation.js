@@ -245,6 +245,8 @@
         this.computePower();
         this.computeWater();
         this.netDirty = false;
+        // Elnätet har ändrats: pröva nästa dag om någon kraftledning har blivit överflödig
+        this.linesDue = true;
       }
       // Fordon och utryckningar rör sig i samma fasta steg som resten av simuleringen
       this.fleet.step(dt);
@@ -257,6 +259,10 @@
       BM.Weather.daily(this);
       this.computePower();
       this.computeWater();
+      if (this.linesDue) {
+        this.linesDue = false;
+        this.pruneLines();
+      }
       BM.Civic.refresh(this);
       if (d.day % 2 === 0) {
         BM.Services.compute(this, 2);
@@ -1068,6 +1074,22 @@
           this.flags.popMilestones.push(m);
           this.notify('milestone', this.cityName + ' har nu ' + BM.formatNumber(m) + ' invånare!');
         }
+      }
+    }
+
+    /**
+     * Kraftledningar som inte längre behövs, eftersom husen når elen via varandra, rivs av sig själva.
+     * Spelaren får tillbaka samma andel som vid rivning, och en notis första gången.
+     */
+    pruneLines() {
+      const removed = BM.PowerLines.prune(this);
+      if (!removed) return;
+      const refund = Math.round(removed * BM.INFRA.powerline.cost * BM.REFUND);
+      this.cash += refund;
+      this.netDirty = true;
+      if (!this.flags.linePruneTip) {
+        this.flags.linePruneTip = true;
+        this.notify('info', 'Husen leder nu elen vidare till varandra, så kraftledningar som inte längre behövs har rivits av sig själva. Du fick tillbaka ' + BM.formatMoney(refund) + '. Ledningar ut till obebyggd mark lämnas kvar.');
       }
     }
 
