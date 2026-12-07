@@ -5,10 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#2a1a0e" />
     <meta name="description" content="Borgmästaren – ett isometriskt stadsbyggarspel i pixel art med helt svenskt gränssnitt, årstider, väder, kollektivtrafik och utryckningar." />
-    <title>Borgmästaren – stadsbyggare i pixel art</title>
+    <title>Borgmästaren</title>
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Borgmästaren" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="stylesheet" href="css/styles.css" />
   </head>
   <body>
@@ -71,7 +76,7 @@
             </div>
           </section>
         </div>
-        <p class="menu-footer">Tips: Spelet sparas automatiskt varje minut och varje nytt spelår. Max 3 städer sparas i webbläsaren.</p>
+        <p class="menu-footer">Tips: Spelet sparas automatiskt varje minut och varje nytt spelår. Max 3 städer sparas i webbläsaren. <span id="app-version" class="app-version"></span></p>
       </section>
 
       <!-- ===================== SPEL-HUD ===================== -->
@@ -333,6 +338,7 @@
     <script src="js/controllers/GameController.js"></script>
     <script src="js/controllers/MenuController.js"></script>
     <script src="js/ConsoleGreeting.js"></script>
+    <script src="js/Pwa.js"></script>
     <script src="js/main.js"></script>
   </body>
 </html>

@@ -503,6 +503,12 @@ body.in-menu #game-canvas {
   text-shadow: 0 1px 0 #000, 0 0 8px #000;
   text-align: center;
 }
+.menu-footer .app-version {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  opacity: 0.75;
+}
 
 /* ---------------- Toppanel ---------------- */
 .topbar {

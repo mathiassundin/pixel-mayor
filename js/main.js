@@ -108,6 +108,8 @@
     toMenu() {
       this.game.stop();
       this.state = 'menu';
+      // En ny version har installerats medan spelet var igång: den laddas nu, när staden redan är sparad
+      if (BM.Pwa && BM.Pwa.reloadIfReady()) return;
       this.menu.show();
     },
 
@@ -233,6 +235,8 @@
       }
       throw e;
     }
+    // Offlineläge, installerbar app och nya versioner
+    if (BM.Pwa) BM.Pwa.init(BM.app);
     // En hälsning till den som öppnar utvecklarverktygen (F12)
     if (BM.greetConsole) BM.greetConsole();
   }
