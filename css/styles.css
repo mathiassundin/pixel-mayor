@@ -1101,6 +1101,11 @@ body.hc .upg .btn.upg-ready {
   scrollbar-width: thin;
   touch-action: pan-x;
 }
+/* "Ta bort"-verktygen för el och vatten skiljs från byggnaderna till höger
+   med en tom plats lika bred som ett kort (kortbredd + ett mellanrum) */
+.tool-btn.tool-gap-after:not(:last-child) {
+  margin-right: 92px;
+}
 #toolbar-body {
   display: flex;
   flex-direction: column;
@@ -1513,6 +1518,9 @@ body.view-pipes .categories {
   .tool-btn {
     width: 72px;
     min-height: 72px;
+  }
+  .tool-btn.tool-gap-after:not(:last-child) {
+    margin-right: 78px;
   }
   .tool-img {
     width: 36px;
@@ -2097,6 +2105,9 @@ body.lt .rci-bar b {
 body.lt .tool-btn {
   width: 104px;
   min-height: 92px;
+}
+body.lt .tool-btn.tool-gap-after:not(:last-child) {
+  margin-right: 110px;
 }
 body.lt .tool-label {
   font-size: 14px;

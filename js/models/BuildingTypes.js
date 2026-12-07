@@ -318,7 +318,7 @@
   ];
 
   /** Verktygsrad i underjordisk vy (som i konceptbilden). */
-  BM.UNDERGROUND_TOOLS = ['pipe', 'erase_pipe', 'pump', 'pump_l', 'tower', 'sewage', 'powerline', 'erase_power', 'bulldozer'];
+  BM.UNDERGROUND_TOOLS = ['pipe', 'erase_pipe', 'pump', 'pump_l', 'tower', 'sewage'];
 
   BM.toolCost = function (toolId) {
     const t = BM.TOOLS[toolId];

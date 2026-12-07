@@ -790,7 +790,7 @@
       const upTxt = upkeep > 0 ? BM.formatMoney(upkeep) + '/mån' : '';
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'tool-btn' + (active ? ' active' : '') + (toolId === 'bulldozer' ? ' danger' : '') + (built ? ' built' : lock ? ' locked' : '') + (toolId === this.pointTool ? ' guide-target' : '');
+      b.className = 'tool-btn' + (active ? ' active' : '') + (toolId === 'bulldozer' ? ' danger' : '') + (t.erase === 'power' || t.erase === 'pipe' ? ' tool-gap-after' : '') + (built ? ' built' : lock ? ' locked' : '') + (toolId === this.pointTool ? ' guide-target' : '');
       b.dataset.tool = toolId;
       b.setAttribute('aria-pressed', String(!!active));
       if (lock) b.setAttribute('aria-disabled', 'true');
