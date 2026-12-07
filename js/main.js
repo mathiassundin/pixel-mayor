@@ -233,6 +233,8 @@
       }
       throw e;
     }
+    // En hälsning till den som öppnar utvecklarverktygen (F12)
+    if (BM.greetConsole) BM.greetConsole();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => requestAnimationFrame(start));
   else requestAnimationFrame(start);
