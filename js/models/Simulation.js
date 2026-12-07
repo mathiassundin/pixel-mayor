@@ -179,11 +179,31 @@
       const d = this.districtAt(b.x, b.y);
       return d && d.taxOverride ? d.taxes[key] : this.taxes.global[key];
     }
-    maxLevel(b) {
+    /**
+     * Högsta nivå huset kan växa till, och vad som sätter gränsen:
+     * by = 'profile' (stadsdelens bebyggelsetyp), 'green' (miljöprofilen) eller 'road' (vägen huset når).
+     * road: den bästa vägtypen huset når (0–3).
+     */
+    levelLimit(b) {
       const def = BM.BUILDINGS[b.type];
-      const max = PROFILE_MAX[this.profileOf(b)][def.kind] || 3;
+      let max = PROFILE_MAX[this.profileOf(b)][def.kind] || 3;
+      let by = 'profile';
       // Miljöprofilen stoppar tung industri, även ihop med en annan bebyggelsetyp
-      return this.greenZone(b) ? Math.min(max, PROFILE_MAX.green[def.kind] || 3) : max;
+      if (this.greenZone(b) && (PROFILE_MAX.green[def.kind] || 3) < max) {
+        max = PROFILE_MAX.green[def.kind] || 3;
+        by = 'green';
+      }
+      // Vägen sätter också en gräns: vid en grusväg blir det inga flerbostadshus eller höghus
+      const road = this.world.bestRoad(b.x, b.y, b.w, b.h);
+      const rmax = BM.roadMaxLevel(road, def.kind);
+      if (rmax < max) {
+        max = rmax;
+        by = 'road';
+      }
+      return { max: max, by: by, road: road };
+    }
+    maxLevel(b) {
+      return this.levelLimit(b).max;
     }
     createDistrict() {
       if (this.districts.length >= C.MAX_DISTRICTS) return null;
@@ -930,7 +950,9 @@
         const pol = Math.min(1, w.pollution[w.idx(b.x, b.y)] || 0);
         const prof = this.profileOf(b);
         const green = this.greenZone(b);
+        // Stadsdelens planering styr också husens utseende (se BM.ProfileSprites)
         b.prof = prof;
+        b.eco = green;
         const cov = b.cov || {};
 
         // Utbildning och brottslighet (bostäder)
@@ -954,8 +976,12 @@
 
         const dem = s.demand[def.kind];
         const maxLv = this.maxLevel(b);
-        const speed = prof === 'dense' ? 1.5 : 1;
-        // Utveckling (nivåhöjning) enligt stadsdelens regler och stadens växttakt
+        // Hus intill en trädallé byggs ut snabbare och lättare
+        const avenue = b.level > 0 && this.nearAvenue(b);
+        const AV = G.avenue;
+        const speed = (prof === 'dense' ? 1.5 : 1) * (avenue ? AV.speed : 1);
+        const happyOk = (v) => b.happy >= v - (avenue ? AV.happy : 0);
+        // Utveckling (nivåhöjning) enligt stadsdelens och vägens regler och stadens växttakt
         if (b.level < maxLv && BM.Growth.canStart(day, b)) {
           const chance = G.levelChance[b.level];
           const start = () => {
@@ -964,7 +990,7 @@
             this.levelUp(b);
             BM.Growth.started(day, b, capBefore);
           };
-          const ripe = b.levelAge > G.levelAge[b.level];
+          const ripe = b.levelAge > G.levelAge[b.level] * (avenue ? AV.age : 1);
           const techOk = () => def.kind !== 'tech' || !BM.HighTech.missing(this, b.level + 1).length;
           if (b.level === 0) {
             const eduOk = def.kind !== 'off' || s.education >= 0.1;
@@ -973,17 +999,17 @@
             if (b.powered && dem > 0 && eduOk && popOk && techOk() && !this.frontLotFirst(b)) start();
           } else if (b.level === 1) {
             const popReq = def.kind === 'res' ? 0 : def.kind === 'com' ? 120 : def.kind === 'off' ? 600 : 80;
-            if (b.powered && b.watered && b.happy >= 55 && dem > 0.05 && ripe && s.population >= popReq && techOk()) start();
+            if (b.powered && b.watered && happyOk(55) && dem > 0.05 && ripe && s.population >= popReq && techOk()) start();
           } else if (b.level === 2) {
             const popReq = def.kind === 'res' ? 250 : def.kind === 'com' ? 600 : def.kind === 'off' ? 1500 : 450;
-            let ok = b.powered && b.watered && b.happy >= 68 && dem > 0.15 && ripe && s.population >= popReq;
+            let ok = b.powered && b.watered && happyOk(68) && dem > 0.15 && ripe && s.population >= popReq;
             if (def.kind === 'res') ok = ok && b.edu >= 0.15;
             if (def.kind === 'off') ok = ok && s.education >= 0.35;
             ok = ok && techOk();
             if (green && def.kind === 'res') ok = ok && pol < 0.15 && (w.greenery(b.x, b.y, 3) >= 3 || (cov.park || 0) > 0.5);
             if (ok) start();
           } else if (b.level === 3 && def.kind === 'res') {
-            if (b.powered && b.watered && b.happy >= 74 && dem > 0.1 && ripe && s.population >= 1500 && b.edu >= 0.35) start();
+            if (b.powered && b.watered && happyOk(74) && dem > 0.1 && ripe && s.population >= 1500 && b.edu >= 0.35) start();
           }
         }
 

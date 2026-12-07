@@ -462,9 +462,10 @@
       this.renderer.powerFocus = this.viewMode === 'normal' && this.powerFocus();
       // Vägverktyg valt: i snö markeras befintliga vägar (se MapRenderer._renderRoadHighlight)
       const tool = this.tools.tool && BM.TOOLS[this.tools.tool];
-      this.renderer.roadFocus = !!(tool && tool.infra && BM.INFRA[tool.infra].road);
+      const roadTool = !!(tool && ((tool.infra && BM.INFRA[tool.infra].road) || tool.upgrade === 'road' || tool.downgrade === 'road' || tool.erase === 'road'));
+      this.renderer.roadFocus = roadTool;
       // Vägar och kraftledningar: byggnader som skymmer det du bygger blir genomskinliga (se MapRenderer._xrayPoints)
-      this.renderer.xray = !!(tool && ((tool.mode === 'line' && !tool.underground) || tool.erase === 'power'));
+      this.renderer.xray = !!(tool && ((tool.mode === 'line' && !tool.underground) || tool.erase === 'power' || roadTool));
       this.renderer.render(dt, { traffic: this.traffic, walkers: this.walkers, fleet: sim.fleet, events: sim.events, alpha: alpha, paused: sim.paused, speed: sim.speed, light: this.light });
     }
 

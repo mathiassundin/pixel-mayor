@@ -188,9 +188,9 @@
 
   /** Linjebaserad infrastruktur. */
   BM.INFRA = {
-    road_gravel: { name: 'Grusväg', road: 1, cost: 8, upkeep: 0.4, desc: 'Billig väg där trafiken går långsammare.' },
-    road_asphalt: { name: 'Asfaltsväg', road: 2, cost: 20, upkeep: 1, desc: 'Standardgata med trottoarer. Trafiken går snabbare än på grus.' },
-    road_avenue: { name: 'Trädallé', road: 3, cost: 35, upkeep: 1.6, desc: 'Trädkantad gata som dämpar buller och höjer trivseln.' },
+    road_gravel: { name: 'Grusväg', road: 1, cost: 8, upkeep: 0.4, desc: 'Billig väg där trafiken går långsammare. Längs grusvägar blir husen som högst villor, små butiker och verkstäder.' },
+    road_asphalt: { name: 'Asfaltsväg', road: 2, cost: 20, upkeep: 1, desc: 'Standardgata med trottoarer. Trafiken går snabbare än på grus, och husen kan växa till flerbostadshus, varuhus och höghus.' },
+    road_avenue: { name: 'Trädallé', road: 3, cost: 35, upkeep: 1.6, desc: 'Trädkantad gata som dämpar buller och höjer trivseln. Hus intill en allé byggs ut snabbare och lättare.' },
     bridge: { name: 'Bro', cost: 140, upkeep: 6, desc: 'Byggs automatiskt när en väg dras över vatten.' },
     powerline: { name: 'Kraftledning', cost: 6, upkeep: 0.25, desc: 'Leder el över längre avstånd.' },
     pipe: { name: 'Vattenrör', cost: 5, upkeep: 0.25, desc: 'Underjordiska vattenledningar. Ger vatten till byggnader inom 2 rutor.' }
@@ -206,6 +206,34 @@
   BM.roadSpeed = function (road) {
     const r = BM.ROAD_INFO[road];
     return r ? r.speed : 1;
+  };
+
+  /**
+   * Högsta nivå som husen kan växa till beroende på den bästa vägen de når (direkt intill, eller via rutan
+   * framför för hus i andra raden). Asfalt och trädallé sätter ingen gräns – där gäller stadsdelens regler.
+   * Grusväg: stugor och villor, kiosker, små kontor, verkstäder och fabriker, utvecklingslabb.
+   */
+  BM.ROAD_LEVEL_MAX = {
+    1: { res: 2, com: 1, off: 1, ind: 2, tech: 1 }
+  };
+  BM.roadMaxLevel = function (road, kind) {
+    const lim = BM.ROAD_LEVEL_MAX[road];
+    return lim && lim[kind] != null ? lim[kind] : 9;
+  };
+
+  /** Vägupgradering ett steg i taget: grusväg → asfaltsväg → trädallé. Kostar mellanskillnaden. */
+  BM.ROAD_UPGRADE = { 1: 2, 2: 3 };
+  BM.roadUpgradeCost = function (road) {
+    const next = BM.ROAD_UPGRADE[road];
+    if (!next) return 0;
+    return BM.INFRA[BM.ROAD_INFO[next].key].cost - BM.INFRA[BM.ROAD_INFO[road].key].cost;
+  };
+  /** Nedgradering ett steg: trädallé → asfaltsväg → grusväg. Ger tillbaka en del av mellanskillnaden, som vid rivning. */
+  BM.ROAD_DOWNGRADE = { 3: 2, 2: 1 };
+  BM.roadDowngradeRefund = function (road) {
+    const prev = BM.ROAD_DOWNGRADE[road];
+    if (!prev) return 0;
+    return (BM.INFRA[BM.ROAD_INFO[road].key].cost - BM.INFRA[BM.ROAD_INFO[prev].key].cost) * BM.REFUND;
   };
 
   BM.REFUND = 0.25;
@@ -278,20 +306,26 @@
     off: { id: 'off', mode: 'area', label: 'Kontor', building: 'off' },
     ind: { id: 'ind', mode: 'area', label: 'Industri', building: 'ind' },
     tech: { id: 'tech', mode: 'area', label: 'Hi-tech', building: 'tech' },
-    farm: { id: 'farm', mode: 'area', label: 'Jordbruk', farm: true },
+    farm: { id: 'farm', mode: 'area', label: 'Jordbruk', farm: true, gapAfter: true },
     district: { id: 'district', mode: 'area', label: 'Stadsdel', district: true },
     district_erase: { id: 'district_erase', mode: 'area', label: 'Sudda stadsdel', district: true },
     road_gravel: { id: 'road_gravel', mode: 'line', label: 'Grusväg', infra: 'road_gravel' },
     road_asphalt: { id: 'road_asphalt', mode: 'line', label: 'Asfaltsväg', infra: 'road_asphalt' },
-    road_avenue: { id: 'road_avenue', mode: 'line', label: 'Trädallé', infra: 'road_avenue' },
+    // gapAfter: ett korts mellanrum efter knappen i byggmenyn, så att verktygen bildar grupper
+    road_avenue: { id: 'road_avenue', mode: 'line', label: 'Trädallé', infra: 'road_avenue', gapAfter: true },
     pipe: { id: 'pipe', mode: 'line', label: 'Vattenrör', infra: 'pipe', underground: true },
     powerline: { id: 'powerline', mode: 'line', label: 'Kraftledning', infra: 'powerline' },
     buyland: { id: 'buyland', mode: 'sector', label: 'Köp mark' },
     bulldozer: { id: 'bulldozer', mode: 'area', label: 'Bulldozer' },
-    // Rivning av bara en sak: kraftledningar, vattenrör eller obebyggda tomter och åkrar. Allt annat lämnas orört.
-    erase_power: { id: 'erase_power', mode: 'area', label: 'Ta bort kraftledningar', erase: 'power' },
-    erase_pipe: { id: 'erase_pipe', mode: 'area', label: 'Ta bort vattenrör', erase: 'pipe', underground: true },
-    erase_zone: { id: 'erase_zone', mode: 'area', label: 'Ta bort zoner', erase: 'zone' }
+    // Uppgraderar befintliga vägar ett steg: grusväg → asfaltsväg → trädallé
+    road_upgrade: { id: 'road_upgrade', mode: 'area', label: 'Uppgradera väg', upgrade: 'road' },
+    // Nedgraderar befintliga vägar ett steg: trädallé → asfaltsväg → grusväg
+    road_downgrade: { id: 'road_downgrade', mode: 'area', label: 'Nedgradera väg', downgrade: 'road' },
+    // Rivning av bara en sak: vägar, kraftledningar, vattenrör eller obebyggda tomter och åkrar. Allt annat lämnas orört.
+    erase_road: { id: 'erase_road', mode: 'area', label: 'Ta bort vägar', erase: 'road' },
+    erase_power: { id: 'erase_power', mode: 'area', label: 'Ta bort kraftledningar', erase: 'power', gapAfter: true },
+    erase_pipe: { id: 'erase_pipe', mode: 'area', label: 'Ta bort vattenrör', erase: 'pipe', underground: true, gapAfter: true },
+    erase_zone: { id: 'erase_zone', mode: 'area', label: 'Ta bort zoner', erase: 'zone', gapAfter: true }
   };
   // Alla byggnader som inte är tomter blir placeringsverktyg
   for (const id in BM.BUILDINGS) {
@@ -301,7 +335,7 @@
 
   BM.CATEGORIES = [
     { id: 'zones', label: 'Zoner', icon: 'cat_zones', tools: ['res', 'com', 'off', 'ind', 'tech', 'farm', 'erase_zone', 'district', 'district_erase'] },
-    { id: 'roads', label: 'Vägar', icon: 'cat_roads', tools: ['road_gravel', 'road_asphalt', 'road_avenue'] },
+    { id: 'roads', label: 'Vägar', icon: 'cat_roads', tools: ['road_gravel', 'road_asphalt', 'road_avenue', 'road_upgrade', 'road_downgrade', 'erase_road'] },
     { id: 'transit', label: 'Trafik', icon: 'cat_transit', tools: ['busdepot', 'busstop'] },
     { id: 'water', label: 'Vatten', icon: 'cat_water', tools: ['pipe', 'erase_pipe', 'pump', 'pump_l', 'tower', 'sewage'] },
     { id: 'power', label: 'El', icon: 'cat_power', tools: ['powerline', 'erase_power', 'wind', 'solar', 'coal', 'hydro', 'nuclear'] },

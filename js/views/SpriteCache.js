@@ -867,6 +867,7 @@
       BM.CitySprites.build(add);
       BM.ZoneSprites.build(add);
       BM.TechSprites.build(add);
+      BM.ProfileSprites.build(add);
       BM.CivicSprites.build(add);
       BM.StationSprites.build(add);
       BM.FarmSprites.build(add);
@@ -1015,6 +1016,9 @@
         // Radhus i villaförorter
         const Z = BM.ZoneSprites;
         if (b.type === 'res' && b.level === 2 && b.prof === 'suburb' && b.variant % 2 === 0) return this.b['res_2_r' + Z.look(b.x, b.y, Z.ROWS, 9)];
+        // Stadsdelens planering: egna hus för villaförort, tät stad och miljöprofil
+        const pk = BM.ProfileSprites.pick(b);
+        if (pk && this.b[pk]) return this.b[pk];
         return this.b[b.type + '_' + b.level + '_' + Z.look(b.x, b.y, Z.count(b.type, b.level), b.level)];
       }
       if (def.kind === 'farm') return this.b[b.type + '_1_' + (b.variant % 3)];
@@ -1043,6 +1047,31 @@
         dot(x0 + i, y0 + i, 3, '#e04436');
         dot(x0 + n - i - 3, y0 + i, 3, '#e04436');
       }
+      return cv;
+    },
+
+    /**
+     * Lägger en pil med mörk kant i nedre högra hörnet av en ikon: grön uppåt (uppgradera) eller orange nedåt (nedgradera).
+     */
+    _arrow(cv, down) {
+      const ctx = cv.getContext('2d');
+      const n = Math.round(cv.width * 0.42); // pilens höjd
+      const x0 = cv.width - n - 1;
+      const y0 = cv.height - n - 1;
+      const mid = x0 + Math.floor(n / 2);
+      const head = Math.ceil(n / 2);
+      const sw = Math.max(3, Math.round(n / 4));
+      // Rad i pilen räknat från spetsen. Nedåtpilen är spegelvänd i höjdled.
+      const rect = (x, i, w, hgt) => ctx.fillRect(x, down ? y0 + n - i - hgt : y0 + i, w, hgt);
+      const draw = (grow, col) => {
+        ctx.fillStyle = col;
+        // Pilspets: en triangel som blir bredare bort från spetsen
+        for (let i = 0; i < head; i++) rect(mid - i - grow, i - grow, i * 2 + 1 + grow * 2, 1 + grow * 2);
+        // Skaft
+        rect(mid - Math.floor(sw / 2) - grow, head - grow, sw + grow * 2, n - head + grow * 2);
+      };
+      draw(1, '#1b1a24');
+      draw(0, down ? '#e8772e' : '#5bc04a');
       return cv;
     },
 
@@ -1187,7 +1216,25 @@
         case 'powerline':
           cv = this._fitIcon(this.s.pole, 40);
           break;
+        case 'road_upgrade':
+          cv = this._arrow(this._fitIcon(this._tileWith(['grass_1_0', 'road_1_5']), 40), false);
+          break;
+        case 'road_downgrade': {
+          // Trädallé som nedgraderas
+          const c = document.createElement('canvas');
+          c.width = 36;
+          c.height = 16 + this.AVENUE_TOP + 2;
+          const ctx = c.getContext('2d');
+          ctx.drawImage(this.s.grass_1_0, 2, this.AVENUE_TOP);
+          ctx.drawImage(this.s.road_2_5, 2, this.AVENUE_TOP);
+          ctx.drawImage(this.s.avenue_5, 0, 0);
+          cv = this._arrow(this._fitIcon(c, 40), true);
+          break;
+        }
         // Rivningsverktygen: samma bild som det som tas bort, med ett rött kryss
+        case 'erase_road':
+          cv = this._crossed(this._fitIcon(this._tileWith(['grass_1_0', 'road_2_5']), 40));
+          break;
         case 'erase_power':
           cv = this._crossed(this._fitIcon(this.s.pole, 40));
           break;

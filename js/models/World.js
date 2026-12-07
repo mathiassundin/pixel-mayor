@@ -519,6 +519,28 @@
       return out;
     }
 
+    /**
+     * Den bästa vägtypen som fotavtrycket når: vägar direkt intill, annars (andra raden) vägarna via rutan framför.
+     * 0 = ingen väg, 1 = grus, 2 = asfalt, 3 = allé.
+     */
+    bestRoad(x, y, w, h) {
+      let best = 0;
+      const look = (xx, yy) => {
+        if (this.inB(xx, yy) && this.road[this.idx(xx, yy)] > best) best = this.road[this.idx(xx, yy)];
+      };
+      for (let i = 0; i < w; i++) {
+        look(x + i, y - 1);
+        look(x + i, y + h);
+      }
+      for (let j = 0; j < h; j++) {
+        look(x - 1, y + j);
+        look(x + w, y + j);
+      }
+      if (best) return best;
+      for (const k of this.roadsBeyond(x, y, w, h)) if (this.road[k] > best) best = this.road[k];
+      return best;
+    }
+
     /** Hur långt från en väg en tomt eller ett hus ligger: 1 = intill, 2 = i andra raden, 0 = längre bort. */
     roadDepth(x, y, w, h) {
       if (this.roadAdjacent(x, y, w, h)) return 1;

@@ -15,6 +15,8 @@
    * levelChance: [grund, efterfrågan] – chans per dag att en nivå påbörjas när alla krav är uppfyllda
    * outageDays: så länge bor alla kvar vid ett avbrott. outageMove: chans per dag att någon sedan lämnar ett hus
    * waitLoss: andel per dag som slutar vänta på bostad
+   * avenue: hus intill en trädallé byggs ut snabbare (speed), behöver stå kortare tid på sin nivå (age)
+   *         och klarar sig med lägre trivsel (happy) innan nästa nivå påbörjas
    */
   BM.GROWTH = {
     moveBase: 0.9,
@@ -38,7 +40,8 @@
     eduDown: 0.004,
     outageDays: 20,
     outageMove: 0.3,
-    waitLoss: 0.001
+    waitLoss: 0.001,
+    avenue: { speed: 1.6, age: 0.6, happy: 5 }
   };
 
   const isHome = (b) => BM.BUILDINGS[b.type].kind === 'res' && b.level > 0;

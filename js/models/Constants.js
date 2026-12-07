@@ -79,10 +79,10 @@
     DISTRICT_NAMES: ['Centrum', 'Norrmalm', 'Söderby', 'Östermalm', 'Västerstad', 'Sjöstaden', 'Ekhagen', 'Björkdalen', 'Hamnområdet', 'Gamla stan', 'Kvarnbacken', 'Solberga', 'Lindhöjden', 'Strandängen'],
     DISTRICT_COLORS: ['#ff8a3d', '#3dc7ff', '#c06bff', '#ffd23f', '#ff5d8f', '#4be08a', '#8f9bff', '#ffb3a0'],
     PROFILES: [
-      { id: 'free', name: 'Fri utveckling', desc: 'Husen utvecklas fritt efter omgivning och skatt.' },
-      { id: 'dense', name: 'Tät stadsbebyggelse', desc: 'Tillåter höghus och flerbostadshus. Snabbare tillväxt men något trängre.' },
-      { id: 'suburb', name: 'Småhus & villaförort', desc: 'Begränsar höjden till stugor, villor och radhus. Lugnt och trivsamt.' },
-      { id: 'green', name: 'Miljöprofil / grön zon', desc: 'Halverade utsläpp och högre krav på ren luft och grönska. Ingen tung industri.' }
+      { id: 'free', name: 'Fri utveckling', desc: 'Husen utvecklas fritt efter omgivning och skatt, upp till flerbostadshus.' },
+      { id: 'dense', name: 'Tät stadsbebyggelse', desc: 'Tillåter höghus och flerbostadshus – med stenstadshus, skyskrapor och gallerior. Snabbare tillväxt men något trängre. Höghusen kräver asfalt eller allé.' },
+      { id: 'suburb', name: 'Småhus & villaförort', desc: 'Begränsar höjden till stugor, villor och radhus – med poolvillor, kedjehus och närbutiker. Lugnt och trivsamt.' },
+      { id: 'green', name: 'Miljöprofil / grön zon', desc: 'Halverade utsläpp och högre krav på ren luft och grönska. Ingen tung industri. Husen byggs i trä med solceller och gröna tak.' }
     ],
 
     NAME_PREFIX: ['Ek', 'Björk', 'Gran', 'Lind', 'Sjö', 'Älv', 'Berg', 'Hag', 'Asp', 'Rönn', 'Tall', 'Ström', 'Sol', 'Vik', 'Dal', 'Kvarn', 'Hassel', 'Al', 'Sten', 'Lönn', 'Ljung', 'Mo', 'Ås', 'Bäck', 'Hjort', 'Örn', 'Svan', 'Fur'],

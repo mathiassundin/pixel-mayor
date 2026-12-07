@@ -781,6 +781,8 @@
       if (toolId === 'buyland' || t.district) costTxt = '';
       else if (t.farm) costTxt = cost + ' kr/ruta';
       else if (t.infra) costTxt = cost + ' kr/ruta';
+      else if (t.upgrade) costTxt = BM.roadUpgradeCost(BM.C.ROAD.GRAVEL) + '–' + BM.roadUpgradeCost(BM.C.ROAD.ASPHALT) + ' kr/ruta';
+      else if (t.downgrade) costTxt = Math.round(BM.REFUND * 100) + ' % tillbaka';
       else if (def && def.unique && sim && sim.world.uniques[def.id]) costTxt = 'Byggt';
       else if (cost > 0 || (def && def.unique)) costTxt = BM.formatMoney(cost);
       const built = costTxt === 'Byggt';
@@ -790,7 +792,7 @@
       const upTxt = upkeep > 0 ? BM.formatMoney(upkeep) + '/mån' : '';
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'tool-btn' + (active ? ' active' : '') + (toolId === 'bulldozer' ? ' danger' : '') + (t.erase === 'power' || t.erase === 'pipe' ? ' tool-gap-after' : '') + (built ? ' built' : lock ? ' locked' : '') + (toolId === this.pointTool ? ' guide-target' : '');
+      b.className = 'tool-btn' + (active ? ' active' : '') + (toolId === 'bulldozer' ? ' danger' : '') + (t.gapAfter ? ' tool-gap-after' : '') + (built ? ' built' : lock ? ' locked' : '') + (toolId === this.pointTool ? ' guide-target' : '');
       b.dataset.tool = toolId;
       b.setAttribute('aria-pressed', String(!!active));
       if (lock) b.setAttribute('aria-disabled', 'true');
@@ -1182,7 +1184,19 @@
         row('Huvudentré', ['mot vägen till höger på framsidan', 'mot vägen till vänster på framsidan', 'mot vägen till vänster på baksidan', 'mot vägen till höger på baksidan'][b.front] || 'saknar väg');
       }
       const depth = sim.world.roadDepth(b.x, b.y, b.w, b.h);
-      if (depth !== 1) row('Väg', depth ? 'Andra raden, via rutan framför' : '<span class="bad">Ingen väg inom två rutor</span>');
+      const lim = sim.levelLimit(b);
+      const roadName = lim.road ? BM.ROAD_INFO[lim.road].name : '';
+      if (depth !== 1) row('Väg', depth ? roadName + ', i andra raden via rutan framför' : '<span class="bad">Ingen väg inom två rutor</span>');
+      else row('Väg', roadName);
+      // Vad som hindrar huset från att växa vidare
+      if (b.level >= lim.max && lim.max < def.levels.length - 1) {
+        const next = def.levels[lim.max + 1].name.toLowerCase();
+        if (lim.by === 'road') row('Högsta nivå', '<span class="warn">Grusvägen räcker inte för ' + esc(next) + '. Uppgradera vägen till asfalt under Vägar.</span>');
+        else if (lim.by === 'green') row('Högsta nivå', '<span class="muted">Miljöprofilen tillåter ingen tyngre industri</span>');
+        else if (dist) row('Högsta nivå', '<span class="muted">' + esc(BM.districtPlan(dist).name) + ' tillåter inte ' + esc(next) + '</span>');
+        else if (def.kind === 'res') row('Högsta nivå', '<span class="muted">Höghus kräver en stadsdel med tät stadsbebyggelse</span>');
+      }
+      if (b.level > 0 && sim.nearAvenue(b)) row('Trädallé intill', '<span class="ok">Byggs ut snabbare och lättare</span>');
       const near = def.kind === 'res' && b.level > 0 ? sim.ruinPenalty(b) : 0;
       if (near >= 1) row('Ruin i närheten', '<span class="bad">−' + Math.round(near) + ' trivsel</span>');
       constr();

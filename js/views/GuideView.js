@@ -7,8 +7,23 @@
   const path = (...parts) => '<span class="gd-path">' + parts.join(' › ') + '</span>';
   const keys = (rows) => '<dl class="gd-keys">' + rows.map(([k, t]) => '<div><dt>' + k + '</dt><dd>' + t + '</dd></div>').join('') + '</dl>';
 
+  /** Vad som kan växa längs en grusväg, hämtat ur reglerna så att texten alltid stämmer. */
+  function gravelText() {
+    const lim = BM.ROAD_LEVEL_MAX[BM.C.ROAD.GRAVEL];
+    const kinds = [
+      ['res', 'bostäder'],
+      ['com', 'butiker'],
+      ['off', 'kontor'],
+      ['ind', 'industri'],
+      ['tech', 'hi-tech']
+    ];
+    return kinds.map(([k, label]) => '<li><strong>' + label.charAt(0).toUpperCase() + label.slice(1) + ':</strong> upp till ' + BM.BUILDINGS[k].levels[lim[k]].name.toLowerCase() + '</li>').join('');
+  }
+
   function sections() {
     const M = BM.MERGE;
+    const AV = BM.GROWTH.avenue;
+    const R = BM.C.ROAD;
     const more = Math.round((M.cap / 2 - 1) * 100);
     const loans = BM.LOANS.map((l) => '<li><strong>' + l.name + ':</strong> ' + BM.formatMoney(l.amount) + ' på ' + l.months + ' månader med ' + Math.round(l.rate * 100) + ' % årsränta' + (l.milestone ? ', från milstolpen ' + BM.MILESTONES[l.milestone - 1].name : '') + '.</li>').join('');
     return [
@@ -18,13 +33,13 @@
         icon: 'play',
         html:
           '<ol class="gd-steps">' +
-          '<li><strong>Dra en väg</strong> under ' + path('Vägar') + '. Nästan alla byggnader måste ligga intill en väg, men zoner får vara två rutor djupa. Över vatten blir vägen automatiskt en bro. Grusväg är billigast, men på asfalt och trädallé kör bilar, bussar och utryckningsfordon ' + Math.round((1 / BM.roadSpeed(BM.C.ROAD.GRAVEL) - 1) * 100) + ' % snabbare.</li>' +
+          '<li><strong>Dra en väg</strong> under ' + path('Vägar') + '. Nästan alla byggnader måste ligga intill en väg, men zoner får vara två rutor djupa. Över vatten blir vägen automatiskt en bro. Grusväg är billigast, men på asfalt och trädallé kör bilar, bussar och utryckningsfordon ' + Math.round((1 / BM.roadSpeed(BM.C.ROAD.GRAVEL) - 1) * 100) + ' % snabbare. Vägen avgör också hur stora husen kan bli: vid en grusväg blir det som högst villor och små butiker. Med ' + path('Vägar', 'Uppgradera väg') + ' gör du om grus till asfalt och asfalt till trädallé när staden växer.</li>' +
           '<li><strong>Bygg ett kraftverk</strong> under ' + path('El') + '. Elen sprids mellan byggnader som ligger inom 2 rutor från varandra. Längre sträckor klarar du med kraftledningar, som når allt inom 2 rutor, till exempel husen på andra sidan vägen. En ledning utan el visas i rött. När du har en kraftledning eller ett kraftverk valt, eller öppnar el-vyn (E), visar gula rutor var elen når.</li>' +
           '<li><strong>Ordna vatten</strong> under ' + path('Vatten') + '. Sätt en vattenpump vid vatten, eller ett vattentorn med el. Pumpar och torn kan byggas ut för mer vatten, och kol-, vatten- och kärnkraftverk kan byggas ut för mer el, och från milstolpen ' + BM.MILESTONES[BM.BUILDINGS.pump_l.unlock - 1].name + ' finns en stor vattenpump som ger lika mycket som sex vanliga. Dra sedan rör i den underjordiska vyn (V). Byggnader får vatten inom 2 rutor från ett rör med vattenflöde. När Vatten är öppet i byggmenyn visas vattnets produktion och förbrukning i rutan till vänster.</li>' +
           '<li><strong>Måla bostäder</strong> under ' + path('Zoner') + ', och butiker och industri intill. De byggs när de första invånarna har flyttat in.</li>' +
           '<li><strong>Nå milstolpar</strong> (K). De ger statsbidrag, nya byggnader och rätt att köpa mer mark (L).</li>' +
           '</ol><p class="gd-tip">Håll muspekaren över en byggnad i menyn för att se vad den producerar och hur många hus den räcker till.</p>' +
-          '<p class="gd-tip"><strong>Riva:</strong> bulldozern (X) river allt i området – hus, vägar, ledningar och tomter. Vill du bara ta bort en sak finns egna verktyg: ' + path('El', 'Ta bort kraftledningar') + ', ' + path('Vatten', 'Ta bort vattenrör') + ' och ' + path('Zoner', 'Ta bort zoner') + ', som bara tar bort obebyggda tomter och jordbruksmark. Allt annat lämnas orört, och du får tillbaka ' + Math.round(BM.REFUND * 100) + ' % av priset.</p>' +
+          '<p class="gd-tip"><strong>Riva:</strong> bulldozern (X) river allt i området – hus, vägar, ledningar och tomter. Vill du bara ta bort en sak finns egna verktyg: ' + path('Vägar', 'Ta bort vägar') + ', ' + path('El', 'Ta bort kraftledningar') + ', ' + path('Vatten', 'Ta bort vattenrör') + ' och ' + path('Zoner', 'Ta bort zoner') + ', som bara tar bort obebyggda tomter och jordbruksmark. Allt annat lämnas orört, och du får tillbaka ' + Math.round(BM.REFUND * 100) + ' % av priset.</p>' +
           '<p class="gd-tip"><strong>Berg:</strong> på berg går det inte att bygga något, varken hus, vägar, ledningar eller rör. På kartorna Floddalen och Kust & Blåst har startmarken en del av ett stort berg vid kanten, och fler berg finns längre bort. Planera vägarna runt dem. Gröna slätter och Skärgård & Öar har inga berg.</p>'
       },
       {
@@ -35,6 +50,18 @@
           '<p><strong>Två rutor djupt:</strong> du kan måla zoner upp till två rutor från en väg. En enda väg räcker alltså för två rader hus på varje sida. Hus i andra raden når vägen via rutan framför. Det gäller även brandbilar, ambulanser och sopbilar. Service och andra byggnader måste fortfarande ligga intill en väg.</p>' +
           '<p>Husen växer av sig själva när de har el, vatten, god trivsel och det finns efterfrågan. För de högsta nivåerna krävs även skolor. Obebyggda tomter kan bytas till en annan zon eller ersättas av en servicebyggnad eller väg.</p>' +
           '<p>Du kan måla zoner, även jordbruk, över kraftledningar och dra ledningar över obebyggda tomter och åkrar. När ett hus eller en bondgård byggs på rutan ersätter byggnaden ledningen och för elen vidare. Åkrar får ha ledningar ovanför sig.</p>' +
+          '<h4>Vägen bestämmer hur stora husen blir</h4>' +
+          '<p>Husen växer bara så högt som vägen de ligger vid tillåter. Det är den bästa vägen som räknas, och hus i andra raden räknar vägen bakom rutan framför. Längs en <strong>grusväg</strong> blir det:</p>' +
+          '<ul>' + gravelText() + '</ul>' +
+          '<p>Vid <strong>asfaltsväg</strong> och <strong>trädallé</strong> finns ingen sådan gräns – där kan husen växa till flerbostadshus, varuhus, kontorstorn och storindustri. Höghus kräver dessutom en stadsdel med tät stadsbebyggelse. Klicka på ett hus för att se vilken väg det har och vad som hindrar det från att växa.</p>' +
+          '<h4>Trädallé ger finare hus</h4>' +
+          '<p>Hus som ligger intill en trädallé trivs bättre och byggs ut lättare till finare hus och höghus:</p>' +
+          '<ul><li>chansen att nästa nivå påbörjas är ' + Math.round((AV.speed - 1) * 100) + ' % högre</li><li>huset behöver bara stå ' + Math.round(AV.age * 100) + ' % så länge på sin nivå innan det kan byggas ut</li><li>kravet på trivsel är ' + AV.happy + ' procentenheter lägre</li></ul>' +
+          '<h4>Uppgradera, nedgradera och ta bort vägar</h4>' +
+          '<p>Under ' + path('Vägar') + ' finns tre verktyg för vägar som redan finns, samlade i en egen grupp till höger:</p>' +
+          '<ul><li><strong>Uppgradera väg:</strong> dra längs en väg eller över ett område. Varje vägruta blir ett steg finare – grusväg till asfaltsväg (' + BM.roadUpgradeCost(R.GRAVEL) + ' kr/ruta) och asfaltsväg till trädallé (' + BM.roadUpgradeCost(R.ASPHALT) + ' kr/ruta). Du betalar bara mellanskillnaden, och det går att ångra. Broar kan bli asfalt men inte trädallé.</li>' +
+          '<li><strong>Nedgradera väg:</strong> gör tvärtom – trädallé blir asfaltsväg och asfaltsväg blir grusväg. Du får tillbaka ' + Math.round(BM.REFUND * 100) + ' % av mellanskillnaden och driften blir billigare. Hus som redan har vuxit står kvar, men nya hus följer den nya vägens regler.</li>' +
+          '<li><strong>Ta bort vägar:</strong> river bara vägar och broar i området. Hus, ledningar och tomter står kvar, och du får tillbaka ' + Math.round(BM.REFUND * 100) + ' % av priset. Tänk på att tomter utan väg inom två rutor slutar växa.</li></ul>' +
           '<h4>Inflyttning</h4>' +
           '<p>Nya invånare flyttar in i jämn takt. Takten ökar när folk trivs, det finns jobb och staden växer. Nya bostadshus byggs först när de färdiga börjar fyllas, så fler tomter än staden behöver gör inte att den växer snabbare. Planera hellre kvarteren i lugn och ro.</p>' +
           '<ul><li>Klicka på <strong>Invånare</strong> i toppraden för att se takten, lediga bostäder och vad som bromsar inflyttningen.</li><li>De som förlorar sin bostad vid en brand, en rivning eller ett långt avbrott väntar på en ny och flyttar in före alla andra. Dröjer det länge ger några upp. Du kan alltså bygga om utan att tappa dem direkt.</li></ul>' +
@@ -48,7 +75,11 @@
           '<li><strong>Full kapacitet:</strong> utbildningsnivå ' + Math.round(BM.BUILDINGS.tech.eduReq * 100) + ' %, och plats för minst ' + Math.round(BM.TECH.seats * 100) + ' % av eleverna på både gymnasiet och universitetet. Annars används bara en del av kapaciteten.</li></ul>' +
           '<h4>Jordbruk</h4><p>Välj <strong>Jordbruk</strong> under ' + path('Zoner') + ' och måla ett större område, minst ' + BM.FARM.minArea + ' rutor som hänger ihop. Det räcker att en av rutorna ligger intill en väg. Bondgårdar och åkrar kommer sedan av sig själva.</p>' +
           '<ul><li>Jordbruk behöver varken el eller vatten och förorenar inte, men tar mycket plats.</li><li>Det ger jobb åt dem som saknar arbete. Intäkten är högst när skörden kommer på hösten och lägst på vintern.</li><li>Närodlad mat höjer trivseln i hela staden med upp till ' + BM.FARM.happy + '.</li></ul>' +
-          '<h4>Stadsdelar</h4><p>Från milstolpen ' + BM.Milestones.featureMilestone('districts').name + ' kan du måla stadsdelar med egen planering och egna skatter. Varje stadsdel har en bebyggelsetyp – fri utveckling, tät stadsbebyggelse eller småhus – och kan dessutom få miljöprofil, till exempel småhus med miljöprofil. Knappen <strong>Stadsdelar</strong> (Z) visar dem på kartan med färg och en tydlig gräns, och de andra vyerna stängs. Pilen bredvid knappen listar dina stadsdelar: välj en för att se den på kartan och ändra dess regler.</p>'
+          '<h4>Stadsdelar</h4><p>Från milstolpen ' + BM.Milestones.featureMilestone('districts').name + ' kan du måla stadsdelar med egen planering och egna skatter. Varje stadsdel har en bebyggelsetyp – fri utveckling, tät stadsbebyggelse eller småhus – och kan dessutom få miljöprofil, till exempel småhus med miljöprofil. Planeringen syns på husen:</p>' +
+          '<ul><li><strong>Småhus & villaförort:</strong> stugor med flaggstång, poolvillor, kedjehus, radhus och närbutiker. Husen blir som högst villor och radhus.</li>' +
+          '<li><strong>Tät stadsbebyggelse:</strong> stenstadshus med butiker i gatuplan, hörnhus med torn, skyskrapor och gallerior. Här kan bostäderna växa till höghus.</li>' +
+          '<li><strong>Miljöprofil:</strong> trävillor med solceller, trähus med gröna balkonger, gröna höghus, ekobutiker och kontor med sedumtak. Ingen tung industri.</li></ul>' +
+          '<p>De flesta husen i stadsdelen får den egna stilen, resten ser ut som vanligt. Knappen <strong>Stadsdelar</strong> (Z) visar dem på kartan med färg och en tydlig gräns, och de andra vyerna stängs. Pilen bredvid knappen listar dina stadsdelar: välj en för att se den på kartan och ändra dess regler.</p>'
       },
       {
         id: 'service',

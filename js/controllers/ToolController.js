@@ -102,8 +102,10 @@
           if (this.tool === 'district') return 'Dra över ett område för att måla stadsdelen.';
           if (this.tool === 'district_erase') return 'Dra över ett område för att ta bort stadsdelsindelning.';
           if (this.tool === 'farm') return 'Dra över ett större område (minst ' + BM.FARM.minArea + ' rutor). Det räcker att en ruta ligger intill en väg – gård och åkrar kommer av sig själva.';
-          if (t.erase) return { power: 'Dra över ett område för att ta bort kraftledningar. Vägar, hus och allt annat lämnas kvar.', pipe: 'Dra över ett område för att ta bort vattenrör. Inget ovan jord påverkas.', zone: 'Dra över ett område för att ta bort obebyggda tomter och jordbruksmark. Byggda hus, gårdar och vägar lämnas kvar.' }[t.erase];
-          return this.tool === 'bulldozer' ? (this.g.viewMode === 'pipes' ? 'Underjordisk rivning – river endast vattenrör.' : 'Dra över ett område för att riva allt (även zonindelning). Bara ledningar, rör eller tomter? Använd Ta bort under El, Vatten eller Zoner.') : 'Dra över ett område för att måla tomter, upp till två rutor från en väg. ' + (this.tool !== 'res' && this.sim.stats.population <= 0 ? 'Byggs först när de första invånarna har flyttat in.' : 'Det går bra att måla över kraftledningar.');
+          if (t.upgrade) return 'Dra längs en väg eller över ett område. Varje vägruta uppgraderas ett steg: grusväg → asfaltsväg → trädallé. Du betalar bara mellanskillnaden.';
+          if (t.downgrade) return 'Dra längs en väg eller över ett område. Varje vägruta nedgraderas ett steg: trädallé → asfaltsväg → grusväg. Du får tillbaka ' + Math.round(BM.REFUND * 100) + ' % av mellanskillnaden.';
+          if (t.erase) return { road: 'Dra över ett område för att ta bort vägar och broar. Hus, ledningar och allt annat lämnas kvar.', power: 'Dra över ett område för att ta bort kraftledningar. Vägar, hus och allt annat lämnas kvar.', pipe: 'Dra över ett område för att ta bort vattenrör. Inget ovan jord påverkas.', zone: 'Dra över ett område för att ta bort obebyggda tomter och jordbruksmark. Byggda hus, gårdar och vägar lämnas kvar.' }[t.erase];
+          return this.tool === 'bulldozer' ? (this.g.viewMode === 'pipes' ? 'Underjordisk rivning – river endast vattenrör.' : 'Dra över ett område för att riva allt (även zonindelning). Bara vägar, ledningar, rör eller tomter? Använd Ta bort under Vägar, El, Vatten eller Zoner.') : 'Dra över ett område för att måla tomter, upp till två rutor från en väg. ' + (this.tool !== 'res' && this.sim.stats.population <= 0 ? 'Byggs först när de första invånarna har flyttat in.' : 'Det går bra att måla över kraftledningar.');
         case 'building':
           if (BM.BUILDINGS[t.building].noRoad) return 'Klicka för att placera. Behöver ingen väg intill.';
           if (BM.BUILDINGS[t.building].cluster) return 'Klicka för att placera. Bygg flera intill varandra så växer de ihop – det räcker att en når en väg.';
@@ -122,7 +124,8 @@
       let costTxt = '';
       if (this.tool === 'buyland') costTxt = BM.formatMoney(BM.sectorPrice(this.world.ownedCount(), this.sim)) + ' per sektor';
       else if (t.infra) costTxt = cost + ' kr/ruta' + (t.infra.indexOf('road') === 0 ? ', bro ' + BM.INFRA.bridge.cost + ' kr/ruta' : '');
-      else if (this.tool === 'bulldozer' || t.erase) costTxt = 'återbetalar ' + Math.round(BM.REFUND * 100) + ' %';
+      else if (this.tool === 'bulldozer' || t.erase || t.downgrade) costTxt = 'återbetalar ' + Math.round(BM.REFUND * 100) + ' %';
+      else if (t.upgrade) costTxt = BM.roadUpgradeCost(C.ROAD.GRAVEL) + '–' + BM.roadUpgradeCost(C.ROAD.ASPHALT) + ' kr/ruta';
       else if (t.district) {
         const d = this.sim.districtById(this.sim.activeDistrict);
         costTxt = this.tool === 'district' && d ? d.name + ' · ' + BM.districtPlan(d).name : 'gratis';
@@ -136,6 +139,24 @@
         const facts = [BM.INFRA[t.infra].desc];
         facts.push(speed < 1 ? 'Bilar, bussar och utryckningar kör ' + Math.round((1 - speed) * 100) + ' % långsammare än på asfalt' : 'Bilar, bussar och utryckningar kör ' + Math.round((1 / gravel - 1) * 100) + ' % snabbare än på grus');
         if (this.r._wintry()) facts.push('Snö på marken: befintliga vägar visas i blått medan du bygger');
+        html += '<ul class="tool-facts">' + facts.map((f) => '<li>' + BM.esc(f) + '</li>').join('') + '</ul>';
+      }
+      if (t.upgrade) {
+        const R = C.ROAD;
+        const facts = [
+          'Grusväg → asfaltsväg: ' + BM.roadUpgradeCost(R.GRAVEL) + ' kr/ruta. Husen kan då växa till flerbostadshus, varuhus och höghus',
+          'Asfaltsväg → trädallé: ' + BM.roadUpgradeCost(R.ASPHALT) + ' kr/ruta. Hus intill allén byggs ut snabbare och trivs bättre',
+          'Broar kan uppgraderas till asfalt, men inte till trädallé'
+        ];
+        html += '<ul class="tool-facts">' + facts.map((f) => '<li>' + BM.esc(f) + '</li>').join('') + '</ul>';
+      }
+      if (t.downgrade) {
+        const R = C.ROAD;
+        const facts = [
+          'Trädallé → asfaltsväg: tillbaka ' + BM.formatDec(BM.roadDowngradeRefund(R.AVENUE)) + ' kr/ruta. Billigare drift, men husen intill förlorar allébonusen',
+          'Asfaltsväg → grusväg: tillbaka ' + BM.formatDec(BM.roadDowngradeRefund(R.ASPHALT)) + ' kr/ruta. Billigast drift, men trafiken går långsammare och nya hus blir som högst villor och små butiker',
+          'Hus som redan har vuxit står kvar'
+        ];
         html += '<ul class="tool-facts">' + facts.map((f) => '<li>' + BM.esc(f) + '</li>').join('') + '</ul>';
       }
       if (this.tool === 'buyland') {
@@ -346,6 +367,7 @@
       const w = this.world;
       if (!w.inB(x, y)) return null;
       const k = w.idx(x, y);
+      if (kind === 'road') return w.road[k] ? { refund: this._roadValue(k) * BM.REFUND } : null;
       if (kind === 'power') return w.powerLine[k] ? { refund: BM.INFRA.powerline.cost * BM.REFUND } : null;
       if (kind === 'pipe') return w.pipe[k] ? { refund: BM.INFRA.pipe.cost * BM.REFUND } : null;
       const b = w.bldg[k] >= 0 ? w.buildings.get(w.bldg[k]) : null;
@@ -353,9 +375,54 @@
       return w.farm[k] ? { farm: true, refund: BM.FARM.cost * BM.REFUND } : null;
     }
 
+    /** Vad vägen på rutan kostade att bygga (bro över vatten). */
+    _roadValue(k) {
+      const w = this.world;
+      return w.terrain[k] === T.WATER ? BM.INFRA.bridge.cost : BM.INFRA[BM.ROAD_INFO[w.road[k]].key].cost;
+    }
+
+    /** Kan vägen på rutan nedgraderas ett steg? { ok, to, refund } eller { ok: false, reason }. */
+    _downgradeAt(x, y) {
+      const w = this.world;
+      if (!w.inB(x, y)) return { ok: false, reason: 'Utanför kartan' };
+      const r = w.road[w.idx(x, y)];
+      if (!r) return { ok: false, reason: 'Ingen väg här' };
+      const to = BM.ROAD_DOWNGRADE[r];
+      if (!to) return { ok: false, reason: 'Redan grusväg – använd Ta bort vägar för att riva den' };
+      return { ok: true, to: to, refund: BM.roadDowngradeRefund(r) };
+    }
+
+    /** Kan vägen på rutan uppgraderas ett steg? { ok, to, cost } eller { ok: false, reason }. */
+    _upgradeAt(x, y) {
+      const w = this.world;
+      if (!w.inB(x, y)) return { ok: false, reason: 'Utanför kartan' };
+      const k = w.idx(x, y);
+      const r = w.road[k];
+      if (!r) return { ok: false, reason: 'Ingen väg här' };
+      const to = BM.ROAD_UPGRADE[r];
+      if (!to) return { ok: false, reason: 'Redan trädallé – vägen kan inte uppgraderas mer' };
+      if (w.terrain[k] === T.WATER && to === C.ROAD.AVENUE) return { ok: false, reason: 'En bro kan inte bli trädallé' };
+      return { ok: true, to: to, cost: BM.roadUpgradeCost(r) };
+    }
+
     _previewFor(tiles) {
       const t = BM.TOOLS[this.tool];
       const p = { tiles: [], cost: 0, count: 0, reason: null };
+      if (t.upgrade || t.downgrade) {
+        const w = this.world;
+        // Nedgradering ger pengar tillbaka och ritas som rivning
+        if (t.downgrade) p.bulldozer = true;
+        for (const tl of tiles) {
+          const c = t.upgrade ? this._upgradeAt(tl.x, tl.y) : this._downgradeAt(tl.x, tl.y);
+          // Bara vägrutorna markeras, så att det syns vilka vägar som ändras
+          if (w.hasRoad(tl.x, tl.y) || tiles.length === 1) p.tiles.push({ x: tl.x, y: tl.y, ok: c.ok });
+          if (c.ok) {
+            p.cost += t.upgrade ? c.cost : -c.refund;
+            p.count++;
+          } else if (!p.reason) p.reason = c.reason;
+        }
+        return p;
+      }
       if (t.erase) {
         p.bulldozer = true;
         for (const tl of tiles) {
@@ -365,7 +432,7 @@
           p.cost -= e.refund;
           p.count++;
         }
-        if (!p.count) p.reason = { power: 'Ingen kraftledning här', pipe: 'Inget vattenrör här', zone: 'Ingen obebyggd tomt eller åker här' }[t.erase];
+        if (!p.count) p.reason = { road: 'Ingen väg här', power: 'Ingen kraftledning här', pipe: 'Inget vattenrör här', zone: 'Ingen obebyggd tomt eller åker här' }[t.erase];
         return p;
       }
       if (this.tool === 'bulldozer') {
@@ -515,6 +582,11 @@
         if (this.tool === 'bulldozer') html = p.count + ' objekt' + (p.cost < 0 ? ' · <span class="ok">+' + BM.formatMoney(-p.cost) + '</span>' : '');
         else if (BM.TOOLS[this.tool].erase) html = p.count ? p.count + ' rutor · <span class="ok">+' + BM.formatMoney(-p.cost) + '</span>' : BM.esc(p.reason);
         else if (BM.TOOLS[this.tool].district) html = p.count ? p.count + ' rutor' : BM.esc(p.reason || 'Inget att ändra');
+        else if (BM.TOOLS[this.tool].downgrade) html = p.count ? p.count + ' vägrutor · <span class="ok">+' + BM.formatMoney(-p.cost) + '</span>' : BM.esc(p.reason);
+        else if (BM.TOOLS[this.tool].upgrade) {
+          html = p.count ? p.count + ' vägrutor · <span class="gold">' + BM.formatMoney(p.cost) + '</span>' : BM.esc(p.reason);
+          if (p.count && p.cost > this.sim.cash) html += ' <span class="bad">(för lite pengar)</span>';
+        }
         else {
           const t = BM.TOOLS[this.tool];
           html = p.count + (t.mode === 'area' && !t.farm ? ' tomter' : ' rutor') + ' · <span class="gold">' + BM.formatMoney(p.cost) + '</span>' + (p.lots ? ' · ersätter ' + (p.lots === 1 ? 'en obebyggd tomt' : p.lots + ' obebyggda tomter') : '');
@@ -570,6 +642,8 @@
       if (!t) return;
       if (this.tool === 'bulldozer') return this.bulldoze(tiles);
       if (t.erase) return this.erase(tiles, t.erase);
+      if (t.upgrade) return this.upgradeRoads(tiles);
+      if (t.downgrade) return this.downgradeRoads(tiles);
       if (t.district) return this.paintDistrict(tiles);
       const sim = this.sim;
       const w = this.world;
@@ -809,7 +883,8 @@
         if (!e) continue;
         refund += e.refund;
         count++;
-        if (kind === 'power') w.setPowerLine(tl.x, tl.y, 0);
+        if (kind === 'road') w.setRoad(tl.x, tl.y, 0);
+        else if (kind === 'power') w.setPowerLine(tl.x, tl.y, 0);
         else if (kind === 'pipe') w.setPipe(tl.x, tl.y, 0);
         else if (e.b) {
           if (this.g.selectedId === e.b.id) this.g.clearSelection();
@@ -820,7 +895,7 @@
         }
         this.r.spawnDust(tl.x, tl.y, 1, 1);
       }
-      const what = { power: ['kraftledning', 'kraftledningar'], pipe: ['vattenrör', 'vattenrör'], zone: ['tomt eller åker', 'tomter och åkrar'] }[kind];
+      const what = { road: ['vägruta', 'vägrutor'], power: ['kraftledning', 'kraftledningar'], pipe: ['vattenrör', 'vattenrör'], zone: ['tomt eller åker', 'tomter och åkrar'] }[kind];
       if (!count) {
         this.g.hud.toast('Inga ' + what[1] + ' att ta bort här');
         return;
@@ -831,6 +906,81 @@
       sim.markNetworksDirty();
       this.g.sound.demolish();
       this.g.hud.announce('Borttaget: ' + count + ' ' + (count === 1 ? what[0] : what[1]) + '. Återbetalning ' + BM.formatMoney(refund) + '.');
+      this.g.refreshHud();
+    }
+
+    /** Uppgraderar vägarna i området ett steg (grus → asfalt → allé). Kan ångras som ett vanligt bygge. */
+    upgradeRoads(tiles) {
+      const w = this.world;
+      const sim = this.sim;
+      let count = 0;
+      let spent = 0;
+      let lastReason = null;
+      let broke = false;
+      const undo = this.g.undoStack.begin(sim);
+      for (const tl of tiles) {
+        const c = this._upgradeAt(tl.x, tl.y);
+        if (!c.ok) {
+          lastReason = c.reason;
+          continue;
+        }
+        if (!sim.canAfford(c.cost)) {
+          broke = true;
+          break;
+        }
+        w.setRoad(tl.x, tl.y, c.to);
+        sim.spend(c.cost);
+        spent += c.cost;
+        count++;
+      }
+      this.g.undoStack.end(sim, undo, 'Uppgradera väg, ' + count + (count === 1 ? ' ruta' : ' rutor'));
+      if (count) {
+        sim.markNetworksDirty();
+        this.g.sound.place();
+        this.g.hud.announce('Vägen uppgraderad: ' + count + (count === 1 ? ' ruta' : ' rutor') + ' för ' + BM.formatMoney(spent) + '.');
+      }
+      if (broke) {
+        this.g.sound.error();
+        this.g.hud.toast('Inte tillräckligt med pengar i kassan!');
+        this.g.hud.announce('Inte tillräckligt med pengar.', true);
+      } else if (!count && lastReason) {
+        this.g.sound.error();
+        this.g.failToast(lastReason);
+      }
+      this.g.refreshHud();
+    }
+
+    /**
+     * Nedgraderar vägarna i området ett steg (allé → asfalt → grus) och ger tillbaka en del av mellanskillnaden.
+     * Som de andra rivningsverktygen går det inte att ångra, så att pengarna inte kan tas ut två gånger.
+     */
+    downgradeRoads(tiles) {
+      const w = this.world;
+      const sim = this.sim;
+      let count = 0;
+      let refund = 0;
+      let lastReason = null;
+      for (const tl of tiles) {
+        const c = this._downgradeAt(tl.x, tl.y);
+        if (!c.ok) {
+          lastReason = c.reason;
+          continue;
+        }
+        w.setRoad(tl.x, tl.y, c.to);
+        refund += c.refund;
+        count++;
+        this.r.spawnDust(tl.x, tl.y, 1, 1);
+      }
+      if (!count) {
+        this.g.sound.error();
+        this.g.failToast(lastReason || 'Ingen väg här');
+        return;
+      }
+      refund = Math.round(refund);
+      sim.cash += refund;
+      sim.markNetworksDirty();
+      this.g.sound.demolish();
+      this.g.hud.announce('Vägen nedgraderad: ' + count + (count === 1 ? ' ruta' : ' rutor') + '. Återbetalning ' + BM.formatMoney(refund) + '.');
       this.g.refreshHud();
     }
 
