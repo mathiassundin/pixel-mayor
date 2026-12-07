@@ -572,6 +572,8 @@
         add('ruin_2x1_' + v, ruin(2, 1, v));
         add('ruin_2x2_' + v, ruin(2, 2, v));
         add('ruin_3x3_' + v, ruin(3, 3, v));
+        // Storarenan och hockeyarenan (4×4) kan också brinna ned
+        add('ruin_4x4_' + v, ruin(4, 4, v));
       }
       add('constr_2x1', BM.BuildingSprites.construction(2, 1));
       add('kungastaty_1_0', statue('king'));

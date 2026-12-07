@@ -169,6 +169,10 @@
       } catch (e) {
         return fail(e.message);
       }
+      // Största byggnadssidan i spelet (storarenan och hockeyarenan är 4×4). Ruiner har samma fotavtryck som huset som brann.
+      let maxSide = 1;
+      for (const id in BM.BUILDINGS) maxSide = Math.max(maxSide, BM.BUILDINGS[id].w, BM.BUILDINGS[id].h);
+      const size = (v) => Number.isInteger(v) && v >= 1 && v <= maxSide;
       for (const b of obj.buildings) {
         if (!b || !BM.BUILDINGS[b.type]) return fail('Sparfilen innehåller en okänd byggnadstyp.');
         // Sammanslagna hus och ruiner har ett eget fotavtryck i sparfilen
@@ -176,7 +180,6 @@
         const own = (def.growable && b.merged) || def.id === 'ruin';
         const bw = own ? b.w : def.w;
         const bh = own ? b.h : def.h;
-        const size = (v) => Number.isInteger(v) && v >= 1 && v <= 3;
         if (!size(bw) || !size(bh) || (b.merged && bw * bh !== 2)) return fail('En byggnad i sparfilen har en ogiltig storlek.');
         if (!(b.x >= 0 && b.y >= 0) || b.x + bw > city.size || b.y + bh > city.size) return fail('En byggnad ligger utanför kartan.');
       }
